@@ -135,7 +135,7 @@ const isSunday = () => new Date().getDay() === 0;
 
 // ── 저장 ──
 const KEY = 'geoworld_v1';
-const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false, pqn: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '몽이', treats: 0, best: {}, pause: 2500 });
+const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false, pqn: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '몽이', treats: 0, best: {}, pause: 2500, showPron: false, rate: 1 });
 let S = fresh();
 try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -166,7 +166,9 @@ function earn(id) {
 let VOICE = null;
 const pickVoice = () => { const vs = speechSynthesis.getVoices(); VOICE = vs.find(v => /en[-_]US/i.test(v.lang) && /Google|Samantha|Female/i.test(v.name)) || vs.find(v => /en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; };
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {}
-function speak(text, rate) {
+const slug = t => t.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') + (/\?\s*$/.test(t) ? '_q' : '');
+let AUD = null;
+function ttsFallback(text, rate) {
   return new Promise(res => {
     try {
       speechSynthesis.cancel();
@@ -176,6 +178,20 @@ function speak(text, rate) {
     } catch (e) { res(); }
   });
 }
+// 원어민 음성 파일 먼저, 없으면 기기 음성
+function speak(text) {
+  return new Promise(res => {
+    try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {}
+    const a = new Audio('audio/' + slug(text) + '.mp3'); AUD = a;
+    a.playbackRate = S.rate || 1; try { a.preservesPitch = true; } catch (e) {}
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    a.onended = fin;
+    a.onerror = () => { if (!done) { done = true; ttsFallback(text, 0.85 * (S.rate || 1)).then(res); } };
+    a.play().catch(() => { if (!done) { done = true; ttsFallback(text, 0.85 * (S.rate || 1)).then(res); } });
+    setTimeout(fin, 9000);
+  });
+}
+const stopAudio = () => { try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
 const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
 let REC = null;
 function listen(target, onPart) {
@@ -296,7 +312,7 @@ function building(base) {
   app.innerHTML = `
   <div class="top"><button class="bk" data-go="plaza">◀ 광장</button><h1 style="font-size:30px">${esc(v.bld)}</h1><span class="chip">${esc(v.base)} – ${esc(v.past)} – ${esc(v.pp)}</span></div>
   <div class="panel">
-    <div class="h2">${esc(v.base)} <span style="font-size:18px;color:#6b5a48">${esc(v.pb)} · ${esc(v.k.stem)}다</span> — ${got}/${avail.length} 블록</div>
+    <div class="h2">${esc(v.base)} <span style="font-size:18px;color:#6b5a48">${S.showPron ? esc(v.pb) + ' · ' : ''}${esc(v.k.stem)}다</span> — ${got}/${avail.length} 블록</div>
     <div class="grid102"><div></div>${Array.from({ length: 17 }, (_, i) => `<div class="ch">${i + 1}</div>`).join('')}
     ${rows.map(([vo, f, lab]) => `<div class="rh">${lab}</div>` + Array.from({ length: 17 }, (_, i) => {
       const t = i + 1, id = `${v.base}|${vo}|${f}|${t}`;
@@ -360,7 +376,7 @@ function missionRound(r) {
 
 // ── 문장 플레이어 (모든 놀이 공통) ──
 let RUN = null;
-function stopAll() { RUN = null; try { speechSynthesis.cancel(); } catch (e) {} try { if (REC) REC.abort(); } catch (e) {} radioOn = false; }
+function stopAll() { RUN = null; stopAudio(); try { if (REC) REC.abort(); } catch (e) {} radioOn = false; }
 const MODENAME = { shadow: '🗣 듣고 따라 말하기', build: '🧱 블록 조립', listen: '👂 듣고 캐기', morph: '🔨 변신 망치', chant: '🎵 17시제 챈트', speed: '⚡ 스피드 런' };
 function runList(ids, i, o) {
   stopAll();
@@ -378,7 +394,7 @@ function show() {
   let body = '';
   const sayRow = `<div class="row"><button class="bk" id="hear">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
   if (m === 'shadow' || m === 'chant' || m === 'speed') {
-    body = `${tagHTML(x)}<div class="ko">${esc(x.ko)}</div><div class="en">${esc(x.en)}</div><div class="pr">${esc(x.pron)}</div>${sayRow}`;
+    body = `${tagHTML(x)}<div class="ko">${esc(x.ko)}</div><div class="en">${esc(x.en)}</div>${S.showPron ? `<div class="pr">${esc(x.pron)}</div>` : ''}${sayRow}`;
     R.phase = 'say';
   } else if (m === 'build') {
     R.phase = 'build'; R.built = []; R.tiles = shuf(x.en.replace(/[.?]$/, '').split(' ').map((w, k) => ({ w, k })));
@@ -429,7 +445,7 @@ function bindOpts() {
     const o = R.opts[+b.dataset.k];
     if (o.id === x.id) {
       b.classList.add('right'); R.phase = 'say';
-      $('#after').innerHTML = `${tagHTML(x)}<div class="en">${esc(x.en)}</div><div class="pr">${esc(x.pron)}</div><div class="row"><button class="bk" id="hear2">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
+      $('#after').innerHTML = `${tagHTML(x)}<div class="en">${esc(x.en)}</div>${S.showPron ? `<div class="pr">${esc(x.pron)}</div>` : ''}<div class="row"><button class="bk" id="hear2">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
       $('#hear2').onclick = () => speak(x.en);
       bindSay(x, true);
     } else { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 600); }
@@ -446,7 +462,7 @@ function renderBuild() {
     const s = R.built.map(t => t.w).join(' '), goal = x.en.replace(/[.?]$/, '');
     if (s === goal) {
       R.phase = 'say';
-      $('#after').innerHTML = `<div class="res ok">✔ 블록 완성!</div><div class="pr">${esc(x.pron)}</div><div class="row"><button class="bk" id="hear">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
+      $('#after').innerHTML = `<div class="res ok">✔ 블록 완성!</div>${S.showPron ? `<div class="pr">${esc(x.pron)}</div>` : ''}<div class="row"><button class="bk" id="hear">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
       bindSay(x, true);
     } else { toast('순서를 다시 볼까요?'); setTimeout(() => { R.built = []; renderBuild(); }, 700); }
   }
@@ -530,15 +546,15 @@ async function radio(ids, showKo) {
   let i = 0;
   const paint = x => {
     app.innerHTML = `<div class="top"><button class="bk" id="stop">■ 끄기</button><h1 style="font-size:30px">📻 지오 라디오</h1><span class="chip">${i + 1}/${ids.length}</span></div>
-    <div class="radio">${tagHTML(x)}<div class="en">${esc(x.en)}</div><div class="pr">${esc(x.pron)}</div>${showKo ? `<div class="ko">${esc(x.ko)}</div>` : ''}<p class="note" style="color:#d9c9a8">따라 말해 보세요</p></div>
+    <div class="radio">${tagHTML(x)}<div class="en">${esc(x.en)}</div>${S.showPron ? `<div class="pr">${esc(x.pron)}</div>` : ''}${showKo ? `<div class="ko">${esc(x.ko)}</div>` : ''}<p class="note" style="color:#d9c9a8">따라 말해 보세요</p></div>
     <div class="nav"><button class="bk" id="rp">◀ 이전</button><button class="bk" id="rn">다음 ▶</button></div>`;
     $('#stop').onclick = () => { stopAll(); radioMenu(); };
-    $('#rp').onclick = () => { i = Math.max(0, i - 2); speechSynthesis.cancel(); };
-    $('#rn').onclick = () => { speechSynthesis.cancel(); };
+    $('#rp').onclick = () => { i = Math.max(0, i - 2); if (AUD) AUD.dispatchEvent(new Event('ended')); stopAudio(); };
+    $('#rn').onclick = () => { if (AUD && AUD.onended) AUD.onended(); stopAudio(); };
   };
   while (radioOn && RUN === me && i < ids.length) {
     const x = E.byId(ids[i]); paint(x);
-    await speak(x.en, 0.85);
+    await speak(x.en);
     if (!radioOn || RUN !== me) break;
     S.heard++; day().heard++; save();
     await new Promise(r => setTimeout(r, S.pause || 2500));
@@ -577,6 +593,8 @@ function parent() {
       <label>부정문 열기 (책에서 아직 안 배움) <input type="checkbox" id="neg" ${S.opt.neg ? 'checked' : ''}></label>
       <label>수동태 의문문·부정문 열기 <input type="checkbox" id="pqn" ${S.opt.pqn ? 'checked' : ''}></label>
       <label>하루 목표 (말한 문장 수) <select id="goal">${[50, 80, 100, 150, 200].map(n => `<option ${n === S.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>영어 아래 한글 발음 보이기 <input type="checkbox" id="spr" ${S.showPron ? 'checked' : ''}></label>
+      <label>영어 소리 빠르기 <select id="rate">${[[0.8, '천천히'], [0.9, '조금 천천히'], [1, '보통'], [1.1, '조금 빠르게']].map(([r, n]) => `<option value="${r}" ${r === (S.rate || 1) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label>강아지 이름 <input id="dn" value="${esc(S.dogName)}" style="font:400 18px Jua;padding:8px;border:3px solid #222;width:140px"></label>
     </div>
   </div>
@@ -594,6 +612,8 @@ function parent() {
   $('#neg').onchange = e => { S.opt.neg = e.target.checked; save(); };
   $('#pqn').onchange = e => { S.opt.pqn = e.target.checked; save(); };
   $('#goal').onchange = e => { S.goal = +e.target.value; save(); };
+  $('#spr').onchange = e => { S.showPron = e.target.checked; save(); };
+  $('#rate').onchange = e => { S.rate = +e.target.value; save(); };
   $('#dn').onchange = e => { S.dogName = e.target.value.trim().slice(0, 8) || '몽이'; save(); };
   $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('비밀번호를 바꿨어요'); } else toast('숫자 4자리를 넣어 주세요'); };
   $('#bk1').onclick = () => { const b = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `지오월드_백업_${dkey()}.json`; document.body.appendChild(a); a.click(); a.remove(); };
