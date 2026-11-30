@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JION 말하기 테스트</title>
+<style>
+body{margin:0;font:18px/1.5 system-ui,sans-serif;background:#7cb342;color:#1b2a10;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.box{background:#f4f1e8;border:6px solid #5d4037;border-radius:8px;padding:28px;max-width:560px;width:92%;text-align:center;box-shadow:0 8px 0 #3e2723}
+h1{margin:0 0 6px;font-size:28px}
+.target{font-size:32px;font-weight:700;margin:18px 0;color:#2e5d10}
+button{font:inherit;font-weight:700;padding:16px 28px;border:0;border-radius:6px;background:#5d4037;color:#fff;margin:6px;min-height:56px;cursor:pointer}
+button:disabled{opacity:.5}
+#heard{min-height:32px;font-size:22px;margin:14px 0}
+#result{font-size:26px;font-weight:700;min-height:40px}
+.ok{color:#2e7d32}.no{color:#c62828}
+.sm{font-size:14px;color:#555}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>⛏ 말하기 테스트</h1>
+  <div class="sm">버튼을 누르고 아래 문장을 소리 내어 말해 보세요</div>
+  <div class="target" id="target">I have taken.</div>
+  <button id="prev">◀ 이전</button>
+  <button id="go">🎤 말하기</button>
+  <button id="next">다음 ▶</button>
+  <div id="heard"></div>
+  <div id="result"></div>
+  <div class="sm" id="env"></div>
+</div>
+<script>
+{
+const list=["I take.","I am taking.","I took.","I was taking.","I have taken.","I had taken.","I will take.","I am going to take.","I would take.","I may take.","I might take.","I can take.","I could take.","I must take.","I have to take.","I don't have to take.","I should take."];
+let i=4;
+const $=id=>document.getElementById(id);
+const show=()=>{$('target').textContent=list[i];$('heard').textContent='';$('result').textContent=''};
+$('prev').onclick=()=>{i=(i+list.length-1)%list.length;show()};
+$('next').onclick=()=>{i=(i+1)%list.length;show()};
+const norm=s=>s.toLowerCase().replace(/[^a-z' ]/g,'').replace(/\s+/g,' ').trim();
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('env').textContent=SR?'이 브라우저는 말하기 인식을 지원해요':'이 브라우저는 말하기 인식이 안 돼요 — Chrome으로 열어 주세요';
+if(!SR)$('go').disabled=true;
+$('go').onclick=()=>{
+  const r=new SR();r.lang='en-US';r.interimResults=true;r.maxAlternatives=3;
+  $('result').textContent='듣는 중…';$('result').className='';
+  r.onresult=e=>{
+    const res=e.results[e.results.length-1];
+    $('heard').textContent='들린 말: '+res[0].transcript;
+    if(res.isFinal){
+      const ok=[...res].some(a=>norm(a.transcript)===norm(list[i]));
+      $('result').textContent=ok?'✔ 성공! 블록 +1':'다시 해 볼까요?';
+      $('result').className=ok?'ok':'no';
+    }
+  };
+  r.onerror=e=>{$('result').textContent='마이크 오류: '+e.error;$('result').className='no'};
+  r.start();
+};
+}
+</script>
+</body>
+</html>
