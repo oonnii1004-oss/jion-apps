@@ -295,14 +295,21 @@ function jump() {
   if (g.paused) return;
   const held = holding();
   if (held && B[held] && P_.ground && worldOpen()) return pillar(held);   // 블록을 들고 점프 = 발밑에 쌓고 올라가기
+  if (P_.ground && stuck()) {   // 구덩이에 빠지면 블록을 안 골라도 알아서 쌓고 올라가요
+    const k = ['dirt', 'cobble', 'stone', 'sand', 'wood', 'log', 'brick', 'wool', 'glass', 'fence', 'copper', 'iron'].find(k => S.inv[k] > 0);
+    if (k) return pillar(k, true);
+    return say('블록이 없어! 🏠 버튼을 누르면 집으로 가요');
+  }
   if (P_.ground) P_.vel.y = 8.6;
 }
-function pillar(k) {
+// 사방이 두 칸 이상 막혀 있으면 구덩이에 빠진 것
+function stuck() { const x = Math.floor(P_.pos.x), y = Math.floor(P_.pos.y + .05), z = Math.floor(P_.pos.z); return [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => solid(get(x + a, y + 1, z + b))); }
+function pillar(k, rescue) {
   const x = Math.floor(P_.pos.x), y = Math.floor(P_.pos.y + .05), z = Math.floor(P_.pos.z);
-  if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
+  if (S.energy <= 0 && !rescue) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
   if (get(x, y, z) || solid(get(x, y + 2, z))) return say('위가 막혀 있어!');
   P_.pos.set(x + .5, y + 1.01, z + .5); P_.vel.set(0, 0, 0);
-  S.inv[k]--; S.energy--; setBlock(x, y, z, B[k]); swing(); hud(); paintHot(); say('한 칸 올라왔어! ⬆');
+  S.inv[k]--; if (!rescue) S.energy--; setBlock(x, y, z, B[k]); swing(); hud(); paintHot(); say(rescue ? `${g.ITEMS[k] || k} 쌓고 올라왔어! ⬆ 한 번 더!` : '한 칸 올라왔어! ⬆');
 }
 
 // ── 블록 고르기 (화면 위치 → 블록) ──
@@ -928,7 +935,7 @@ function paintHot() {
 }
 
 // ── 매 프레임 ──
-let walkT = 0, nearT = 0;
+let walkT = 0, nearT = 0, stuckT = 0, stuckOn = null;
 function loop() {
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
@@ -956,6 +963,7 @@ function loop() {
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
   tickAnimals(dt); tickCrops(dt);
+  if ((stuckT -= dt) <= 0) { stuckT = .3; const hb = holding(), on = (hb && B[hb]) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb]))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
     nearT = .7; const near = (x, z) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < 4;
