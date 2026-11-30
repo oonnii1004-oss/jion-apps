@@ -18,16 +18,19 @@ function draw(w, h, fn) { const c = document.createElement('canvas'); c.width = 
 const P = (x, col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
 function sheet(frames, fw, fh) { const c = draw(fw * frames.length, fh, x => frames.forEach((f, i) => { x.save(); x.translate(i * fw, 0); f(x); x.restore(); })); return scaled(c); }
 function jioFrame(pose) {
+  // 지오: 긴 갈색 머리 + 핑크 리본 + 보라 원피스
   return x => {
-    const skin = '#F2C9A0', hair = '#2B1D14', shirt = '#2E9E5B', shirt2 = '#24804A', pants = '#2F3E73', shoe = '#5E3B1A';
-    P(x, hair, 4, 0, 8, 3); P(x, hair, 3, 1, 1, 4); P(x, hair, 12, 1, 1, 3);
-    P(x, skin, 4, 3, 8, 6); P(x, '#111', 6, 5, 1, 2); P(x, '#111', 10, 5, 1, 2); P(x, '#E58A7A', 7, 7, 3, 1);
-    P(x, shirt, 3, 9, 10, 7); P(x, shirt2, 3, 15, 10, 1); P(x, '#FFE14D', 7, 11, 2, 2);
-    const arm = pose === 'swing' ? [[13, 6, 2, 5], [1, 10, 2, 5]] : pose === 'jump' ? [[13, 7, 2, 5], [1, 7, 2, 5]] : [[13, 10, 2, 5], [1, 10, 2, 5]];
-    arm.forEach(a => P(x, shirt, ...a)); P(x, skin, arm[0][0], arm[0][1] + arm[0][3], 2, 1); P(x, skin, arm[1][0], arm[1][1] + arm[1][3], 2, 1);
-    if (pose === 'swing') { P(x, '#6E4420', 14, 2, 1, 6); P(x, '#9A9A9A', 12, 1, 5, 2); }
-    const legs = pose === 'walk1' ? [[4, 16, 3, 6], [9, 16, 3, 5]] : pose === 'walk2' ? [[4, 16, 3, 5], [9, 16, 3, 6]] : pose === 'jump' ? [[4, 16, 3, 4], [9, 16, 3, 4]] : [[4, 16, 3, 6], [9, 16, 3, 6]];
-    legs.forEach(l => { P(x, pants, ...l); P(x, shoe, l[0], l[1] + l[3], 3, 2); });
+    const skin = '#F6D2B0', hair = '#5A3420', hair2 = '#43261A', dress = '#B06BD8', dress2 = '#8E4FBA', ribbon = '#FF6FA0', leg = '#F6D2B0', shoe = '#E5533D';
+    P(x, hair, 3, 0, 10, 4); P(x, hair, 2, 2, 2, 11); P(x, hair, 12, 2, 2, 11); P(x, hair2, 2, 10, 2, 3); P(x, hair2, 12, 10, 2, 3);   // 긴 머리
+    P(x, ribbon, 11, 0, 3, 2); P(x, ribbon, 14, 1, 1, 1);                                                                       // 리본
+    P(x, skin, 4, 3, 8, 6); P(x, hair, 4, 3, 8, 1); P(x, hair, 4, 4, 2, 1);                                                    // 얼굴·앞머리
+    P(x, '#2B1D14', 5, 5, 2, 2); P(x, '#2B1D14', 9, 5, 2, 2); P(x, '#fff', 5, 5, 1, 1); P(x, '#fff', 9, 5, 1, 1);               // 큰 눈
+    P(x, '#FF9AA8', 4, 7, 1, 1); P(x, '#FF9AA8', 11, 7, 1, 1); P(x, '#D9606E', 7, 8, 2, 1);                                     // 볼터치·입
+    P(x, dress, 4, 9, 8, 4); P(x, dress, 3, 13, 10, 4); P(x, dress2, 3, 16, 10, 1); P(x, '#FFE14D', 7, 10, 2, 1);               // 원피스
+    const arm = pose === 'swing' ? [[13, 6, 2, 5], [1, 10, 2, 4]] : pose === 'jump' ? [[13, 7, 2, 4], [1, 7, 2, 4]] : [[13, 10, 2, 4], [1, 10, 2, 4]];
+    arm.forEach(a => { P(x, dress, ...a); P(x, skin, a[0], a[1] + a[3], 2, 1); });
+    const legs = pose === 'walk1' ? [[5, 17, 2, 5], [9, 17, 2, 4]] : pose === 'walk2' ? [[5, 17, 2, 4], [9, 17, 2, 5]] : pose === 'jump' ? [[5, 17, 2, 3], [9, 17, 2, 3]] : [[5, 17, 2, 5], [9, 17, 2, 5]];
+    legs.forEach(l => { P(x, leg, ...l); P(x, shoe, l[0] - 1, l[1] + l[3], 3, 2); });
   };
 }
 function dogFrame(k) {
@@ -368,7 +371,13 @@ class Village extends Phaser.Scene {
       if (this.sel === 'hoe') { if (t && (t.index === TI.grass || t.index === TI.dirt) && !this.layer.getTileAt(tx, ty - 1)) { this.setTile(tx, ty, TI.farmland); this.player.setFrame(4); this.time.delayedCall(200, () => this.player.setFrame(0)); } else this.say(this.player, '잔디나 흙을 눌러 밭을 갈아요', 1600); return; }
       if (this.sel === 'seeds') { const below = this.layer.getTileAt(tx, ty + 1); if (!t && below && below.index === TI.farmland && S.inv.seeds > 0) { S.inv.seeds--; this.setTile(tx, ty, TI.wheat0); S.crops[tx + ',' + ty] = Date.now(); this.paintHot(); } else if (t && t.index === TI.farmland && !this.layer.getTileAt(tx, ty - 1) && S.inv.seeds > 0) { S.inv.seeds--; this.setTile(tx, ty - 1, TI.wheat0); S.crops[tx + ',' + (ty - 1)] = Date.now(); this.paintHot(); } else this.say(this.player, '괭이로 간 밭 위에 심어요', 1600); return; }
       if (t || !this.sel || !(g.S.inv[this.sel] > 0)) return;
-      const pb = this.player.getBounds(); if (Phaser.Geom.Intersects.RectangleToRectangle(pb, new Phaser.Geom.Rectangle(tx * TS, ty * TS, TS, TS))) return;
+      const pb = this.player.getBounds();
+      if (Phaser.Geom.Intersects.RectangleToRectangle(pb, new Phaser.Geom.Rectangle(tx * TS, ty * TS, TS, TS))) {
+        // 발밑 칸을 누르면 한 칸 올라서며 블록 쌓기 (기둥 쌓기)
+        const fx = Math.floor(this.player.x / TS), fy = Math.floor((this.player.body.bottom - 2) / TS);
+        if (tx !== fx || ty !== fy || this.layer.getTileAt(fx, fy - 1) || this.layer.getTileAt(fx, fy - 2)) return;
+        this.player.y -= TS; this.player.body.reset(this.player.x, this.player.y);
+      }
       const idx = TI[this.sel]; if (idx === undefined) return;
       g.S.inv[this.sel]--; this.setTile(tx, ty, idx);
       const gh = this.ghosts.find(o => o.cell.x === tx && o.cell.y === ty); if (gh) { if (gh.cell.m === this.sel) { gh.destroy(); this.ghosts = this.ghosts.filter(x => x !== gh); this.checkDone(); } }
@@ -571,6 +580,7 @@ class Village extends Phaser.Scene {
     }
     p.setVelocityX(vx);
     if (vx) p.setFlipX(vx < 0);
+    if (vx && p.body.blocked.down && (p.body.blocked.left || p.body.blocked.right) && !g.paused) p.setVelocityY(-470);
     if (!p.body.blocked.down) { p.anims.stop(); if (p.frame.name !== 4) p.setFrame(3); }
     else if (vx) p.anims.play('walk', true);
     else if (p.anims.isPlaying) { p.anims.stop(); p.setFrame(0); }
