@@ -371,7 +371,7 @@ function parent(tab) {
   const R_ = R(), d = day();
   const num = (k, label, unit, note) => `<label>${label}<span><input type="number" inputmode="numeric" data-r="${k}" value="${R_[k]}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> ${unit || ''}</span></label>${note ? `<p class="note" style="margin:-6px 0 0">${note}</p>` : ''}`;
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
-  const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ['help', '📘 설명서'], ['data', '💾 백업']];
+  const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
   if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 훈련 완료 상태' : '⏭ 오늘 훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
     <label>지금 배우는 권 <select id="cur">${CURR.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label)} · ${esc(c.part)}</option>`).join('')}</select></label>
