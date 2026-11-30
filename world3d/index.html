@@ -105,8 +105,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border:2px solid 
 .steps{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:4px 0}
 .steps span{font:400 13px Jua,sans-serif;padding:2px 8px;border:2px solid #111;background:#ddd}
 .steps span.on{background:#FFE14D}.steps span.done{background:#6CC04A;color:#fff}
-#joy{position:fixed;left:0;top:0;width:50%;height:100%;z-index:2;touch-action:none}
-#look{position:fixed;right:0;top:0;width:50%;height:100%;z-index:2;touch-action:none}
+#joy{position:fixed;left:18px;bottom:18px;width:170px;height:170px;border-radius:50%;border:4px solid rgba(255,255,255,.75);background:rgba(0,0,0,.18);z-index:4;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid #111;pointer-events:none}
+#look{position:fixed;inset:0;z-index:2;touch-action:none}
 #stick{position:fixed;width:120px;height:120px;border-radius:50%;border:4px solid rgba(255,255,255,.7);background:rgba(0,0,0,.15);display:none;z-index:3;pointer-events:none}
 #stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85);border:3px solid #111}
 #act{z-index:4}#hud{z-index:4}
@@ -122,24 +123,30 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border:2px solid 
 #hot{touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 #hot::-webkit-scrollbar{height:5px}#hot::-webkit-scrollbar-thumb{background:#FFE14D}
 /* 세로 화면 · 좁은 화면: 아이템 칸을 버튼 위 한 줄로 */
-@media (max-aspect-ratio:1/1),(max-width:760px){#hot{left:8px;right:8px;transform:none;max-width:none;bottom:84px}}
+#hot{max-width:calc(100vw - 600px)}
+@media(max-width:700px),(max-height:560px){#joy{width:130px;height:130px;left:12px;bottom:12px}#joy i{width:54px;height:54px;margin:-27px 0 0 -27px}#hot{max-width:calc(100vw - 440px)}}
+/* 세로 화면 · 좁은 화면: 아이템 칸은 맨 아래 한 줄, 조이스틱·버튼은 그 위 */
+@media (max-aspect-ratio:1/1),(max-width:620px){#hot{left:8px;right:8px;transform:none;max-width:none;bottom:8px}#act{bottom:80px}#joy{bottom:80px}}
+/* 창이 실제 보이는 화면 높이에 맞게 (주소창 뒤로 숨지 않게) */
+#modal{height:100vh;height:100dvh;inset:auto 0 0 0;top:0}.box{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.box::-webkit-scrollbar{width:8px}.box::-webkit-scrollbar-thumb{background:#8a7a60}
 </style>
 </head>
 <body>
 <div id="loading">지오월드 3D 불러오는 중…</div>
 <div id="game"></div>
 <div id="rot">📱↻ 가로로 돌리면 더 넓게 볼 수 있어요</div>
-<div id="joy"></div><div id="look"></div><div id="stick"><i></i></div><div id="cross"></div><div id="ring"></div>
+<div id="look"></div><div id="joy"><i id="knob"></i></div><div id="cross"></div><div id="ring"></div>
 <div id="hud"></div>
 <div id="hot"></div>
 <div id="act"><button class="ctl" id="kV" aria-label="시점">👁</button><button class="ctl" id="kM" aria-label="모드">⛏</button><button class="ctl" id="kJ" aria-label="점프">⤒</button></div>
 <div id="gate"><div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div></div>
 <div id="modal"><div class="box" id="box"></div></div>
 <script>window.AUDIO_BASE = '../world/audio/';</script>
-<script src="../world/data.js?v=1796079196"></script>
-<script src="../world/engine.js?v=1796079196"></script>
-<script src="../world/core.js?v=1796079196"></script>
-<script src="train.js?v=1796079196"></script>
-<script type="module" src="game3d.js?v=1796079196"></script>
+<script src="../world/data.js?v=1796079739"></script>
+<script src="../world/engine.js?v=1796079739"></script>
+<script src="../world/core.js?v=1796079739"></script>
+<script src="train.js?v=1796079739"></script>
+<script type="module" src="game3d.js?v=1796079739"></script>
 </body>
 </html>

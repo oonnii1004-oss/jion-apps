@@ -261,11 +261,13 @@ function endScene() { girl.rotation.x = 0; say('오늘 모험 끝!'); dogSay('�
 
 // ── 조작: 왼쪽 조이스틱 · 오른쪽 드래그 시점 · 짧게 톡 = 행동 ──
 function controls() {
-  const joy = $('#joy'), look = $('#look'), stick = $('#stick'), knob = stick.querySelector('i');
-  let jid = null, jx = 0, jy = 0;
-  joy.addEventListener('pointerdown', e => { if (g.paused) return; jid = e.pointerId; jx = e.clientX; jy = e.clientY; stick.style.display = 'block'; stick.style.left = (jx - 60) + 'px'; stick.style.top = (jy - 60) + 'px'; joy.setPointerCapture(e.pointerId); });
-  joy.addEventListener('pointermove', e => { if (e.pointerId !== jid) return; let dx = e.clientX - jx, dy = e.clientY - jy; const L = Math.hypot(dx, dy), M = 50; if (L > M) { dx *= M / L; dy *= M / L; } knob.style.left = (35 + dx) + 'px'; knob.style.top = (35 + dy) + 'px'; move.x = dx / M; move.z = dy / M; });
-  const jend = e => { if (e.pointerId !== jid) return; jid = null; move.x = move.z = 0; stick.style.display = 'none'; knob.style.left = knob.style.top = '35px'; };
+  // 왼쪽 아래 고정 조이스틱 (마인크래프트 태블릿판처럼). 나머지 화면은 둘러보기 · 톡 · 꾹
+  const joy = $('#joy'), look = $('#look'), knob = $('#knob');
+  let jid = null;
+  const jset = e => { const r = joy.getBoundingClientRect(), M = r.width / 2 - 20; let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const L = Math.hypot(dx, dy); if (L > M) { dx *= M / L; dy *= M / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; move.x = dx / M; move.z = dy / M; };
+  joy.addEventListener('pointerdown', e => { if (g.paused) return; jid = e.pointerId; joy.setPointerCapture(e.pointerId); jset(e); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === jid) jset(e); });
+  const jend = e => { if (e.pointerId !== jid) return; jid = null; move.x = move.z = 0; knob.style.transform = ''; };
   joy.addEventListener('pointerup', jend); joy.addEventListener('pointercancel', jend);
   let tap = null;
   // 오른쪽 화면: 짧게 톡 = 누르기(미션·동물·작물·놓기) · 꾹 누르기 = 블록 캐기 · 끌기 = 둘러보기
