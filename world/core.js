@@ -117,7 +117,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 40, gameWe: 60, rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 20, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1 };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 40, gameWe: 60, rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 20, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -373,7 +373,13 @@ function parent(tab) {
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
   const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
-  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 훈련 완료 상태' : '⏭ 오늘 훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
+  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
+    ${api.checkin ? `<div class="h2" style="font-size:19px;text-align:left">📚 수업 체크인</div>
+    ${onoff('checkinOn', '훈련 전에 수업 체크인 (적기 미션 + 사진)')}
+    <label>수업 있는 요일<span>${['일', '월', '화', '수', '목', '금', '토'].map((n, i) => `<label style="display:inline-flex;align-items:center;gap:2px;margin-left:6px;min-height:0;border:0;padding:0;background:none"><input type="checkbox" data-day="${i}" ${String(R_.classDays).includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</span></label>
+    ${num('writeN', '하루 적기 미션 개수', '개', '1개 = 3~5분. 익숙해지면 2~4개로 올려 주세요.')}
+    <p class="note" style="text-align:left;margin:0">다음 강의: <b>${esc(api.checkin.label(api.checkin.nextLesson().u))} · LESSON ${api.checkin.nextLesson().n}</b> · ✏ 연속 적기 ${S.wStreak || 0}일</p>
+    <div class="h2" style="font-size:19px;text-align:left;margin-top:10px">📖 학습</div>` : ''}
     <label>지금 배우는 권 <select id="cur">${CURR.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label)} · ${esc(c.part)}</option>`).join('')}</select></label>
     <p class="note" style="margin:-6px 0 0">고른 권까지만 열려요. 책을 끝낼 때마다 다음 권으로 바꿔 주세요.</p>
     <label>발음 통과 기준<span><input type="number" id="pass" value="${S.pass}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> %</span></label>
@@ -416,8 +422,9 @@ function parent(tab) {
     body = `<p style="text-align:left">오늘 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b> · 최근 7일 평균 <b>${wN ? Math.round(wS / wN) + '%' : '–'}</b><br>말한 문장 <b>${S.said.toLocaleString()}</b> · 들은 문장 <b>${S.heard.toLocaleString()}</b> · 연속 <b>${S.streak}</b>일 · 끝낸 스테이지 <b>${cleared}</b> · 스피드 런 최고 <b>${S.best.speed3d ? S.best.speed3d + '초' : '–'}</b></p>
     <p style="text-align:left">🔎 약한 시제: ${weak.length ? weak.map(r => `<b>${r.t}. ${esc(T[r.t].name)}</b> (${r.avg == null ? '–' : r.avg + '%'}, 넘김 ${r.skip})`).join(' · ') : '아직 기록이 부족해요'}</p>
     <div style="overflow-x:auto"><table><tr><th>시제</th><th>말한 횟수</th><th>평균 %</th><th>넘김</th></tr>${rows.map(r => `<tr style="${weak.includes(r) ? 'background:#FFE3DC' : ''}"><td style="text-align:left">${r.t}. ${esc(T[r.t].name)}</td><td>${r.n}</td><td>${r.avg == null ? '–' : r.avg}</td><td>${r.skip}</td></tr>`).join('')}</table></div>
+    ${api.checkin ? (() => { const p = api.checkin.photos(), ks = Object.keys(p).sort().reverse().slice(0, 14); return `<div class="h2" style="margin-top:14px">📷 적기 미션 사진 (✏ 연속 ${S.wStreak || 0}일)</div>${ks.length ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:4px">${ks.map(k => `<button data-ph="${k}" style="border:3px solid #111;padding:0;background:#fff;flex:none;cursor:pointer"><img src="${p[k].img}" style="height:90px;display:block"><div style="font:400 13px Jua">${k.slice(5)} · ${esc(p[k].u)} L${p[k].n}</div></button>`).join('')}</div>` : '<p class="note">아직 올린 사진이 없어요</p>'}`; })() : ''}
     <div class="h2" style="margin-top:14px">최근 14일</div>
-    <div style="overflow-x:auto"><table><tr><th>날짜</th><th>말한 문장</th><th>평균 %</th><th>게임</th><th>훈련</th><th>목표</th></tr>${last.map(k => { const x = S.days[k] || {}; return `<tr><td>${k.slice(5)}</td><td>${x.said || 0}</td><td>${x.pN ? Math.round(x.pSum / x.pN) : '–'}</td><td>${x.play ? Math.round(x.play / 60) + '분' : '–'}</td><td>${x.train && x.train.done ? '✅' : '–'}</td><td>${x.done ? '✅' : '–'}</td></tr>`; }).join('')}</table></div>`;
+    <div style="overflow-x:auto"><table><tr><th>날짜</th><th>말한 문장</th><th>평균 %</th><th>게임</th><th>수업</th><th>훈련</th><th>목표</th></tr>${last.map(k => { const x = S.days[k] || {}; return `<tr><td>${k.slice(5)}</td><td>${x.said || 0}</td><td>${x.pN ? Math.round(x.pSum / x.pN) : '–'}</td><td>${x.play ? Math.round(x.play / 60) + '분' : '–'}</td><td>${x.ck && x.ck.done ? (x.ck.skip ? '부모' : `✅ ${esc(x.ck.u || '')} L${x.ck.n || ''}`) : '–'}</td><td>${x.train && x.train.done ? '✅' : '–'}</td><td>${x.done ? '✅' : '–'}</td></tr>`; }).join('')}</table></div>`;
   }
   if (tab === 'help') body = `<div style="text-align:left;font-size:16px;line-height:1.6">
     <b>하루 흐름</b><br>① 🏋 훈련장(약 15~20분): 몸풀기 복습 → 오늘 동사 17시제 챈트 → 조립·변신 → 스피드 런. 단계마다 통과 기준을 넘어야 다음으로 가요.<br>② 훈련을 마치면 🌍 월드가 열려요. 나무·화로·광석·제작대·동물 번식 때마다 영어 미션이 나오고, 미션은 누르는 물건과 상관없이 정해진 순서(책 진도)대로 나와요.<br>③ 스테이지(동사 1개)를 끝내면 🎁 선물 상자, 권(B-1 등) 하나를 다 끝내면 🎉 큰 선물이 열려요.<br><br>
@@ -434,7 +441,7 @@ function parent(tab) {
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => parent(b.dataset.tab));
   const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
-  if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
+  if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
   on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
   on('#npd', t => { const v = pos(t.value, 1, 99); if (v != null) S.newPerDay = v; t.value = S.newPerDay; });
@@ -442,7 +449,9 @@ function parent(tab) {
   on('#neg', t => S.opt.neg = t.checked); on('#spr', t => S.showPron = t.checked); on('#rate', t => S.rate = +t.value);
   on('#dn', t => S.dogName = t.value.trim().slice(0, 8) || '룽지');
   box.querySelectorAll('[data-r]').forEach(e => e.onchange = () => { const v = pos(e.value, 0, 9999); if (v == null) { e.value = R()[e.dataset.r]; return; } S.rules = Object.assign({}, S.rules, { [e.dataset.r]: v }); save(); });
+  box.querySelectorAll('[data-day]').forEach(e => e.onchange = () => { const v = [...box.querySelectorAll('[data-day]')].filter(x => x.checked).map(x => x.dataset.day).join(''); S.rules = Object.assign({}, S.rules, { classDays: v }); save(); });
   box.querySelectorAll('[data-c2]').forEach(e => e.onchange = () => { S.rules = Object.assign({}, S.rules, { [e.dataset.c2]: e.checked ? 1 : 0 }); save(); });
+  box.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => api.checkin.gallery(b.dataset.ph));
   box.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { const n = +b.dataset.ext; d.ext = n ? (d.ext || 0) + n : 0; save(); toast(n ? `오늘 +${n}분 연장했어요` : '연장을 취소했어요'); parent('rule'); });
   if ($('#rdef')) $('#rdef').onclick = () => { S.rules = {}; save(); toast('기본값으로 되돌렸어요'); parent('rule'); };
   if ($('#npb')) $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('바꿨어요'); } else toast('숫자 4자리'); };
@@ -462,7 +471,7 @@ function gameLimit() {
   return base + bonus + (d.ext || 0);
 }
 
-const api = { R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();

@@ -218,8 +218,11 @@ function init() {
 
 // ── 오늘의 훈련 먼저 · 게임 시간이 끝나면 내일 또 ──
 function gateCheck() {
-  const gate = $('#gate'), trainOn = !g.train.isDone();
-  if (trainOn) {
+  const gate = $('#gate'), ckOn = g.checkin.need(), trainOn = ckOn || !g.train.isDone();
+  if (ckOn) {
+    const nx = g.checkin.nextLesson();
+    gate.innerHTML = `<div class="box"><div class="h2">📚 오늘의 수업 체크인</div><p>수업 듣고 <b>한 줄 적기</b>를 하면<br>🏋 훈련장이 열려요!</p><p class="note">다음 강의: ${g.esc(g.checkin.label(nx.u))} · LESSON ${nx.n} · ✏ 연속 ${S.wStreak || 0}일</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 체크인 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
+  } else if (trainOn) {
     gate.innerHTML = `<div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15~20분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
   } else if (locked) {
     const d = g.day(), R_ = R(), can = R_.rechargeOn && gameBonus() < R_.rechargeMax;
@@ -232,12 +235,13 @@ function gateCheck() {
   gate.classList.toggle('on', trainOn || locked);
   if (locked) { scene.background.set(0xF0915A); scene.fog.color.set(0xF0915A); } else { scene.background.set(0x87CEEB); scene.fog.color.set(0x87CEEB); }
   if (!gate.classList.contains('on')) return;
+  if (ckOn) { $('#gStart').onclick = () => { gate.classList.remove('on'); g.checkin.run(() => { recheck(); }); waitClose(); }; $('#gParent').onclick = () => { gate.classList.remove('on'); g.parentGate(); waitClose(); }; return; }
   $('#gStart').onclick = () => { gate.classList.remove('on'); g.train.run(() => { recheck(); hud(); if (!locked) say('월드가 열렸어! 나무를 눌러 영어 미션을 해 봐!'); }); waitClose(); };
   $('#gParent').onclick = () => { gate.classList.remove('on'); g.parentGate(); waitClose(); };
 }
 function waitClose() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); recheck(); } }, 500); }
 function recheck() { locked = overLimit(); gateCheck(); hud(); }
-const worldOpen = () => g.train.isDone() && !locked;
+const worldOpen = () => g.train.isDone() && !locked && !g.checkin.need();
 
 // ── 게임 시간 ──
 function gameBonus() { const R_ = R(), d = g.day(); return R_.rechargeOn ? Math.min(R_.rechargeMax, Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)) * R_.rechargeMin) : 0; }
@@ -419,7 +423,7 @@ function chopTree(h, pct) {
   g.give('wood', wood); if (apples) g.give('apple', apples); if (Math.random() < .6) g.give('seeds', 1 + Math.floor(Math.random() * 2));
   g.save(); swing(); burst(h, B.log); say(`나무 +${wood}${apples ? ` · 사과 +${apples} 🍎` : ''}`); hud(); paintHot();
 }
-function openTraining() { if (g.train.isDone()) { g.toast(locked && R().rechargeOn ? '훈련장에서 말하면 게임 시간이 충전돼요!' : '오늘 훈련은 끝났어요! 한 번 더 하면 곡괭이가 충전돼요'); } g.day().train = Object.assign(g.train.state(), g.train.isDone() ? { step: 0, done: true } : {}); $('#gate').classList.remove('on'); g.train.run(() => { recheck(); }); waitClose(); }
+function openTraining() { if (g.checkin.need()) { gateCheck(); return; } if (g.train.isDone()) { g.toast(locked && R().rechargeOn ? '훈련장에서 말하면 게임 시간이 충전돼요!' : '오늘 훈련은 끝났어요! 한 번 더 하면 곡괭이가 충전돼요'); } g.day().train = Object.assign(g.train.state(), g.train.isDone() ? { step: 0, done: true } : {}); $('#gate').classList.remove('on'); g.train.run(() => { recheck(); }); waitClose(); }
 
 // ───────── 음식 · 배고픔 ─────────
 function eat(k) {
@@ -854,6 +858,7 @@ function applyWear() {
   if (w === 'cape') { add(.38, .04, .52, 0, .6, -.06, .1); }
   if (w === 'bandana') { add(.38, .1, .36, 0, .52, .32); add(.14, .14, .06, 0, .44, .5); }
 }
+g.giveWear = () => { const owned = S.dogWear || (S.dogWear = []), free = Object.keys(WEAR).filter(w => !owned.includes(w)); if (!free.length) return null; owned.push(free[0]); g.save(); return WEAR[free[0]]; };
 function dogMenu() {
   const owned = S.dogWear || [];
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐶 ${g.esc(S.dogName)}</div>
@@ -910,9 +915,9 @@ function goHome() { P_.pos.set(CX + .5, BASE + 1.01, CZ + 6.5); P_.vel.set(0, 0,
 // ── HUD ──
 function hud() {
   const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
-  $('#hud').innerHTML = `<div id="quest"><b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? '🌍 지오월드' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
+  $('#hud').innerHTML = `<div id="quest"><b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? '🌍 지오월드' : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span>
-    <span class="chip">🔥 ${S.streak}</span>
+    <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
     <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, radio: g.radioMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
   chips();
