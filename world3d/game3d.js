@@ -268,12 +268,21 @@ function controls() {
   const jend = e => { if (e.pointerId !== jid) return; jid = null; move.x = move.z = 0; stick.style.display = 'none'; knob.style.left = knob.style.top = '35px'; };
   joy.addEventListener('pointerup', jend); joy.addEventListener('pointercancel', jend);
   let tap = null;
-  const tapStart = e => { tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; };
-  const tapEnd = e => { if (tap && tap.id === e.pointerId && performance.now() - tap.t < 260 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12) action(e.clientX, e.clientY); tap = null; };
-  joy.addEventListener('pointerdown', tapStart); joy.addEventListener('pointerup', tapEnd);
+  // 오른쪽 화면: 짧게 톡 = 누르기(미션·동물·작물·놓기) · 꾹 누르기 = 블록 캐기 · 끌기 = 둘러보기
+  // 왼쪽 조이스틱 쪽은 톡 해도 아무 일 없어요 (걷다가 실수로 캐지 않게)
+  const ring = $('#ring'); let holdTimer = null;
+  const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; ring.style.display = 'none'; ring.classList.remove('go'); };
+  const tapStart = e => {
+    tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, held: false };
+    if (mode !== 'mine' || g.paused) return;
+    ring.style.left = (e.clientX - 30) + 'px'; ring.style.top = (e.clientY - 30) + 'px';
+    holdTimer = setTimeout(() => { ring.style.display = 'block'; void ring.offsetWidth; ring.classList.add('go');
+      holdTimer = setTimeout(() => { if (tap) { tap.held = true; action(tap.x, tap.y, true); } cancelHold(); }, 450); }, 150);
+  };
+  const tapEnd = e => { const t = tap; cancelHold(); tap = null; if (t && t.id === e.pointerId && !t.held && performance.now() - t.t < 300 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) action(e.clientX, e.clientY, false); };
   let lid = null, lx = 0, ly = 0;
   look.addEventListener('pointerdown', e => { if (g.paused) return; lid = e.pointerId; lx = e.clientX; ly = e.clientY; look.setPointerCapture(e.pointerId); tapStart(e); });
-  look.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; yaw -= (e.clientX - lx) * .006; pitch = Math.max(-1.3, Math.min(1.2, pitch - (e.clientY - ly) * .005)); lx = e.clientX; ly = e.clientY; });
+  look.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) { cancelHold(); tap.held = true; } yaw -= (e.clientX - lx) * .006; pitch = Math.max(-1.3, Math.min(1.2, pitch - (e.clientY - ly) * .005)); lx = e.clientX; ly = e.clientY; });
   const lend = e => { if (e.pointerId !== lid) return; lid = null; tapEnd(e); };
   look.addEventListener('pointerup', lend); look.addEventListener('pointercancel', lend);
   $('#kJ').onpointerdown = e => { e.preventDefault(); jump(); };
@@ -315,7 +324,8 @@ function pick() {
 }
 let pickWater = false;
 const holding = () => mode === 'place' && sel && (sel === 'hoe' ? S.tools.hoe > 0 : S.inv[sel] > 0) ? sel : null;
-function action(sx, sy) {
+let holdHint = 0;
+function action(sx, sy, hold) {
   if (g.paused) return;
   aim(sx, sy);
   if (ray.intersectObject(coach, true).length) return openTraining();
@@ -344,6 +354,7 @@ function action(sx, sy) {
   if (h.id === B.log && mode === 'mine') return missionThen('🌳 나무 베기', pct => chopTree(h, pct));
   if (mode === 'mine') {
     if (h.id === B.bedrock) return;
+    if (!hold) { if (holdHint++ < 3) say('블록은 꾹 눌러야 캐져요 ⛏'); return; }
     if (S.energy <= 0) return say(`곡괭이가 지쳤어! 영어 미션으로 충전해요 (문장 1개 = 블록 ${R().energyPer}개)`);
     const hard = [B.stone, B.cobble, B.brick, B.copper, B.iron, B.gold, B.diamond, B.emerald].includes(h.id);
     if (hard && !(S.tools && S.tools.pick)) return say('돌은 곡괭이가 있어야 캘 수 있어! 제작대에서 만들어요');
