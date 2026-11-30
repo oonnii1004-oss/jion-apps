@@ -746,7 +746,7 @@ function paintHot() {
   const others = ['wheat', 'seeds', 'carrot', 'potato', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
   const ks = others.concat(blocks);
   if (!ks.includes(sel)) sel = ks[0] || null;
-  $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; $('#kM').classList.toggle('on', mode === 'place');
+  $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(); $('#kJ').textContent = hb && B[hb] ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = hb && B[hb] ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
   $('#hot').innerHTML = ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${g.img(k)})"><b>${S.inv[k]}</b></button>`).join('') : '<span style="color:#fff;font:400 14px Jua;padding:6px">가방이 비었어요</span>';
   $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.ITEMS[k]}을 들었어요! 동물에게 가 봐요`); });
 }
