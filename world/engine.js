@@ -193,6 +193,8 @@
 
   // ── 말하기 채점 ──
   const CONTR = { "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not', "weren't": 'were not', "haven't": 'have not', "hasn't": 'has not', "hadn't": 'had not', "won't": 'will not', "wouldn't": 'would not', "can't": 'can not', cannot: 'can not', "couldn't": 'could not', "shouldn't": 'should not', "i'm": 'i am', "it's": 'it is', "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is', "she's": 'she is', gonna: 'going to', "mustn't": 'must not' };
+  Object.keys(CONTR).forEach(k => { if (k.includes("'")) CONTR[k.replace("'", '')] = CONTR[k]; });
+  delete CONTR.its; delete CONTR.wont; CONTR.wont = 'will not';
   const norm = s => s.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean).map(w => CONTR[w] || w).join(' ').split(' ').filter(Boolean);
   function score(said, target) {
     const a = norm(said), b = norm(target);
@@ -203,5 +205,16 @@
     return 1 - d[m][n] / Math.max(m, n);
   }
 
-  window.ENG = { VERBS, VBY, make, byId, isOpen, verbsOpen, sentencesOf, passiveT, questionT, score, CI, SUBJ };
+  // 엄격 채점: 단어가 모두 같아야 통과. 틀린 단어 위치도 알려줌
+  function strict(said, target) {
+    const a = norm(said), b = norm(target);
+    const ok = a.length === b.length && a.every((w, i) => w === b[i]);
+    // 목표 문장 단어 중 들린 말에 순서대로 맞은 것 표시 (LCS)
+    const m = a.length, n = b.length, L = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const hit = Array(n).fill(false); let i = 0, j = 0;
+    while (i < m && j < n) { if (a[i] === b[j]) { hit[j] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    return { ok, hit, words: b };
+  }
+  window.ENG = { strict, norm, VERBS, VBY, make, byId, isOpen, verbsOpen, sentencesOf, passiveT, questionT, score, CI, SUBJ };
 })();
