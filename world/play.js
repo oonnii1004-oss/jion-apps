@@ -401,7 +401,7 @@ class Village extends Phaser.Scene {
         ${needs.length && !info.lock ? `<div class="need">${needs.map(n => `<span class="${n.have >= n.need ? 'ok' : ''}"><img src="${g.img(n.m)}">${g.ITEMS[n.m]} ${Math.min(n.have, n.need)}/${n.need}</span>`).join('')}</div>` : ''}</div>
       <span class="chip">⛏ <span class="pickbar"><i style="width:${Math.min(100, d.said / S.goal * 100)}%"></i></span>${d.said}/${S.goal}</span>
       <span class="chip">🔥 ${S.streak}</span>
-      <div class="menu"><button class="bk" data-m="home">🏠</button><button class="bk" data-m="work">🏗</button><button class="bk" data-m="bag">🎒</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button></div>`;
+      <div class="menu"><button class="bk" data-m="home">🏠</button><button class="bk" data-m="work">🏗</button><button class="bk" data-m="bag">🎒</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world3d/" style="text-decoration:none;display:inline-flex;align-items:center">3D</a></div>`;
     document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ bag: () => this.bagMenu(), radio: g.radioMenu, parent: g.parentGate, home: () => this.warp(6 * TS, '🏠 목장으로!'), work: () => this.warp((plotX(Math.min(this.info.k, E.VERBS.length - 1)) - 15) * TS, '🏗 공사장으로!') })[b.dataset.m]());
   }
 

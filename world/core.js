@@ -112,7 +112,7 @@ function earn(id) {
     S.streak = prev ? S.streak + 1 : 1;
     setTimeout(() => toast(`🎉 오늘 목표 ${S.goal}문장 달성! 연속 ${S.streak}일째`), 900);
   }
-  save(); api.onChange && api.onChange(); return kind;
+  save(); api.onEarn && api.onEarn(id); api.onChange && api.onChange(); return kind;
 }
 const rustIds = () => Object.keys(S.blk).filter(id => { const [, vo, f, t] = id.split('|'); return isRust(S.blk[id]) && E.isOpen(vo, f, +t, S); });
 
@@ -128,7 +128,7 @@ function speak(text, slow) {
   const rate = (S.rate || 1) * (slow ? 0.72 : 1);
   return new Promise(res => {
     stopAudio();
-    const a = new Audio('audio/' + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
+    const a = new Audio((window.AUDIO_BASE || 'audio/') + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
     let d = false; const f = () => { if (!d) { d = true; res(); } };
     a.onended = f; const fb = () => { if (!d) { d = true; ttsFallback(text, 0.85 * rate).then(res); } };
     a.onerror = fb; a.play().catch(fb); setTimeout(f, 12000);
@@ -367,7 +367,7 @@ function parent() {
   };
 }
 
-const api = { toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();
