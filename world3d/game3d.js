@@ -274,7 +274,19 @@ function controls() {
   addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
   addEventListener('keyup', e => { keys[e.code] = false; });
 }
-function jump() { if (!g.paused && P_.ground) P_.vel.y = 8.6; }
+function jump() {
+  if (g.paused) return;
+  const held = holding();
+  if (held && B[held] && P_.ground && worldOpen()) return pillar(held);   // 블록을 들고 점프 = 발밑에 쌓고 올라가기
+  if (P_.ground) P_.vel.y = 8.6;
+}
+function pillar(k) {
+  const x = Math.floor(P_.pos.x), y = Math.floor(P_.pos.y + .05), z = Math.floor(P_.pos.z);
+  if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
+  if (get(x, y, z) || solid(get(x, y + 2, z))) return say('위가 막혀 있어!');
+  P_.pos.set(x + .5, y + 1.01, z + .5); P_.vel.set(0, 0, 0);
+  S.inv[k]--; S.energy--; setBlock(x, y, z, B[k]); swing(); hud(); paintHot(); say('한 칸 올라왔어! ⬆');
+}
 
 // ── 블록 고르기 (화면 위치 → 블록) ──
 const ray = new THREE.Raycaster();
@@ -327,7 +339,7 @@ function action(sx, sy) {
     const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
     if (get(x, y, z)) return;
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
-    if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (y + 1 <= P_.pos.y + .6 && !get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
+    if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
     S.inv[held]--; S.energy--; setBlock(x, y, z, B[held]); swing(); hud(); paintHot();
   }
 }
