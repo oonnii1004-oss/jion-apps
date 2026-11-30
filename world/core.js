@@ -373,7 +373,7 @@ function parent(tab) {
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
   const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ['help', '📘 설명서'], ['data', '💾 백업']];
   let body = '';
-  if (tab === 'set') body = `<div class="set">
+  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 훈련 완료 상태' : '⏭ 오늘 훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
     <label>지금 배우는 권 <select id="cur">${CURR.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label)} · ${esc(c.part)}</option>`).join('')}</select></label>
     <p class="note" style="margin:-6px 0 0">고른 권까지만 열려요. 책을 끝낼 때마다 다음 권으로 바꿔 주세요.</p>
     <label>발음 통과 기준<span><input type="number" id="pass" value="${S.pass}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> %</span></label>
@@ -433,6 +433,7 @@ function parent(tab) {
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => parent(b.dataset.tab));
   const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
+  if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
   on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
   on('#npd', t => { const v = pos(t.value, 1, 99); if (v != null) S.newPerDay = v; t.value = S.newPerDay; });
