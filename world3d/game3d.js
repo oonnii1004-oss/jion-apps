@@ -709,14 +709,15 @@ function updateHeld() {
   girl.userData.armR.add(heldMesh);
 }
 
+function goHome() { P_.pos.set(CX + .5, BASE + 1.01, CZ + 6.5); P_.vel.set(0, 0, 0); D_.pos.set(CX - .5, BASE + 1.01, CZ + 7); yaw = 0; say('집으로 돌아왔어! 🏠'); }
 // ── HUD ──
 function hud() {
   const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
   $('#hud').innerHTML = `<div id="quest"><b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? '🌍 지오월드' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span>
     <span class="chip">🔥 ${S.streak}</span>
-    <div class="menu"><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ train: openTraining, bag: bag3d, radio: g.radioMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
+    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, radio: g.radioMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
   chips();
 }
 function chips() {
