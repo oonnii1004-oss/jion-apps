@@ -365,10 +365,21 @@ class Village extends Phaser.Scene {
     else if (vx) p.anims.play('walk', true);
     else if (p.anims.isPlaying) { p.anims.stop(); p.setFrame(0); }
     // 룽지 따라오기
-    const d = this.dog, side = p.flipX ? 1 : -1, tx = p.x + side * 52, ddx = tx - d.x;
-    if (Math.abs(ddx) > 12) { d.setVelocityX(Phaser.Math.Clamp(ddx * 4, -260, 260)); d.setFlipX(ddx < 0); d.anims.play('run', true); if ((d.body.blocked.left || d.body.blocked.right) && d.body.blocked.down) d.setVelocityY(-520); }
-    else { d.setVelocityX(0); d.anims.stop(); d.setFrame(0); }
-    if (Math.abs(d.x - p.x) > 600) d.setPosition(p.x - 40, p.y - 20);
+    const d = this.dog, side = p.flipX ? 1 : -1, tx = p.x + side * 52, ddx = tx - d.x, ddy = p.y - d.y;
+    if (Math.abs(ddx) > 12) {
+      d.setVelocityX(Phaser.Math.Clamp(ddx * 4, -260, 260)); d.setFlipX(ddx < 0); d.anims.play('run', true);
+      if ((d.body.blocked.left || d.body.blocked.right) && d.body.blocked.down) d.setVelocityY(-560);
+    } else { d.setVelocityX(0); d.anims.stop(); d.setFrame(0); }
+    // 지오가 위에 있으면 룽지도 점프
+    if (ddy < -40 && d.body.blocked.down && Math.abs(d.x - p.x) < 140) d.setVelocityY(-600);
+    // 구덩이에 빠지거나 멀리 떨어지면 1.5초 뒤 지오 옆으로 순간이동
+    const far = Math.abs(d.x - p.x) > 300 || ddy < -40 || ddy > TS * 3;
+    this.dogStuck = far ? (this.dogStuck || 0) + dt : 0;
+    if (this.dogStuck > 1500 && p.body.blocked.down) {
+      this.dogStuck = 0; this.parts.setTexture('i_flower'); this.parts.explode(10, d.x, d.y);
+      d.setPosition(p.x + side * 40, p.y - 10); d.setVelocity(0, 0); this.parts.explode(10, d.x, d.y);
+      this.say(this.dog, '멍! 나 여기 있어!', 1500);
+    }
     this.dogName.setText(S.dogName).setPosition(d.x, d.y - 14);
     const vw = this.cameras.main.worldView; [this.dog, this.player, this.npc].forEach(o => { if (o && o.bubble) { const b = o.bubble, hw = b.width / 2 + 4; b.setPosition(Phaser.Math.Clamp(o.x, vw.x + hw, vw.right - hw), Math.max(vw.y + b.height + 70, o.y - o.displayHeight - 8 - (o === this.dog ? 10 : 0))); } });
     (this.slimes || []).forEach((s, n) => { if (s.active && s.body.blocked.down && Math.random() < .01) s.setVelocity((Math.random() - .5) * 160, -300); });
