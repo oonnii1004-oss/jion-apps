@@ -56,6 +56,14 @@ function canvas16(kind) {
     case 'bread': g.fillStyle = '#B8742A'; g.fillRect(2, 6, 12, 7); g.fillRect(3, 5, 10, 1); g.fillStyle = '#E0A060'; g.fillRect(4, 7, 2, 1); g.fillRect(8, 7, 2, 1); g.fillRect(11, 8, 1, 1); break;
     case 'heart': g.fillStyle = '#FF4D6D'; g.fillRect(2, 4, 5, 5); g.fillRect(9, 4, 5, 5); g.fillRect(3, 8, 10, 3); g.fillRect(5, 11, 6, 2); g.fillRect(7, 13, 2, 1); break;
     case 'chest': noise(['#A9793F', '#9A6634']); g.fillStyle = '#5E3B1A'; g.fillRect(0, 6, 16, 1); g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillStyle = '#9A9A9A'; g.fillRect(7, 5, 2, 4); break;
+    case 'apple': g.fillStyle = '#6E4420'; g.fillRect(7, 1, 2, 3); g.fillStyle = '#4FA334'; g.fillRect(9, 1, 3, 2); g.fillStyle = '#D9302A'; g.fillRect(3, 4, 10, 10); g.fillRect(4, 13, 8, 2); g.fillRect(2, 6, 12, 6); g.fillStyle = '#FF7A6E'; g.fillRect(5, 6, 2, 2); break;
+    case 'carrot': g.fillStyle = '#4FA334'; g.fillRect(9, 1, 2, 4); g.fillRect(11, 2, 3, 2); g.fillStyle = '#F28A1E'; for (let i = 0; i < 9; i++) g.fillRect(9 - i, 5 + i, Math.max(1, 4 - Math.floor(i / 3)), 2); break;
+    case 'potato': g.fillStyle = '#C9A15E'; g.fillRect(3, 5, 10, 8); g.fillRect(4, 4, 8, 10); g.fillStyle = '#8A6A34'; g.fillRect(6, 7, 1, 1); g.fillRect(10, 9, 1, 1); g.fillRect(7, 11, 1, 1); break;
+    case 'baked_potato': g.fillStyle = '#E0A04A'; g.fillRect(3, 5, 10, 8); g.fillRect(4, 4, 8, 10); g.fillStyle = '#FFE08A'; g.fillRect(5, 6, 6, 3); g.fillStyle = '#8A5A24'; g.fillRect(4, 12, 8, 1); break;
+    case 'fried_egg': g.fillStyle = '#FFFFFF'; g.fillRect(2, 4, 12, 9); g.fillRect(4, 3, 8, 11); g.fillStyle = '#FFC21A'; g.fillRect(6, 6, 4, 4); break;
+    case 'cookie': g.fillStyle = '#C9873E'; g.fillRect(3, 3, 10, 10); g.fillRect(2, 5, 12, 6); g.fillStyle = '#4A2A10'; [[5, 5], [9, 6], [6, 9], [10, 10]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); break;
+    case 'cake': g.fillStyle = '#FFFFFF'; g.fillRect(1, 6, 14, 3); g.fillStyle = '#E8C48A'; g.fillRect(1, 9, 14, 5); g.fillStyle = '#E5533D'; [[3, 5], [8, 5], [12, 5]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); g.fillStyle = '#FF9AC0'; g.fillRect(1, 8, 14, 1); break;
+    case 'gift': g.fillStyle = '#E5533D'; g.fillRect(1, 5, 14, 10); g.fillStyle = '#FFE14D'; g.fillRect(7, 5, 2, 10); g.fillRect(1, 9, 14, 2); g.fillRect(4, 2, 3, 3); g.fillRect(9, 2, 3, 3); break;
     case 'bone': g.fillStyle = '#F4EEDC'; g.fillRect(3, 6, 10, 4); g.fillRect(1, 4, 4, 3); g.fillRect(1, 9, 4, 3); g.fillRect(11, 4, 4, 3); g.fillRect(11, 9, 4, 3); break;
     default:
       if (kind.startsWith('ore_')) {
@@ -87,21 +95,29 @@ const TOOLS = { pick: '곡괭이', axe: '도끼', shovel: '삽', hoe: '괭이', 
 const TIERN = [null, '나무', '돌', '철', '금', '다이아'];
 
 
-const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자' };
+const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크' };
+// 음식: 배고픔 회복량
+const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2 };
+// 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 40, gameWe: 60, rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 20, hungerMin: 4, penCap: 6 };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
 const KEY = 'geoworld_v3';
-const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 90, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null, tools: { pick: 0, axe: 0, shovel: 0, hoe: 0, sword: 0 }, animals: null, crops: {}, clock: 0 });
+const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 90, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null, tools: { pick: 0, axe: 0, shovel: 0, hoe: 0, sword: 0 }, animals: null, crops: {}, clock: 0, hunger: 10, rules: {}, ani3d: null, gifts: {}, big: {}, dogWear: [], dogOn: '', seen: {}, ts: {} });
 let S = fresh();
 try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
+const R = () => Object.assign({}, RULES, S.rules || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; if (!S.days[k].newStages) S.days[k].newStages = []; return S.days[k]; };
 const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
 const GAP = [0, 1, 3, 7, 14, 30, 60];
 const isRust = b => b && b.due <= dkey();
-function earn(id) {
+function tstat(id) { const t = id.split('|')[3]; if (!S.ts) S.ts = {}; return S.ts[t] || (S.ts[t] = { n: 0, sum: 0, skip: 0 }); }
+function skipped(id) { try { tstat(id).skip++; save(); } catch (e) {} }
+function earn(id, pct) {
   const t = dkey(), b = S.blk[id]; let kind = 'new';
+  if (pct) { const st = tstat(id); st.n++; st.sum += pct; const dd = day(); dd.pN = (dd.pN || 0) + 1; dd.pSum = (dd.pSum || 0) + pct; }
   if (!b) S.blk[id] = { lv: 1, due: addDays(t, GAP[1]), n: 1 };
   else if (b.due <= t) { b.lv = Math.min(b.lv + 1, GAP.length - 1); b.due = addDays(t, GAP[b.lv]); b.n++; kind = 'fix'; }
   else { b.n++; kind = 'again'; }
@@ -178,7 +194,7 @@ function sayBox(host, x, o) {
   A('hear').onclick = () => speak(x.en);
   A('slow').onclick = () => slowRead();
   if (o.prev) A('prev').onclick = () => { STOP++; stopAudio(); o.prev(); };
-  A('next').onclick = () => { STOP++; stopAudio(); try { if (REC) REC.abort(); } catch (e) {} o.skip(); };
+  A('next').onclick = () => { skipped(x.id); STOP++; stopAudio(); try { if (REC) REC.abort(); } catch (e) {} o.skip(); };
   if (A('self')) A('self').onclick = () => pass(100);
   async function slowRead() { const sp = spans(); speak(x.en, true); const per = Math.max(420, 2400 / sp.length); for (let i = 0; i < sp.length; i++) { if (STOP !== my) return; sp.forEach(s => s.classList.remove('lit')); sp[i].classList.add('lit'); await sleep(per); } sp.forEach(s => s.classList.remove('lit')); }
   async function doListen() {
@@ -197,7 +213,7 @@ function sayBox(host, x, o) {
     else { res.textContent = '한 단어씩 천천히 들어 봐요'; await slowRead(); }
   }
   A('mic').onclick = doListen;
-  function pass(pct) { if (STOP !== my) return; const kind = earn(x.id); res.className = 'res ok'; res.textContent = pct >= 98 ? '🌟 완벽해요! 보너스 블록!' : kind === 'fix' ? '🔧 녹슨 블록 수리!' : '✔ 통과!'; setTimeout(() => { if (STOP === my) o.pass(pct); }, 900); }
+  function pass(pct) { if (STOP !== my) return; const kind = earn(x.id, pct); res.className = 'res ok'; res.textContent = pct >= 98 ? '🌟 완벽해요! 보너스 블록!' : kind === 'fix' ? '🔧 녹슨 블록 수리!' : '✔ 통과!'; setTimeout(() => { if (STOP === my) o.pass(pct); }, 900); }
   if (o.auto !== false) speak(x.en).then(() => { if (STOP === my && SRc) doListen(); });
 }
 
@@ -332,42 +348,100 @@ function parentGate() {
   };
   paint();
 }
-function parent() {
-  const last = Array.from({ length: 14 }, (_, i) => addDays(dkey(), -i));
-  const cleared = Object.values(S.stg).filter(s => s.done).length;
-  openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">👪 부모 화면</div><div class="set">
+function parent(tab) {
+  tab = tab || 'set';
+  const R_ = R(), d = day();
+  const num = (k, label, unit, note) => `<label>${label}<span><input type="number" inputmode="numeric" data-r="${k}" value="${R_[k]}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> ${unit || ''}</span></label>${note ? `<p class="note" style="margin:-6px 0 0">${note}</p>` : ''}`;
+  const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
+  const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ['help', '📘 설명서'], ['data', '💾 백업']];
+  let body = '';
+  if (tab === 'set') body = `<div class="set">
     <label>지금 배우는 권 <select id="cur">${CURR.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label)} · ${esc(c.part)}</option>`).join('')}</select></label>
-    <p class="note">고른 권까지만 열려요. 수동태: B-1 현재 → B-6 1~4번 → B-11 5~8번 → B-12 9~11번 → B-13 12~14번 → B-14 15~17번. 의문문: C-1부터 한 권에 한 시제씩, D권부터 전부.</p>
-    <label>발음 통과 기준 <select id="pass">${[80, 85, 90, 95].map(n => `<option value="${n}" ${n === S.pass ? 'selected' : ''}>원어민과 ${n}%</option>`).join('')}</select></label>
-    <label>하루 새 스테이지 수 <select id="npd">${[1, 2, 3].map(n => `<option ${n === S.newPerDay ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label>하루 목표 (말한 문장) <select id="goal">${[50, 80, 100, 150, 200].map(n => `<option ${n === S.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <p class="note" style="margin:-6px 0 0">고른 권까지만 열려요. 책을 끝낼 때마다 다음 권으로 바꿔 주세요.</p>
+    <label>발음 통과 기준<span><input type="number" id="pass" value="${S.pass}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> %</span></label>
+    <label>하루 새 스테이지 수<span><input type="number" id="npd" value="${S.newPerDay}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> 개</span></label>
+    <label>하루 목표 (말한 문장)<span><input type="number" id="goal" value="${S.goal}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> 문장</span></label>
+    ${num('trainWarm', '훈련장 몸풀기 복습', '문장')}
+    ${num('trainChant', '훈련장 17시제 챈트', '회')}
+    ${num('trainCraft', '훈련장 조립·변신', '문제')}
+    ${onoff('trainSpeed', '훈련장 스피드 런 (17문장)')}
+    ${num('stepPass', '훈련 단계 통과 기준', '%')}
     <label>부정문 열기 (책에서 아직 안 배움) <input type="checkbox" id="neg" ${S.opt.neg ? 'checked' : ''}></label>
     <label>영어 아래 한글 발음 보이기 <input type="checkbox" id="spr" ${S.showPron ? 'checked' : ''}></label>
     <label>영어 소리 빠르기 <select id="rate">${[[0.8, '천천히'], [0.9, '조금 천천히'], [1, '보통'], [1.1, '조금 빠르게']].map(([r, n]) => `<option value="${r}" ${r === (S.rate || 1) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label>강아지 이름 <input type="text" id="dn" value="${esc(S.dogName)}" maxlength="8" style="width:140px"></label></div>
-    <div class="h2" style="margin-top:14px">📊 기록</div><p style="text-align:left">말한 문장 <b>${S.said.toLocaleString()}</b> · 들은 문장 <b>${S.heard.toLocaleString()}</b> · 연속 <b>${S.streak}</b>일 · 완성한 건물 <b>${cleared}</b></p>
-    <div style="overflow-x:auto"><table><tr><th>날짜</th><th>말한 문장</th><th>들은 문장</th><th>새 스테이지</th><th>목표</th></tr>${last.map(k => { const d = S.days[k] || {}; return `<tr><td>${k.slice(5)}</td><td>${d.said || 0}</td><td>${d.heard || 0}</td><td>${esc((d.newStages || []).map(b => E.VBY[b] ? E.VBY[b].bld : b).join(', ') || '–')}</td><td>${d.done ? '✅' : '–'}</td></tr>`; }).join('')}</table></div>
-    <div class="h2" style="margin-top:14px">💾 백업 · 초기화</div>
-    <div class="row" style="justify-content:flex-start"><button class="bk y" id="bk1">백업 파일 저장</button><label class="bk" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="bk2" accept=".json,application/json" style="display:none"></label><button class="bk r" id="reset">처음부터 다시 (초기화)</button></div>
-    <p class="note" style="text-align:left">초기화하면 블록, 건물, 기록이 모두 지워져요. 먼저 백업 파일을 저장해 두세요.</p>
-    <div class="h2" style="margin-top:14px">🔑 비밀번호 바꾸기</div><div class="row" style="justify-content:flex-start"><input type="text" id="np" inputmode="numeric" maxlength="4" placeholder="새 4자리" style="width:140px"><button class="bk" id="npb">바꾸기</button></div>`);
+    <label>강아지 이름 <input type="text" id="dn" value="${esc(S.dogName)}" maxlength="8" style="width:140px"></label></div>`;
+  if (tab === 'rule') {
+    const lim = gameLimit(), used = Math.floor((d.play || 0) / 60);
+    body = `<div class="set">
+    <div class="h2" style="font-size:19px">⏰ 오늘 게임 시간: ${used}분 사용 / ${lim ? lim + '분' : '무제한'}</div>
+    <div class="row" style="justify-content:flex-start;margin:0"><button class="bk g" data-ext="10">오늘만 +10분</button><button class="bk g" data-ext="30">오늘만 +30분</button><button class="bk" data-ext="0">연장 취소</button></div>
+    ${num('gameWk', '평일 게임 시간', '분', '0으로 두면 무제한. 훈련장 학습 시간은 빼고 월드에서 논 시간만 세요.')}
+    ${num('gameWe', '주말 게임 시간', '분')}
+    ${onoff('rechargeOn', '말하기로 게임 시간 충전')}
+    ${num('rechargeN', '충전: 훈련장에서 말한', '문장마다')}
+    ${num('rechargeMin', '충전: 늘어나는 시간', '분')}
+    ${num('rechargeMax', '충전: 하루 최대', '분')}
+    ${num('energyPer', '문장 1개당 곡괭이 충전', '블록')}
+    ${num('energyCap', '곡괭이 최대치', '블록')}
+    ${num('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}
+    ${num('penCap', '울타리 우리 하나에 동물', '마리')}
+    <div class="row" style="justify-content:flex-start"><button class="bk" id="rdef">기본값으로 되돌리기</button></div></div>`;
+  }
+  if (tab === 'rep') {
+    const last = Array.from({ length: 14 }, (_, i) => addDays(dkey(), -i));
+    const ts = S.ts || {}, rows = Array.from({ length: 17 }, (_, i) => { const t = ts[i + 1] || { n: 0, sum: 0, skip: 0 }; return { t: i + 1, n: t.n, avg: t.n ? Math.round(t.sum / t.n) : null, skip: t.skip }; });
+    const weak = rows.filter(r => r.n + r.skip >= 3).sort((a, b) => ((a.avg || 0) - a.skip * 2) - ((b.avg || 0) - b.skip * 2)).slice(0, 3);
+    const wk = last.slice(0, 7).map(k => S.days[k] || {}), wN = wk.reduce((a, x) => a + (x.pN || 0), 0), wS = wk.reduce((a, x) => a + (x.pSum || 0), 0);
+    const cleared = Object.values(S.stg).filter(s => s.done).length;
+    body = `<p style="text-align:left">오늘 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b> · 최근 7일 평균 <b>${wN ? Math.round(wS / wN) + '%' : '–'}</b><br>말한 문장 <b>${S.said.toLocaleString()}</b> · 들은 문장 <b>${S.heard.toLocaleString()}</b> · 연속 <b>${S.streak}</b>일 · 끝낸 스테이지 <b>${cleared}</b> · 스피드 런 최고 <b>${S.best.speed3d ? S.best.speed3d + '초' : '–'}</b></p>
+    <p style="text-align:left">🔎 약한 시제: ${weak.length ? weak.map(r => `<b>${r.t}. ${esc(T[r.t].name)}</b> (${r.avg == null ? '–' : r.avg + '%'}, 넘김 ${r.skip})`).join(' · ') : '아직 기록이 부족해요'}</p>
+    <div style="overflow-x:auto"><table><tr><th>시제</th><th>말한 횟수</th><th>평균 %</th><th>넘김</th></tr>${rows.map(r => `<tr style="${weak.includes(r) ? 'background:#FFE3DC' : ''}"><td style="text-align:left">${r.t}. ${esc(T[r.t].name)}</td><td>${r.n}</td><td>${r.avg == null ? '–' : r.avg}</td><td>${r.skip}</td></tr>`).join('')}</table></div>
+    <div class="h2" style="margin-top:14px">최근 14일</div>
+    <div style="overflow-x:auto"><table><tr><th>날짜</th><th>말한 문장</th><th>평균 %</th><th>게임</th><th>훈련</th><th>목표</th></tr>${last.map(k => { const x = S.days[k] || {}; return `<tr><td>${k.slice(5)}</td><td>${x.said || 0}</td><td>${x.pN ? Math.round(x.pSum / x.pN) : '–'}</td><td>${x.play ? Math.round(x.play / 60) + '분' : '–'}</td><td>${x.train && x.train.done ? '✅' : '–'}</td><td>${x.done ? '✅' : '–'}</td></tr>`; }).join('')}</table></div>`;
+  }
+  if (tab === 'help') body = `<div style="text-align:left;font-size:16px;line-height:1.6">
+    <b>하루 흐름</b><br>① 🏋 훈련장(약 15~20분): 몸풀기 복습 → 오늘 동사 17시제 챈트 → 조립·변신 → 스피드 런. 단계마다 통과 기준을 넘어야 다음으로 가요.<br>② 훈련을 마치면 🌍 월드가 열려요. 나무·화로·광석·제작대·동물 번식 때마다 영어 미션이 나오고, 미션은 누르는 물건과 상관없이 정해진 순서(책 진도)대로 나와요.<br>③ 스테이지(동사 1개)를 끝내면 🎁 선물 상자, 권(B-1 등) 하나를 다 끝내면 🎉 큰 선물이 열려요.<br><br>
+    <b>영어와 게임의 연결</b><br>· 곡괭이는 블록을 캐고 놓을 때 줄고, 문장을 말할 때마다 충전돼요.<br>· 문장은 원어민과 통과 기준 % 이상 같아야 통과예요. 아이가 '다음'으로 넘길 수 있지만 보상은 없어요.<br>· 녹슨 문장(복습 날짜가 된 문장)은 훈련장 몸풀기에 먼저 나와요 (1·3·7·14·30·60일 간격).<br><br>
+    <b>게임 시간</b><br>· 월드에서 논 시간만 세요. 5분 남으면 화면 위에 알려 주고, 끝나면 하던 미션까지 마친 뒤 1분 뒤 마무리돼요.<br>· 끝난 뒤에도 훈련장은 열려 있어요. '말하기로 시간 충전'을 켜 두면 훈련장에서 말한 문장만큼 시간이 늘어나요.<br>· 이 화면 '게임 규칙'에서 오늘만 연장할 수 있어요.<br><br>
+    <b>책 진도 바꾸기</b><br>· '학습' 탭에서 지금 배우는 권을 바꾸면 그 권의 동사와 시제가 열려요. 교재 순서대로만 열려요.<br><br>
+    <b>저장</b><br>· 이 기기 브라우저에 자동 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 '백업'에서 파일로 저장해 두세요.</div>`;
+  if (tab === 'data') body = `<div class="row" style="justify-content:flex-start"><button class="bk y" id="bk1">백업 파일 저장</button><label class="bk" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="bk2" accept=".json,application/json" style="display:none"></label><button class="bk r" id="reset">처음부터 다시 (초기화)</button></div>
+    <p class="note" style="text-align:left">초기화하면 블록, 건물, 동물, 기록이 모두 지워져요. 먼저 백업 파일을 저장해 두세요.</p>
+    <div class="h2" style="margin-top:14px">🔑 비밀번호 바꾸기</div><div class="row" style="justify-content:flex-start"><input type="text" id="np" inputmode="numeric" maxlength="4" placeholder="새 4자리" style="width:140px"><button class="bk" id="npb">바꾸기</button></div>`;
+  openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">👪 부모 화면</div>
+    <div class="row" style="margin:0 0 12px">${tabs.map(([k, n]) => `<button class="bk ${k === tab ? 'y' : ''}" data-tab="${k}" style="min-height:40px;padding:4px 10px;font-size:16px">${n}</button>`).join('')}</div>${body}`);
   box.querySelector('[data-c]').onclick = () => { closeModal(); api.reload && api.reload(); };
-  const on = (id, f) => $(id).onchange = e => { f(e.target); save(); };
+  box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => parent(b.dataset.tab));
+  const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
+  const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
-  on('#pass', t => S.pass = +t.value); on('#npd', t => S.newPerDay = +t.value); on('#goal', t => S.goal = +t.value);
+  on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
+  on('#npd', t => { const v = pos(t.value, 1, 99); if (v != null) S.newPerDay = v; t.value = S.newPerDay; });
+  on('#goal', t => { const v = pos(t.value, 1, 9999); if (v != null) S.goal = v; t.value = S.goal; });
   on('#neg', t => S.opt.neg = t.checked); on('#spr', t => S.showPron = t.checked); on('#rate', t => S.rate = +t.value);
   on('#dn', t => S.dogName = t.value.trim().slice(0, 8) || '룽지');
-  $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('바꿨어요'); } else toast('숫자 4자리'); };
-  $('#bk1').onclick = () => { const b = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `지오월드_백업_${dkey()}.json`; document.body.appendChild(a); a.click(); a.remove(); };
-  $('#bk2').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const o = JSON.parse(rd.result); if (!o || typeof o.blk !== 'object') throw 0; S = Object.assign(fresh(), o); api.S = S; save(); toast('불러왔어요!'); location.reload(); } catch (er) { toast('백업 파일이 아니에요'); } }; rd.readAsText(f); };
-  $('#reset').onclick = () => {
-    openModal(`<div class="h2">정말 처음부터 다시 할까요?</div><p>블록, 건물, 가방, 기록이 모두 지워지고 되돌릴 수 없어요.<br>책 진도와 비밀번호, 설정은 그대로 남아요.</p><div class="row"><button class="bk r" id="yes">네, 초기화</button><button class="bk" id="no">아니요</button></div>`);
-    $('#no').onclick = parent;
-    $('#yes').onclick = () => { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause }; S = Object.assign(fresh(), keep); api.S = S; save(); location.reload(); };
+  box.querySelectorAll('[data-r]').forEach(e => e.onchange = () => { const v = pos(e.value, 0, 9999); if (v == null) { e.value = R()[e.dataset.r]; return; } S.rules = Object.assign({}, S.rules, { [e.dataset.r]: v }); save(); });
+  box.querySelectorAll('[data-c2]').forEach(e => e.onchange = () => { S.rules = Object.assign({}, S.rules, { [e.dataset.c2]: e.checked ? 1 : 0 }); save(); });
+  box.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { const n = +b.dataset.ext; d.ext = n ? (d.ext || 0) + n : 0; save(); toast(n ? `오늘 +${n}분 연장했어요` : '연장을 취소했어요'); parent('rule'); });
+  if ($('#rdef')) $('#rdef').onclick = () => { S.rules = {}; save(); toast('기본값으로 되돌렸어요'); parent('rule'); };
+  if ($('#npb')) $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('바꿨어요'); } else toast('숫자 4자리'); };
+  if ($('#bk1')) $('#bk1').onclick = () => { const b = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `지오월드_백업_${dkey()}.json`; document.body.appendChild(a); a.click(); a.remove(); };
+  if ($('#bk2')) $('#bk2').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const o = JSON.parse(rd.result); if (!o || typeof o.blk !== 'object') throw 0; S = Object.assign(fresh(), o); save(); toast('불러왔어요!'); location.reload(); } catch (er) { toast('백업 파일이 아니에요'); } }; rd.readAsText(f); };
+  if ($('#reset')) $('#reset').onclick = () => {
+    openModal(`<div class="h2">정말 처음부터 다시 할까요?</div><p>블록, 건물, 동물, 가방, 기록이 모두 지워지고 되돌릴 수 없어요.<br>책 진도와 비밀번호, 설정은 그대로 남아요.</p><div class="row"><button class="bk r" id="yes">네, 초기화</button><button class="bk" id="no">아니요</button></div>`);
+    $('#no').onclick = () => parent('data');
+    $('#yes').onclick = () => { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules }; S = Object.assign(fresh(), keep); save(); location.reload(); };
   };
 }
+// 오늘 게임 시간 한도(분). 0 = 무제한
+function gameLimit() {
+  const R_ = R(), d = day(), we = [0, 6].includes(new Date().getDay()), base = we ? R_.gameWe : R_.gameWk;
+  if (!base) return 0;
+  const bonus = R_.rechargeOn ? Math.min(R_.rechargeMax, Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)) * R_.rechargeMin) : 0;
+  return base + bonus + (d.ext || 0);
+}
 
-const api = { sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();

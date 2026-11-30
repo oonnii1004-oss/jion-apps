@@ -4,18 +4,18 @@ const g = window.G, E = g.E, $ = s => document.querySelector(s);
 
 // ───────── 블록 ─────────
 const SX = 56, SZ = 56, SY = 26, CH = 14;
-const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21 };
+const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22 };
 const BN = Object.fromEntries(Object.entries(B).map(([k, v]) => [v, k]));
-const NAMEKO = { grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대' };
-const TRANS = new Set([B.glass, B.leaves]);
+const NAMEKO = { grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대', fence: '울타리' };
+const TRANS = new Set([B.glass, B.leaves, B.fence]);
 // 아틀라스: 텍스처 목록
-const TEXK = ['grasstop', 'grass', 'dirt', 'stone', 'bedrock', 'log', 'logtop', 'leaves', 'wood', 'cobble', 'brick', 'glass', 'furnace', 'tabletop', 'ore_diamond', 'sand', 'copper', 'iron', 'gold', 'diamond', 'emerald', 'train', 'wool'];
+const TEXK = ['grasstop', 'grass', 'dirt', 'stone', 'bedrock', 'log', 'logtop', 'leaves', 'wood', 'cobble', 'brick', 'glass', 'furnace', 'tabletop', 'ore_diamond', 'sand', 'copper', 'iron', 'gold', 'diamond', 'emerald', 'train', 'wool', 'fence', 'fencetop'];
 const TX = Object.fromEntries(TEXK.map((k, i) => [k, i]));
 // 블록별 [위, 옆, 아래]
 const FACES = {
   [B.grass]: ['grasstop', 'grass', 'dirt'], [B.dirt]: ['dirt'], [B.stone]: ['stone'], [B.bedrock]: ['bedrock'], [B.log]: ['logtop', 'log', 'logtop'], [B.leaves]: ['leaves'],
   [B.wood]: ['wood'], [B.cobble]: ['cobble'], [B.brick]: ['brick'], [B.glass]: ['glass'], [B.furnace]: ['cobble', 'furnace', 'cobble'], [B.table]: ['tabletop', 'wood', 'wood'],
-  [B.ore]: ['ore_diamond'], [B.sand]: ['sand'], [B.copper]: ['copper'], [B.iron]: ['iron'], [B.gold]: ['gold'], [B.diamond]: ['diamond'], [B.emerald]: ['emerald'], [B.train]: ['train', 'brick', 'brick'], [B.wool]: ['wool']
+  [B.ore]: ['ore_diamond'], [B.sand]: ['sand'], [B.copper]: ['copper'], [B.iron]: ['iron'], [B.gold]: ['gold'], [B.diamond]: ['diamond'], [B.emerald]: ['emerald'], [B.train]: ['train', 'brick', 'brick'], [B.wool]: ['wool'], [B.fence]: ['fencetop', 'fence', 'fencetop']
 };
 const faceTex = (id, f) => { const a = FACES[id]; return TX[a.length === 1 ? a[0] : f === 'top' ? a[0] : f === 'bottom' ? a[2] : a[1]]; };
 function extraCanvas(k) {
@@ -26,12 +26,13 @@ function extraCanvas(k) {
   if (k === 'logtop') { P('#B8864B', 0, 0, 16, 16); x.strokeStyle = '#8A6234'; [7, 5, 3].forEach(rr => x.strokeRect(8 - rr, 8 - rr, rr * 2, rr * 2)); P('#6E4A22', 0, 0, 16, 1); P('#6E4A22', 0, 15, 16, 1); P('#6E4A22', 0, 0, 1, 16); P('#6E4A22', 15, 0, 1, 16); }
   if (k === 'furnace') { x.drawImage(g.canvas16('cobble'), 0, 0); P('#222', 4, 7, 8, 6); P('#FF8A00', 5, 9, 6, 4); P('#FFE14D', 6, 11, 4, 2); }
   if (k === 'tabletop') { x.drawImage(g.canvas16('wood'), 0, 0); P('#9A9A9A', 2, 2, 5, 2); P('#6E4420', 4, 4, 1, 4); P('#E5533D', 9, 3, 4, 4); P('#5E3B1A', 0, 7, 16, 1); P('#5E3B1A', 7, 0, 1, 16); }
+  if (k === 'fencetop') { P('#A9793F', 2, 2, 3, 3); P('#A9793F', 11, 2, 3, 3); P('#A9793F', 2, 11, 3, 3); P('#A9793F', 11, 11, 3, 3); P('#8A6234', 0, 7, 16, 2); P('#8A6234', 7, 0, 2, 16); }
   if (k === 'train') { P('#F2C230', 0, 0, 16, 16); P('#B88A10', 0, 0, 16, 1); P('#B88A10', 0, 15, 16, 1); P('#fff', 7, 2, 2, 12); P('#fff', 2, 7, 12, 2); P('#E5533D', 6, 6, 4, 4); }
   return c;
 }
 function makeAtlas() {
   const c = document.createElement('canvas'); c.width = 16 * TEXK.length; c.height = 16; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  TEXK.forEach((k, i) => x.drawImage(['grasstop', 'logtop', 'furnace', 'tabletop', 'train'].includes(k) ? extraCanvas(k) : g.canvas16(k), i * 16, 0));
+  TEXK.forEach((k, i) => x.drawImage(['grasstop', 'logtop', 'furnace', 'tabletop', 'train', 'fencetop'].includes(k) ? extraCanvas(k) : g.canvas16(k), i * 16, 0));
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -159,13 +160,15 @@ function moveBody(b, dt) {
 }
 
 // ───────── 게임 ─────────
-const S = g.S;
+const S = g.S, R = () => g.R(), FOOD = g.FOOD;
 if (!S.energy && S.energy !== 0) S.energy = 60;
-const ECAP = 300;
+if (S.hunger == null) S.hunger = 10;
+if (!S.starter3d) { S.starter3d = 1; g.give('wheat', 6); g.give('carrot', 3); g.give('seeds', 6); g.give('apple', 3); g.give('fence', 8); g.save(); }
+const today = () => g.dkey();
 let renderer, camera, girl, dog, coach, sun, clock = new THREE.Clock();
 const P_ = { pos: new THREE.Vector3(CX + .5, BASE + 1.01, CZ + 6.5), vel: new THREE.Vector3(), w: .28, h: 1.7, ground: false };
 const D_ = { pos: new THREE.Vector3(CX - 1, BASE + 1.01, CZ + 7), vel: new THREE.Vector3(), w: .25, h: .8, ground: false };
-let yaw = 0, pitch = -.35, firstPerson = false, mode = 'mine', sel = null;
+let yaw = 0, pitch = -.35, firstPerson = false, mode = 'mine', sel = null, locked = false;
 const move = { x: 0, z: 0 }, keys = {};
 
 function init() {
@@ -183,30 +186,72 @@ function init() {
   coach.position.set(26.6, BASE + 1, 31.6); coach.rotation.y = Math.PI / 2;
   const cl = makeLabel('🏋 훈련장 코치'); cl.position.set(26.6, BASE + 3.2, 31.6); scene.add(cl);
   const hl = makeLabel('훈련장'); hl.position.set(23, BASE + 6.8, 33.5); scene.add(hl);
-  dog.add(Object.assign(makeLabel(S.dogName || '룽지'), {}));
-  dog.children[dog.children.length - 1].position.set(0, 1.15, 0);
+  dogLabel = makeLabel(S.dogName || '룽지'); dogLabel.position.set(0, 1.15, 0); dog.add(dogLabel);
+  applyWear();
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  initAnimals();
   controls(); hud(); paintHot();
-  g.onEarn = () => { S.energy = Math.min(ECAP, (S.energy || 0) + 3); hud(); };
+  g.onEarn = () => {
+    S.energy = Math.min(R().energyCap, (S.energy || 0) + R().energyPer);
+    if (g.train.active && g.train.isDone()) { const d = g.day(); d.extraSaid = (d.extraSaid || 0) + 1; }
+    chips();
+  };
   g.onChange = () => { hud(); paintHot(); };
   g.reload = () => location.reload();
-  setInterval(() => { S.px3d = [P_.pos.x, P_.pos.y, P_.pos.z]; g.save(); }, 2000);
+  setInterval(() => { S.px3d = [P_.pos.x, P_.pos.y, P_.pos.z]; saveAnimals(); g.save(); }, 2000);
+  setInterval(chips, 500);
   $('#loading').style.display = 'none';
+  locked = overLimit();
   gateCheck();
+  if (!S.seen.hello && worldOpen()) { S.seen.hello = 1; setTimeout(() => dogSay('안녕! 나무를 눌러 영어 미션을 해 보자!'), 1500); }
   renderer.setAnimationLoop(loop);
 }
 
-// ── 오늘의 훈련 먼저 ──
+// ── 오늘의 훈련 먼저 · 게임 시간이 끝나면 내일 또 ──
 function gateCheck() {
-  const on = !g.train.isDone();
-  $('#gate').classList.toggle('on', on);
-  $('#gStart').onclick = () => { $('#gate').classList.remove('on'); g.train.run(() => { gateCheck(); hud(); say('월드가 열렸어! 나무를 눌러 영어 미션을 해 봐!'); }); };
-  $('#gParent').onclick = () => { $('#gate').classList.remove('on'); g.parentGate(); const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); gateCheck(); } }, 500); };
+  const gate = $('#gate'), trainOn = !g.train.isDone();
+  if (trainOn) {
+    gate.innerHTML = `<div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15~20분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
+  } else if (locked) {
+    const d = g.day(), R_ = R(), can = R_.rechargeOn && gameBonus() < R_.rechargeMax;
+    const left = R_.rechargeN - ((d.extraSaid || 0) % Math.max(1, R_.rechargeN));
+    gate.innerHTML = `<div class="box"><div class="h2">🌅 오늘 모험 끝!</div><p>${g.esc(S.dogName)}: "오늘도 재밌었어! 내일 또 놀자 🐶"</p>
+      <p>오늘 말한 문장 <b>${d.said}</b>개 · 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b>${S.best.speed3d ? ` · 스피드 런 최고 <b>${S.best.speed3d}초</b>` : ''}</p>
+      ${can ? `<p class="note">훈련장에서 문장을 ${left}개 더 말하면 게임 시간 ${R_.rechargeMin}분이 충전돼요!</p><div class="row"><button class="bk g" id="gStart" style="font-size:22px">🏋 훈련장에서 더 말하기</button></div>` : `<p class="note">월드는 내일 다시 열려요. 훈련장은 계속 열려 있어요!</p><div class="row"><button class="bk g" id="gStart">🏋 훈련장</button></div>`}
+      <div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
+  }
+  gate.classList.toggle('on', trainOn || locked);
+  if (locked) { scene.background.set(0xF0915A); scene.fog.color.set(0xF0915A); } else { scene.background.set(0x87CEEB); scene.fog.color.set(0x87CEEB); }
+  if (!gate.classList.contains('on')) return;
+  $('#gStart').onclick = () => { gate.classList.remove('on'); g.train.run(() => { recheck(); hud(); if (!locked) say('월드가 열렸어! 나무를 눌러 영어 미션을 해 봐!'); }); waitClose(); };
+  $('#gParent').onclick = () => { gate.classList.remove('on'); g.parentGate(); waitClose(); };
 }
-const worldOpen = () => g.train.isDone();
+function waitClose() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); recheck(); } }, 500); }
+function recheck() { locked = overLimit(); gateCheck(); hud(); }
+const worldOpen = () => g.train.isDone() && !locked;
 
-// ── 조작: 왼쪽 조이스틱 · 오른쪽 드래그 시점 · 짧게 톡 = 캐기/놓기 ──
+// ── 게임 시간 ──
+function gameBonus() { const R_ = R(), d = g.day(); return R_.rechargeOn ? Math.min(R_.rechargeMax, Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)) * R_.rechargeMin) : 0; }
+function remainSec() { const lim = g.gameLimit(); return lim ? lim * 60 - (g.day().play || 0) : Infinity; }
+function overLimit() { return remainSec() <= 0 && !!g.day().ended; }
+let grace = 0;
+function tickTime(dt) {
+  if (!g.train.isDone() || g.paused || document.hidden) return;
+  const d = g.day();
+  if (locked) { if (remainSec() > 0) { locked = false; d.ended = false; grace = 0; gateCheck(); g.toast('⏰ 게임 시간이 충전됐어요! 다시 놀자!'); } return; }
+  d.play = (d.play || 0) + dt;
+  const r = remainSec();
+  if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; dogSay('5분 남았어! ⏰'); g.toast('⏰ 게임 시간이 5분 남았어요'); }
+  if (r <= 0) {
+    if (!grace) { dogSay('이제 마무리할 시간이야! 1분 남았어'); g.toast('⏰ 1분 뒤 오늘 모험이 끝나요'); }
+    grace += dt;
+    if (grace >= 60) { d.ended = true; locked = true; grace = 0; g.save(); endScene(); }
+  } else grace = 0;
+}
+function endScene() { girl.rotation.x = 0; say('오늘 모험 끝!'); dogSay('내일 또 놀자 🐶'); setTimeout(gateCheck, 1800); scene.background.set(0xF0915A); }
+
+// ── 조작: 왼쪽 조이스틱 · 오른쪽 드래그 시점 · 짧게 톡 = 행동 ──
 function controls() {
   const joy = $('#joy'), look = $('#look'), stick = $('#stick'), knob = stick.querySelector('i');
   let jid = null, jx = 0, jy = 0;
@@ -214,7 +259,6 @@ function controls() {
   joy.addEventListener('pointermove', e => { if (e.pointerId !== jid) return; let dx = e.clientX - jx, dy = e.clientY - jy; const L = Math.hypot(dx, dy), M = 50; if (L > M) { dx *= M / L; dy *= M / L; } knob.style.left = (35 + dx) + 'px'; knob.style.top = (35 + dy) + 'px'; move.x = dx / M; move.z = dy / M; });
   const jend = e => { if (e.pointerId !== jid) return; jid = null; move.x = move.z = 0; stick.style.display = 'none'; knob.style.left = knob.style.top = '35px'; };
   joy.addEventListener('pointerup', jend); joy.addEventListener('pointercancel', jend);
-  // 왼쪽에서도 짧게 톡 하면 캐기/놓기
   let tap = null;
   const tapStart = e => { tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; };
   const tapEnd = e => { if (tap && tap.id === e.pointerId && performance.now() - tap.t < 260 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12) action(e.clientX, e.clientY); tap = null; };
@@ -234,9 +278,8 @@ function jump() { if (!g.paused && P_.ground) P_.vel.y = 8.6; }
 
 // ── 블록 고르기 (화면 위치 → 블록) ──
 const ray = new THREE.Raycaster();
-function pick(sx, sy) {
-  const nd = new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1);
-  ray.setFromCamera(firstPerson ? new THREE.Vector2(0, 0) : nd, camera);
+function aim(sx, sy) { const nd = new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1); ray.setFromCamera(firstPerson ? new THREE.Vector2(0, 0) : nd, camera); }
+function pick() {
   const o = ray.ray.origin.clone(), d = ray.ray.direction.clone();
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
   const st = [Math.sign(d.x), Math.sign(d.y), Math.sign(d.z)], tD = [Math.abs(1 / d.x), Math.abs(1 / d.y), Math.abs(1 / d.z)];
@@ -244,57 +287,400 @@ function pick(sx, sy) {
   let n = [0, 0, 0];
   for (let i = 0; i < 120; i++) {
     const id = get(x, y, z);
-    if (id && id !== B.air) { const dist = Math.hypot(x + .5 - P_.pos.x, y + .5 - (P_.pos.y + 1), z + .5 - P_.pos.z); return { x, y, z, id, n, dist }; }
+    if (id && id !== B.air) { const dist = Math.hypot(x + .5 - P_.pos.x, y + .5 - (P_.pos.y + 1), z + .5 - P_.pos.z); return { x, y, z, id, n, dist, t: Math.min(...tM) }; }
     if (tM[0] < tM[1] && tM[0] < tM[2]) { x += st[0]; tM[0] += tD[0]; n = [-st[0], 0, 0]; } else if (tM[1] < tM[2]) { y += st[1]; tM[1] += tD[1]; n = [0, -st[1], 0]; } else { z += st[2]; tM[2] += tD[2]; n = [0, 0, -st[2]]; }
     if (y < 0 || y >= SY + 5) break;
   }
   return null;
 }
+const holding = () => mode === 'place' && sel && S.inv[sel] > 0 ? sel : null;
 function action(sx, sy) {
   if (g.paused) return;
-  // 코치 / 룽지 누르기
-  const nd = new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1); ray.setFromCamera(firstPerson ? new THREE.Vector2() : nd, camera);
+  aim(sx, sy);
   if (ray.intersectObject(coach, true).length) return openTraining();
-  if (ray.intersectObject(dog, true).length) return g.renameDog();
-  const h = pick(sx, sy); if (!h) return;
+  if (ray.intersectObject(dog, true).length) return dogMenu();
+  if (locked || !g.train.isDone()) { gateCheck(); return; }
+  const an = hitAnimal(); if (an) return tapAnimal(an);
+  const h = pick();
+  const held = holding();
+  if (held && !B[held]) { if (FOOD[held]) return eat(held); if (!h) return; }
+  if (!h) return;
   if (h.id === B.train) return openTraining();
   if (h.dist > 6.5) return say('조금 더 가까이 가자!');
-  if (!worldOpen()) { $('#gate').classList.add('on'); return; }
-  if (h.id === B.furnace) return missionThen('🔥 화로 굽기', pct => reward(h, (S.inv.brick || 0) <= (S.inv.glass || 0) ? 'brick' : 'glass', pct));
+  if (h.id === B.furnace) return furnaceMenu(h);
+  if (h.id === B.table) return tableMenu();
   if (h.id === B.ore) return missionThen('💎 광석 캐기', pct => reward(h, g.shuf(['gold', 'diamond', 'emerald', 'iron', 'copper'])[0], pct));
   if (h.id === B.log && mode === 'mine') return missionThen('🌳 나무 베기', pct => chopTree(h, pct));
-  if (h.id === B.table) return g.toast('제작대는 다음 업데이트에서 3D로 열려요!');
   if (mode === 'mine') {
     if (h.id === B.bedrock) return;
-    if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요 (문장 1개 = 블록 3개)');
+    if (S.energy <= 0) return say(`곡괭이가 지쳤어! 영어 미션으로 충전해요 (문장 1개 = 블록 ${R().energyPer}개)`);
     const hard = [B.stone, B.cobble, B.brick, B.copper, B.iron, B.gold, B.diamond, B.emerald].includes(h.id);
-    if (hard && !(S.tools && S.tools.pick)) return say('돌은 곡괭이가 있어야 캘 수 있어! (2D 제작대에서 만든 도구도 그대로 써요)');
-    setBlock(h.x, h.y, h.z, B.air); S.energy--; const item = h.id === B.grass ? 'dirt' : h.id === B.stone ? 'cobble' : BN[h.id]; g.give(item); g.save(); swing(); burst(h, h.id); hud(); paintHot();
+    if (hard && !(S.tools && S.tools.pick)) return say('돌은 곡괭이가 있어야 캘 수 있어! 제작대에서 만들어요');
+    setBlock(h.x, h.y, h.z, B.air); S.energy--;
+    const item = h.id === B.grass ? 'dirt' : h.id === B.stone ? 'cobble' : BN[h.id]; g.give(item);
+    if (h.id === B.grass || h.id === B.dirt) { const r = Math.random(); if (r < .3) { g.give('seeds'); say('씨앗 발견!'); } else if (r < .38) { g.give('carrot'); say('당근 발견!'); } else if (r < .46) { g.give('potato'); say('감자 발견!'); } }
+    if (h.id === B.leaves && Math.random() < .2) { g.give('apple'); say('사과 발견! 🍎'); }
+    g.save(); swing(); burst(h, h.id); hud(); paintHot();
   } else {
-    if (!sel || !(S.inv[sel] > 0)) return say('아래에서 놓을 블록을 골라요');
+    if (!held || !B[held]) return say(held ? '동물을 눌러 먹이를 줘요' : '아래에서 놓을 블록을 골라요');
     if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
     const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
     if (get(x, y, z)) return;
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
     if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (y + 1 <= P_.pos.y + .6 && !get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
-    S.inv[sel]--; S.energy--; setBlock(x, y, z, B[sel]); swing(); hud(); paintHot();
+    S.inv[held]--; S.energy--; setBlock(x, y, z, B[held]); swing(); hud(); paintHot();
   }
 }
-// 영어 미션: 스테이지 순서대로 (2D와 같은 진행), 다 했으면 복습
-function missionThen(label, onPass) {
-  const vs = E.verbsOpen(S), v = vs.find(w => !(S.stg[w.base] && S.stg[w.base].done));
+// 영어 미션: 스테이지 순서대로 (2D와 같은 진행). 순서가 보스면 돌 골렘, 다 했으면 복습
+let warnedNew = false;
+function missionThen(label, onPass, onSkip) {
+  const vs = E.verbsOpen(S); let v = vs.find(w => !(S.stg[w.base] && S.stg[w.base].done));
   let m = null, st = null;
-  if (v) { st = S.stg[v.base]; if (!st || !st.started) { st = S.stg[v.base] = { started: true, i: 0, seq: g.stageSeq(v), boss: false, stars: 0 }; g.day().newStages.push(v.base); g.save(); } m = st.seq[st.i]; if (!m || m.k === 'boss') { m = null; st = null; } }
+  if (v) {
+    st = S.stg[v.base];
+    if (!st || !st.started) {
+      const d = g.day();
+      if (d.newStages.length >= S.newPerDay) { st = null; if (!warnedNew) { warnedNew = true; g.toast('오늘 새 스테이지는 다 열었어요! 오늘은 복습 미션이에요'); } }
+      else { st = S.stg[v.base] = { started: true, i: 0, seq: g.stageSeq(v), boss: false, stars: 0 }; d.newStages.push(v.base); g.save(); }
+    }
+    if (st) {
+      m = st.seq[st.i];
+      if (m && m.k === 'boss') return bossFight(v, st);
+      if (!m) { m = null; st = null; }
+    }
+  }
   if (!m) { const w = g.shuf(vs)[0]; m = { k: 'review', id: `${w.base}|a|s|${1 + Math.floor(Math.random() * 17)}` }; }
-  g.openMission(m, label, (ok, pct) => { if (ok) { if (st) { st.i++; g.save(); } onPass(pct || 90); } hud(); });
+  g.openMission(m, label, (ok, pct) => { if (ok) { if (st) { st.i++; g.save(); } onPass(pct || 90); } else onSkip && onSkip(); hud(); });
+}
+function bossFight(v, st) {
+  g.toast(`👑 돌 골렘 등장! ${v.base} 스테이지 마지막 시험`);
+  g.openBoss(v, () => { chips(); }, (stars, sec) => {
+    st.done = true; st.stars = stars; g.save(); hud();
+    g.toast(`🏆 ${v.base} 스테이지 완료! 별 ${'⭐'.repeat(stars)}`);
+    setTimeout(() => smallGift(v, () => bigGiftCheck(v)), 600);
+  });
 }
 function reward(h, item, pct) { const n = 2 + (pct >= 98 ? 1 : 0); g.give(item, n); g.save(); swing(); burst(h, B[item] || h.id); say(`${NAMEKO[item] || g.ITEMS[item]} +${n}!`); hud(); paintHot(); }
 function chopTree(h, pct) {
-  let n = 0; const seen = new Set(), q = [[h.x, h.y, h.z]];
-  while (q.length && n < 40) { const [x, y, z] = q.pop(), k = x + ',' + y + ',' + z; if (seen.has(k)) continue; seen.add(k); const id = get(x, y, z); if (id !== B.log && id !== B.leaves) continue; if (id === B.log) n++; setRaw(x, y, z, B.air); if (!S.vox3d) S.vox3d = {}; S.vox3d[k] = 0; dirty(x, z); [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].forEach(([a, b, c]) => q.push([x + a, y + b, z + c])); }
-  const wood = n * 2 + (pct >= 98 ? 2 : 0); g.give('wood', wood); if (Math.random() < .6) g.give('seeds', 1 + Math.floor(Math.random() * 2)); g.save(); swing(); burst(h, B.log); say(`나무 +${wood}!`); hud(); paintHot();
+  let n = 0, leaves = 0; const seen = new Set(), q = [[h.x, h.y, h.z]];
+  while (q.length && n < 40) { const [x, y, z] = q.pop(), k = x + ',' + y + ',' + z; if (seen.has(k)) continue; seen.add(k); const id = get(x, y, z); if (id !== B.log && id !== B.leaves) continue; if (id === B.log) n++; else leaves++; setRaw(x, y, z, B.air); if (!S.vox3d) S.vox3d = {}; S.vox3d[k] = 0; dirty(x, z); [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].forEach(([a, b, c]) => q.push([x + a, y + b, z + c])); }
+  const wood = n * 2 + (pct >= 98 ? 2 : 0), apples = leaves ? 1 + Math.floor(Math.random() * 2) : 0;
+  g.give('wood', wood); if (apples) g.give('apple', apples); if (Math.random() < .6) g.give('seeds', 1 + Math.floor(Math.random() * 2));
+  g.save(); swing(); burst(h, B.log); say(`나무 +${wood}${apples ? ` · 사과 +${apples} 🍎` : ''}`); hud(); paintHot();
 }
-function openTraining() { if (g.train.isDone()) { g.toast('오늘 훈련은 끝났어요! 한 번 더 하면 곡괭이가 충전돼요'); } g.day().train = Object.assign(g.train.state(), g.train.isDone() ? { step: 0, done: true } : {}); g.train.run(() => { hud(); }); }
+function openTraining() { if (g.train.isDone()) { g.toast(locked && R().rechargeOn ? '훈련장에서 말하면 게임 시간이 충전돼요!' : '오늘 훈련은 끝났어요! 한 번 더 하면 곡괭이가 충전돼요'); } g.day().train = Object.assign(g.train.state(), g.train.isDone() ? { step: 0, done: true } : {}); $('#gate').classList.remove('on'); g.train.run(() => { recheck(); }); waitClose(); }
+
+// ───────── 음식 · 배고픔 ─────────
+function eat(k) {
+  if (!(S.inv[k] > 0)) return;
+  if (S.hunger >= 9.9) return say('배불러! 나중에 먹자');
+  S.inv[k]--; S.hunger = Math.min(10, S.hunger + FOOD[k]); hungryWarned = false; g.save();
+  say(`냠냠! ${g.ITEMS[k]} 🍗+${FOOD[k]}`); swing(); paintHot(); chips();
+}
+let hungryWarned = false;
+function tickHunger(dt) {
+  if (!worldOpen() || g.paused || document.hidden) return;
+  S.hunger = Math.max(0, S.hunger - dt / (Math.max(.5, R().hungerMin) * 60));
+  if (S.hunger <= 3 && !hungryWarned) { hungryWarned = true; dogSay(S.hunger <= 0 ? '너무 배고파서 느려졌어! 뭐 좀 먹자' : '배고파 보여~ 빵 먹을래?'); }
+}
+
+// ───────── 화로 · 제작대 ─────────
+function recipeMenu(title, note, list) {
+  const has = r => Object.entries(r.need).every(([k, n]) => (S.inv[k] || 0) >= n);
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">${title}</div><p class="note">${note}</p>
+    <div class="inv">${list.map((r, i) => `<div style="${has(r) ? '' : 'opacity:.55'}"><img src="${r.img}">${g.esc(r.name)}<br><span style="font-size:12px">${Object.entries(r.need).map(([k, n]) => `${g.ITEMS[k]} ${S.inv[k] || 0}/${n}`).join(' · ') || '재료 없이'}</span><br><button class="bk ${has(r) ? 'g' : ''}" data-r="${i}" style="min-height:36px;padding:4px 8px;font-size:15px;margin-top:4px">만들기</button></div>`).join('')}</div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+  document.querySelectorAll('#box [data-r]').forEach(b => b.onclick = () => {
+    const r = list[+b.dataset.r];
+    if (!has(r)) return g.toast('재료가 부족해요! ' + Object.entries(r.need).filter(([k, n]) => (S.inv[k] || 0) < n).map(([k]) => g.ITEMS[k]).join(', '));
+    g.closeModal();
+    missionThen(`${title.split(' ')[0]} ${r.name}`, pct => { Object.entries(r.need).forEach(([k, n]) => S.inv[k] -= n); const msg = r.give(pct); g.save(); swing(); g.toast(`✨ ${msg || r.name} 완성!`); say(`${msg || r.name} 완성!`); paintHot(); hud(); });
+  });
+}
+function furnaceMenu(h) {
+  const list = [
+    { name: '구운 감자', img: g.img('baked_potato'), from: 'potato', to: 'baked_potato' },
+    { name: '달걀 프라이', img: g.img('fried_egg'), from: 'egg', to: 'fried_egg' },
+    { name: '유리', img: g.img('glass'), from: 'sand', to: 'glass' }
+  ].map(r => { const n = Math.min(4, Math.max(1, S.inv[r.from] || 0)); return { name: `${r.name} ×${n}`, img: r.img, need: { [r.from]: n }, give: () => { g.give(r.to, n); return `${r.name} ${n}개`; } }; });
+  list.push({ name: '벽돌 굽기', img: g.img('brick'), need: {}, give: pct => { const it = (S.inv.brick || 0) <= (S.inv.glass || 0) ? 'brick' : 'glass', n = 2 + (pct >= 98 ? 1 : 0); g.give(it, n); burst(h, B[it]); return `${g.ITEMS[it]} ${n}개`; } });
+  recipeMenu('🔥 화로', '재료를 넣고 영어 미션 하나로 구워요! (한 번에 4개까지)', list);
+}
+function tableMenu() {
+  const T_ = S.tools, HEAD = { pick: 3, axe: 3, shovel: 1, hoe: 2, sword: 2 }, MAT = [null, 'wood', 'cobble', 'iron', 'gold', 'diamond'];
+  const tools = Object.keys(g.TOOLS).filter(t => T_[t] < 5).map(t => { const n = T_[t] + 1, need = { [MAT[n]]: HEAD[t] }; if (n > 1) need.wood = (need.wood || 0) + 2; return { name: `${g.TIERN[n]} ${g.TOOLS[t]}`, img: g.toolImg(t, n), need, give: () => { T_[t] = n; } }; });
+  const items = [
+    { id: 'fence', name: '울타리 ×4', need: { wood: 2 }, give: () => g.give('fence', 4) },
+    { id: 'bread', name: '빵', need: { wheat: 3 }, give: () => g.give('bread', 1) },
+    { id: 'cookie', name: '쿠키 ×4', need: { wheat: 2, egg: 1 }, give: () => g.give('cookie', 4) },
+    { id: 'cake', name: '케이크', need: { milk: 2, wheat: 3, egg: 1 }, give: () => g.give('cake', 1) }
+  ].map(r => Object.assign(r, { img: g.img(r.id) }));
+  recipeMenu('🛠 제작대', `재료가 있으면 영어 미션 하나로 만들 수 있어요! · 지금 도구: ${Object.keys(g.TOOLS).map(t => `${g.TOOLS[t]} ${T_[t] ? g.TIERN[T_[t]] : '없음'}`).join(' · ')}`, items.concat(tools));
+}
+
+// ───────── 동물 ─────────
+const KIND = {
+  cow: { ko: '소', food: ['wheat'], prod: 'milk', w: .45, h: 1.4, gap: 1.5 },
+  sheep: { ko: '양', food: ['wheat'], prod: 'wool', w: .45, h: 1.3, gap: 1.5 },
+  pig: { ko: '돼지', food: ['carrot', 'potato'], prod: null, w: .4, h: .9, gap: 1.3 },
+  chicken: { ko: '닭', food: ['seeds'], prod: 'egg', w: .2, h: .7, gap: .8 }
+};
+const josa = (w, a, b) => g.josa(w, a, b);
+function spotTex(base, spot, seed) { let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return faceTexture(P => { P(base, 0, 0, 16, 16); for (let i = 0; i < 5; i++) P(spot, Math.floor(r() * 12), Math.floor(r() * 12), 3 + Math.floor(r() * 3), 2 + Math.floor(r() * 3)); }); }
+function animalModel(k) {
+  const root = new THREE.Group(), legs = [];
+  const leg = (mat, w, h, x, y, z) => { const l = box(w, h, w, mat); l.geometry.translate(0, -h / 2, 0); l.position.set(x, y, z); legs.push(l); root.add(l); };
+  let head;
+  if (k === 'cow') {
+    const hide = new THREE.MeshLambertMaterial({ map: spotTex('#F4F0E8', '#2B2118', 11) });
+    const face = faceTexture(P => { P('#F4F0E8', 0, 0, 16, 16); P('#2B2118', 0, 0, 7, 7); P('#111', 3, 5, 2, 2); P('#111', 11, 5, 2, 2); P('#F2A0A8', 3, 10, 10, 5); P('#B5606A', 5, 12, 2, 1); P('#B5606A', 9, 12, 2, 1); });
+    const body = box(.9, .8, 1.4, hide); body.position.y = 1.0; root.add(body);
+    head = box(.56, .56, .45, [hide, hide, hide, hide, new THREE.MeshLambertMaterial({ map: face }), hide]); head.position.set(0, 1.3, .9); root.add(head);
+    const hornL = box(.08, .16, .08, lam(0xE8DDC8)), hornR = hornL.clone(); hornL.position.set(-.3, 1.62, .9); hornR.position.set(.3, 1.62, .9); root.add(hornL, hornR);
+    const ud = box(.3, .12, .3, lam(0xF2A0A8)); ud.position.set(0, .56, -.2); root.add(ud);
+    const L = lam(0x2B2118); [[-.28, .5], [.28, .5], [-.28, -.5], [.28, -.5]].forEach(([x, z]) => leg(L, .22, .62, x, .62, z));
+  } else if (k === 'pig') {
+    const pink = lam(0xF2A0A8);
+    const face = faceTexture(P => { P('#F2A0A8', 0, 0, 16, 16); P('#fff', 2, 4, 3, 3); P('#111', 3, 5, 2, 2); P('#fff', 11, 4, 3, 3); P('#111', 11, 5, 2, 2); P('#E07A88', 5, 9, 6, 4); P('#8A3A48', 6, 10, 1, 2); P('#8A3A48', 9, 10, 1, 2); });
+    const body = box(.8, .62, 1.15, pink); body.position.y = .68; root.add(body);
+    head = box(.56, .52, .48, [pink, pink, pink, pink, new THREE.MeshLambertMaterial({ map: face }), pink]); head.position.set(0, .82, .76); root.add(head);
+    const snout = box(.26, .18, .08, lam(0xE07A88)); snout.position.set(0, .76, 1.03); root.add(snout);
+    [[-.24, .38], [.24, .38], [-.24, -.38], [.24, -.38]].forEach(([x, z]) => leg(pink, .2, .38, x, .38, z));
+  } else if (k === 'sheep') {
+    const wool = new THREE.MeshLambertMaterial({ map: spotTex('#F4F4F4', '#E2E2E2', 23) }), skin = lam(0xC9B8A8);
+    const face = faceTexture(P => { P('#C9B8A8', 0, 0, 16, 16); P('#F4F4F4', 0, 0, 16, 4); P('#fff', 3, 6, 3, 2); P('#111', 4, 6, 1, 2); P('#fff', 10, 6, 3, 2); P('#111', 11, 6, 1, 2); P('#E7A0A8', 6, 11, 4, 2); });
+    const body = box(.95, .85, 1.3, wool); body.position.y = .98; root.add(body);
+    head = box(.42, .46, .46, [skin, skin, wool, skin, new THREE.MeshLambertMaterial({ map: face }), skin]); head.position.set(0, 1.25, .8); root.add(head);
+    [[-.28, .44], [.28, .44], [-.28, -.44], [.28, -.44]].forEach(([x, z]) => leg(skin, .18, .58, x, .58, z));
+  } else {
+    const white = lam(0xFAFAFA);
+    const face = faceTexture(P => { P('#FAFAFA', 0, 0, 16, 16); P('#111', 2, 5, 3, 3); P('#111', 11, 5, 3, 3); });
+    const body = box(.4, .42, .55, white); body.position.y = .52; root.add(body);
+    head = box(.28, .36, .24, [white, white, white, white, new THREE.MeshLambertMaterial({ map: face }), white]); head.position.set(0, .86, .26); root.add(head);
+    const beak = box(.18, .08, .14, lam(0xF2B230)); beak.position.set(0, .86, .44); root.add(beak);
+    const comb = box(.08, .12, .18, lam(0xE5333D)); comb.position.set(0, 1.08, .28); root.add(comb);
+    const wat = box(.1, .1, .06, lam(0xE5333D)); wat.position.set(0, .76, .42); root.add(wat);
+    const wL = box(.06, .26, .38, white), wR = wL.clone(); wL.position.set(-.23, .55, 0); wR.position.set(.23, .55, 0); root.add(wL, wR);
+    const L = lam(0xF2B230); [[-.08, 0], [.08, 0]].forEach(([x, z]) => leg(L, .06, .3, x, .31, z));
+  }
+  root.userData.legs = legs; root.userData.head = head; return root;
+}
+let animals = [], aid = 0;
+const isBaby = d => d.born === today();
+function topY(x, z) { for (let y = SY - 1; y >= 0; y--) if (solid(get(x, y, z))) return y + 1; return BASE + 1; }
+function spawnSpot() {
+  for (let i = 0; i < 80; i++) {
+    const ang = Math.random() * 6.283, r = 5 + Math.random() * 11, x = Math.floor(CX + Math.cos(ang) * r), z = Math.floor(CZ + Math.sin(ang) * r);
+    if (x >= 18 && x <= 28 && z >= 29 && z <= 37) continue;
+    const y = topY(x, z); if (y > BASE + 3 || get(x, y, z) || get(x, y + 1, z)) continue;
+    return [x + .5, y + .01, z + .5];
+  }
+  return [CX + .5, BASE + 1.01, CZ + .5];
+}
+function newWild(k) { const [x, y, z] = spawnSpot(); return { k, x, y, z, mine: 0 }; }
+function initAnimals() {
+  if (!S.ani3d) { S.ani3d = []; ['cow', 'cow', 'sheep', 'sheep', 'pig', 'pig', 'chicken', 'chicken', 'chicken'].forEach(k => S.ani3d.push(newWild(k))); S.wildDay = today(); }
+  if (S.wildDay !== today()) { S.wildDay = today(); const wild = S.ani3d.filter(d => !d.mine).length; if (wild < 5) { const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) S.ani3d.push(newWild(g.shuf(Object.keys(KIND))[0])); } }
+  S.ani3d.forEach(addAnimal); g.save();
+}
+function addAnimal(d) {
+  const sp = KIND[d.k], m = animalModel(d.k); scene.add(m);
+  const a = { d, m, b: { pos: new THREE.Vector3(d.x, d.y, d.z), vel: new THREE.Vector3(), w: sp.w, h: sp.h, ground: false }, tgt: null, tt: Math.random() * 3, love: 0, partner: null, kiss: 0, leader: false, walk: Math.random() * 6, baby: null, follow: false };
+  m.traverse(o => { o.userData.ani = a; });
+  animals.push(a); return a;
+}
+function saveAnimals() { animals.forEach(a => { a.d.x = +a.b.pos.x.toFixed(2); a.d.y = +a.b.pos.y.toFixed(2); a.d.z = +a.b.pos.z.toFixed(2); }); }
+function hitAnimal() {
+  const hs = ray.intersectObjects(animals.map(a => a.m), true); if (!hs.length) return null;
+  const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null;   // 블록 뒤에 가려진 동물은 안 눌려요
+  return hs[0].object.userData.ani;
+}
+// 울타리 우리 찾기: 동물이 선 높이에서 막힌 공간이고 울타리가 하나라도 있으면 우리
+function penOf(a) {
+  const y = Math.floor(a.b.pos.y + .05), seen = new Set(), q = [[Math.floor(a.b.pos.x), Math.floor(a.b.pos.z)]]; let fence = false, minK = null;
+  while (q.length) {
+    const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k)) continue;
+    if (x < 0 || z < 0 || x >= SX || z >= SZ) return null;
+    const id = get(x, y, z); if (solid(id)) { if (id === B.fence) fence = true; continue; }
+    seen.add(k); if (seen.size > 120) return null;
+    if (!minK || k < minK) minK = k;
+    q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+  }
+  return fence ? { key: y + ':' + minK, n: seen.size } : null;
+}
+function tapAnimal(a) {
+  const d = a.d, sp = KIND[d.k], held = holding(), dist = a.b.pos.distanceTo(P_.pos);
+  if (dist > 5) return say('조금 더 가까이 가자!');
+  if (!d.mine) {
+    if (held && sp.food.includes(held)) return say(`${sp.ko}가 따라와요! 울타리 우리에 넣어 줘요`);
+    return say(`${josa(sp.ko, '은', '는')} ${sp.food.map(f => g.ITEMS[f]).join('·')}을 좋아해! 들고 가면 따라와요`);
+  }
+  if (held && sp.food.includes(held)) {
+    if (isBaby(d)) return say(`아기 ${sp.ko}는 내일이면 어른이 돼요!`);
+    if (d.bred === today()) return say(`${sp.ko}는 오늘 쉬어야 해요. 내일 또!`);
+    if (a.love > 0) return say('벌써 하트가 떴어! 다른 한 마리에게도 줘요');
+    const pen = penOf(a);
+    if (pen) { const cnt = animals.filter(o => o.d.mine && penOf(o)?.key === pen.key).length; if (cnt >= R().penCap) return say(`우리가 꽉 찼어요! (${R().penCap}마리) 울타리로 우리를 하나 더 지어요`); }
+    const mate = animals.find(o => o !== a && o.d.k === d.k && o.d.mine && o.love > 0 && !o.partner && o.b.pos.distanceTo(a.b.pos) < 10);
+    S.inv[held]--; paintHot(); g.save();
+    if (!mate) { a.love = 30; hearts(a, 4); say(`하트! 다른 ${sp.ko}에게도 ${g.ITEMS[held]}을 줘요`); return; }
+    return missionThen(`🐣 아기 ${sp.ko} 탄생`, () => { a.love = mate.love = 25; a.partner = mate; mate.partner = a; hearts(a, 6); hearts(mate, 6); say('하트 하트! 💕'); }, () => { g.give(held); paintHot(); say('다음에 다시 해 보자!'); });
+  }
+  if (isBaby(d)) return say(`아기 ${sp.ko}! 내일이면 어른이 돼요`);
+  if (sp.prod) {
+    if (d.got === today()) return say(`${sp.ko}: 내일 또 줄게!`);
+    d.got = today(); g.give(sp.prod); g.save(); paintHot(); hearts(a, 2);
+    return say(`${g.ITEMS[sp.prod]} +1! ${d.k === 'cow' ? '🥛' : d.k === 'sheep' ? '🐑' : '🥚'}`);
+  }
+  say(`${sp.ko}가 꿀꿀! ${sp.food.map(f => g.ITEMS[f]).join('·')}을 주면 하트가 떠요`);
+}
+function birth(a) {
+  const b = a.partner, sp = KIND[a.d.k], p = a.b.pos.clone().add(b.b.pos).multiplyScalar(.5);
+  const d = { k: a.d.k, x: p.x, y: p.y + .1, z: p.z, mine: 1, born: today() };
+  S.ani3d.push(d); const c = addAnimal(d);
+  [a, b].forEach(o => { o.d.bred = today(); o.love = 0; o.partner = null; o.kiss = 0; o.leader = false; o.m.rotation.x = 0; });
+  hearts(c, 10); say(`아기 ${sp.ko} 탄생! 🍼`); dogSay(`우와! 아기 ${sp.ko}야! 내일이면 어른이 돼`);
+  if (!S.seen.baby) { S.seen.baby = 1; g.toast(`🐣 첫 아기 ${sp.ko}! 엄마 아빠는 하루에 한 번만 아기를 낳아요`); }
+  saveAnimals(); g.save();
+}
+const heartTex = (() => { const t = new THREE.CanvasTexture(g.canvas16('heart')); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const hearts_ = [];
+function hearts(a, n) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false })); s.scale.set(.35, .35, 1); s.position.set(a.b.pos.x + (Math.random() - .5) * .8, a.b.pos.y + a.b.h + Math.random() * .4, a.b.pos.z + (Math.random() - .5) * .8); s.userData.life = 1.2 + Math.random() * .5; scene.add(s); hearts_.push(s); } }
+let penT = 0;
+function tickAnimals(dt) {
+  const held = holding();
+  penT -= dt;
+  const checkPen = penT <= 0; if (checkPen) penT = 1.5;
+  for (const a of animals) {
+    const d = a.d, sp = KIND[d.k], baby = isBaby(d);
+    if (a.baby !== baby) { a.baby = baby; a.m.scale.setScalar(baby ? .55 : 1); a.b.h = sp.h * (baby ? .55 : 1); a.b.w = sp.w * (baby ? .6 : 1); }
+    let tx = null, tz = null, spd = 1.1, mayJump = false;
+    const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
+    a.follow = false;
+    if (a.kiss > 0) {
+      a.kiss -= dt; const o = a.partner; a.b.vel.x = a.b.vel.z = 0;
+      if (o) { a.m.rotation.y = Math.atan2(o.b.pos.x - a.b.pos.x, o.b.pos.z - a.b.pos.z); a.m.rotation.x = Math.sin(performance.now() / 70) * .08; }
+      if (Math.random() < dt * 4) hearts(a, 1);
+      if (a.kiss <= 0 && a.leader && o) birth(a);
+    } else {
+      if (a.love > 0) { a.love -= dt; if (Math.random() < dt * 2) hearts(a, 1); if (a.love <= 0) { a.partner = null; } }
+      if (a.love > 0 && a.partner) {
+        const o = a.partner; tx = o.b.pos.x; tz = o.b.pos.z; spd = 2.2; mayJump = true;
+        if (Math.hypot(tx - a.b.pos.x, tz - a.b.pos.z) < sp.gap && o.kiss <= 0) { a.kiss = o.kiss = 1.6; a.leader = true; o.leader = false; tx = null; }
+      } else if (!g.paused && held && sp.food.includes(held) && dp < 9 && worldOpen()) {
+        a.follow = true;
+        if (dp > 1.8) { tx = P_.pos.x; tz = P_.pos.z; spd = 3; mayJump = true; }
+        if (!d.mine && !S.seen.lure) { S.seen.lure = 1; dogSay('따라온다! 울타리로 우리를 만들어 넣어 주면 지오 동물이 돼!'); }
+      } else {
+        a.tt -= dt;
+        if (a.tt <= 0) { a.tt = 3 + Math.random() * 5; a.tgt = Math.random() < .45 ? null : [a.b.pos.x + (Math.random() - .5) * 8, a.b.pos.z + (Math.random() - .5) * 8]; }
+        if (a.tgt) { tx = a.tgt[0]; tz = a.tgt[1]; }
+      }
+      if (tx != null) {
+        const dx = tx - a.b.pos.x, dz = tz - a.b.pos.z, dd = Math.hypot(dx, dz);
+        if (dd > .3) { a.b.vel.x = dx / dd * spd; a.b.vel.z = dz / dd * spd; } else { a.b.vel.x = a.b.vel.z = 0; a.tgt = null; }
+      } else { a.b.vel.x = a.b.vel.z = 0; }
+      if (S.hunger <= 0 && a.follow) { a.b.vel.x *= .6; a.b.vel.z *= .6; }
+    }
+    if (g.paused) { a.b.vel.x = a.b.vel.z = 0; }
+    moveBody(a.b, dt);
+    if (a.b.hitWall && a.b.ground) {
+      const vx = a.b.vel.x || (tx != null ? tx - a.b.pos.x : 0), vz = a.b.vel.z || (tz != null ? tz - a.b.pos.z : 0), L = Math.hypot(vx, vz) || 1;
+      const fx = Math.floor(a.b.pos.x + vx / L * (a.b.w + .4)), fz = Math.floor(a.b.pos.z + vz / L * (a.b.w + .4)), fy = Math.floor(a.b.pos.y + .05);
+      if (mayJump && get(fx, fy, fz) !== B.fence && !solid(get(fx, fy + 1, fz))) a.b.vel.y = 7.2; else { a.tt = 0; a.tgt = null; }
+    }
+    if (a.b.pos.y < -5) { const [x, y, z] = spawnSpot(); a.b.pos.set(x, y + 1, z); a.b.vel.set(0, 0, 0); }
+    a.m.position.copy(a.b.pos);
+    const mv = Math.hypot(a.b.vel.x, a.b.vel.z);
+    if (mv > .2 && a.kiss <= 0) a.m.rotation.y = Math.atan2(a.b.vel.x, a.b.vel.z);
+    a.walk += dt * mv * 4; const sw = mv > .2 ? Math.sin(a.walk) * .6 : 0;
+    a.m.userData.legs.forEach((l, i) => l.rotation.x = (i === 0 || i === 3) ? sw : -sw);
+    if (d.k === 'chicken' && mv < .2) a.m.userData.head.rotation.x = Math.sin(performance.now() / 300 + a.walk) > .7 ? .4 : 0;
+    // 야생 동물이 울타리 우리에 들어오면 지오 동물!
+    if (checkPen && !d.mine) {
+      const pen = penOf(a);
+      if (pen) {
+        d.mine = 1; hearts(a, 8); g.save();
+        const n = S.ani3d.filter(o => o.mine).length;
+        say(`${sp.ko}가 지오 동물이 됐어! 💕`); g.toast(`🎉 ${sp.ko}가 지오의 동물이 됐어요! (내 동물 ${n}마리)`);
+        if (!S.seen.mine) { S.seen.mine = 1; setTimeout(() => dogSay(`같은 동물 두 마리에게 먹이를 주면 아기가 태어나!`), 2500); }
+      }
+    }
+    if (!d.mine && dp < 6 && !S.seen.wild && worldOpen()) { S.seen.wild = 1; dogSay(`${sp.ko}다! ${g.ITEMS[sp.food[0]]}을 들고 가면 따라와!`); }
+  }
+}
+
+// ───────── 선물 상자 ─────────
+const WEAR = { ribbon: '핑크 리본', scarf: '빨간 목도리', crown: '황금 왕관', glasses: '멋쟁이 선글라스', cape: '파란 망토', bandana: '초록 반다나' };
+const WEARC = { ribbon: 0xFF6FA0, scarf: 0xE5333D, crown: 0xF2C230, glasses: 0x111111, cape: 0x2E7BB0, bandana: 0x3F9A3A };
+const BIG = { 'B-1': '🐴 말 타기', 'B-2': '🌊 바다 섬 (배 · 낚시)', 'B-3': '🛤 광산 수레 레일', 'B-4': '🌲 깊은 숲', 'B-5': '🎣 낚싯대 업그레이드 · 수족관', 'B-6': '❄️ 눈 산', 'B-7': '🐝 꿀벌 농장', 'B-8': '🏜 사막', 'B-9': '🎆 불꽃놀이', 'B-10': '🏰 동화 왕국', 'B-11': '🎡 놀이공원', 'B-12': '🏠 룽지 집 업그레이드', 'B-13': '🕳 비밀 동굴', 'B-14': '👑 지오의 성' };
+function giftReveal(title, lines, then) {
+  g.openModal(`<div class="h2">${title}</div><div id="gbx" style="margin:10px auto;width:120px;height:120px;background:url(${g.img('gift')}) center/contain no-repeat;image-rendering:pixelated;animation:pulse 1s infinite"></div><div class="row"><button class="bk g" id="gop" style="font-size:22px">🎁 열기!</button></div>`);
+  $('#gop').onclick = () => {
+    g.openModal(`<div class="h2">${title}</div>${lines.map(l => `<div style="display:flex;align-items:center;gap:10px;justify-content:center;font:400 22px Jua;margin:8px 0">${l.img ? `<img src="${l.img}" style="width:44px;height:44px;image-rendering:pixelated">` : ''}${g.esc(l.t)}</div>`).join('')}<div class="row"><button class="bk g" id="gok">좋아! ▶</button></div>`);
+    $('#gok').onclick = () => { g.closeModal(); hud(); paintHot(); then && then(); };
+  };
+}
+function smallGift(v, then) {
+  const owned = S.dogWear || (S.dogWear = []), free = Object.keys(WEAR).filter(w => !owned.includes(w));
+  let line;
+  if (free.length && Math.random() < .4) { const w = g.shuf(free)[0]; owned.push(w); line = { t: `${S.dogName} 옷: ${WEAR[w]}! (${S.dogName}를 눌러 입혀요)` }; }
+  else {
+    const pool = [['apple', 5], ['carrot', 4, 'potato', 4], ['seeds', 8, 'wheat', 6], ['egg', 3, 'milk', 2], ['diamond', 2], ['emerald', 3], ['fence', 12], ['cookie', 6], ['cake', 1]];
+    const p = g.shuf(pool)[0], parts = [];
+    for (let i = 0; i < p.length; i += 2) { g.give(p[i], p[i + 1]); parts.push(`${g.ITEMS[p[i]]} ${p[i + 1]}개`); }
+    line = { t: parts.join(' + '), img: g.img(p[0]) };
+  }
+  S.gifts[v.base] = 1; g.save();
+  giftReveal(`🎁 ${v.base} 스테이지 선물!`, [line], then);
+}
+function bigGiftCheck(v) {
+  const unit = v.book; if (S.big[unit]) return;
+  const all = E.VERBS.filter(w => w.book === unit); if (!all.every(w => S.stg[w.base] && S.stg[w.base].done)) return;
+  S.big[unit] = 1; g.give('diamond', 5); g.give('emerald', 5); g.give('cake', 2);
+  const owned = S.dogWear, free = Object.keys(WEAR).filter(w => !owned.includes(w)); let wear = null; if (free.length) { wear = free[0]; owned.push(wear); }
+  g.save();
+  giftReveal(`🎉 ${unit} 완료! 큰 선물!`, [{ t: `${BIG[unit] || '새로운 모험'} — 곧 지오월드에 나타나요!` }, { t: '다이아 5 + 에메랄드 5 + 케이크 2', img: g.img('diamond') }].concat(wear ? [{ t: `${S.dogName} 옷: ${WEAR[wear]}` }] : []));
+}
+
+// ───────── 룽지 (말풍선 · 옷 · 이름) ─────────
+let dogLabel = null, dogBubble = null, dogBubbleT = 0, wearG = null;
+function dogSay(text) { if (dogBubble) dog.remove(dogBubble); dogBubble = makeLabel(`🐶 ${text}`); dogBubble.position.set(0, 1.6, 0); dog.add(dogBubble); dogBubbleT = 4; }
+function applyWear() {
+  if (wearG) dog.remove(wearG); wearG = new THREE.Group(); dog.add(wearG);
+  const w = S.dogOn; if (!w) return; const m = lam(WEARC[w]);
+  const add = (bw, bh, bd, x, y, z, rx) => { const b = box(bw, bh, bd, m); b.position.set(x, y, z); if (rx) b.rotation.x = rx; wearG.add(b); };
+  if (w === 'ribbon') { add(.2, .12, .08, .1, .87, .36); add(.06, .06, .1, .1, .87, .36); }
+  if (w === 'scarf') { add(.4, .12, .4, 0, .5, .3); add(.1, .22, .06, .12, .4, .5); }
+  if (w === 'crown') { add(.3, .1, .3, 0, .88, .36); [-.1, 0, .1].forEach(x => add(.06, .1, .06, x, .97, .36)); }
+  if (w === 'glasses') { add(.32, .07, .04, 0, .7, .53); }
+  if (w === 'cape') { add(.38, .04, .52, 0, .6, -.06, .1); }
+  if (w === 'bandana') { add(.38, .1, .36, 0, .52, .32); add(.14, .14, .06, 0, .44, .5); }
+}
+function dogMenu() {
+  const owned = S.dogWear || [];
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐶 ${g.esc(S.dogName)}</div>
+    <div class="row"><button class="bk" id="dRen">✏ 이름 바꾸기</button></div>
+    <div class="h2" style="font-size:19px;margin-top:10px">👗 옷 입히기</div>
+    ${owned.length ? `<div class="row">${owned.map(w => `<button class="bk ${S.dogOn === w ? 'y' : ''}" data-w="${w}">${WEAR[w]}</button>`).join('')}<button class="bk" data-w="">벗기</button></div>` : '<p class="note">스테이지를 끝내면 선물 상자에서 옷이 나와요!</p>'}`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+  $('#dRen').onclick = () => { g.renameDog(); waitName(); };
+  document.querySelectorAll('#box [data-w]').forEach(b => b.onclick = () => { S.dogOn = b.dataset.w; g.save(); applyWear(); g.closeModal(); dogSay(S.dogOn ? `${WEAR[S.dogOn]} 고마워! 멍!` : '시원하다!'); });
+}
+function waitName() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); dog.remove(dogLabel); dogLabel = makeLabel(S.dogName || '룽지'); dogLabel.position.set(0, 1.15, 0); dog.add(dogLabel); } }, 400); }
+
+// ── 가방 ──
+function bag3d() {
+  const ks = Object.keys(g.ITEMS).filter(k => S.inv[k] > 0), foods = ks.filter(k => FOOD[k]), rest = ks.filter(k => !FOOD[k]);
+  const mine = S.ani3d.filter(d => d.mine), cnt = k => mine.filter(d => d.k === k).length;
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🎒 가방</div>
+    <p style="margin:0 0 8px">🍗 배고픔 <b>${Math.ceil(S.hunger)}/10</b> · 내 동물: ${Object.keys(KIND).map(k => `${KIND[k].ko} ${cnt(k)}`).join(' · ')}</p>
+    ${foods.length ? `<div class="h2" style="font-size:18px">🍽 음식 (눌러서 먹기)</div><div class="inv">${foods.map(k => `<div><img src="${g.img(k)}">${g.ITEMS[k]} ${S.inv[k]}<br><span style="font-size:12px">🍗+${FOOD[k]}</span><br><button class="bk g" data-eat="${k}" style="min-height:34px;padding:3px 8px;font-size:15px">먹기</button></div>`).join('')}</div>` : ''}
+    <div class="h2" style="font-size:18px;margin-top:8px">🛠 도구</div><div class="inv">${Object.keys(g.TOOLS).map(t => `<div><img src="${S.tools[t] ? g.toolImg(t, S.tools[t]) : ''}" style="${S.tools[t] ? '' : 'opacity:.2'}">${g.TOOLS[t]}<br>${S.tools[t] ? g.TIERN[S.tools[t]] : '없음'}</div>`).join('')}</div>
+    <div class="h2" style="font-size:18px;margin-top:8px">📦 재료</div>${rest.length ? `<div class="inv">${rest.map(k => `<div><img src="${g.img(k)}">${g.ITEMS[k]}<br>${S.inv[k]}</div>`).join('')}</div>` : '<p>아직 없어요</p>'}`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+  document.querySelectorAll('#box [data-eat]').forEach(b => b.onclick = () => { const k = b.dataset.eat; g.closeModal(); eat(k); });
+}
 
 // ── 효과 ──
 let swingT = 0; const swing = () => { swingT = .3; };
@@ -309,45 +695,70 @@ function burst(h, id) {
 let bubble = null, bubbleT = 0;
 function say(text) { if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = 2.5; }
 
+// ── 손에 든 물건 ──
+let heldMesh = null, heldKey = null;
+function updateHeld() {
+  const k = mode === 'mine' ? (S.tools.pick ? 'tool:pick' : null) : holding();
+  if (k === heldKey) return; heldKey = k;
+  if (heldMesh) { heldMesh.parent && heldMesh.parent.remove(heldMesh); heldMesh = null; }
+  if (!k) return;
+  const cv = k === 'tool:pick' ? g.toolCanvas('pick', S.tools.pick) : g.canvas16(k);
+  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  heldMesh = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+  heldMesh.position.set(0, -.48, .14); heldMesh.rotation.y = Math.PI / 2;
+  girl.userData.armR.add(heldMesh);
+}
+
 // ── HUD ──
 function hud() {
-  const d = g.day(), v = g.train.curVerb(), tr = g.train.state();
-  $('#hud').innerHTML = `<div id="quest"><b>${worldOpen() ? '🌍 지오월드' : '🏋 오늘의 훈련부터!'}</b> · ${worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석을 눌러 영어 미션!` : `훈련 ${Math.min(tr.step, 5)}/5단계 · 훈련을 끝내면 월드가 열려요`}</div>
-    <span class="chip">🗣 <span class="pickbar"><i style="width:${Math.min(100, d.said / S.goal * 100)}%"></i></span>${d.said}/${S.goal}</span>
-    <span class="chip">⛏ <span class="bar2"><i style="width:${Math.min(100, S.energy / ECAP * 100)}%"></i></span>${S.energy}</span>
+  const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
+  $('#hud').innerHTML = `<div id="quest"><b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? '🌍 지오월드' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
+    <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span>
     <span class="chip">🔥 ${S.streak}</span>
     <div class="menu"><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ train: openTraining, bag: g.bag, radio: g.radioMenu, parent: g.parentGate })[b.dataset.m]());
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ train: openTraining, bag: bag3d, radio: g.radioMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
+  chips();
+}
+function chips() {
+  const d = g.day(), cap = R().energyCap, e = id => document.getElementById(id); if (!e('cSay')) return;
+  e('cSay').innerHTML = `🗣 <span class="pickbar"><i style="width:${Math.min(100, d.said / S.goal * 100)}%"></i></span>${d.said}/${S.goal}`;
+  e('cPick').innerHTML = `⛏ <span class="bar2"><i style="width:${Math.min(100, S.energy / cap * 100)}%"></i></span>${S.energy}`;
+  e('cFood').innerHTML = `🍗 <span class="bar2"><i style="width:${S.hunger * 10}%;background:${S.hunger <= 3 ? '#E5533D' : '#E0A060'}"></i></span>${Math.ceil(S.hunger)}`;
+  const r = remainSec(), t = e('cTime');
+  if (r === Infinity || !g.train.isDone()) t.style.display = 'none';
+  else { t.style.display = ''; const s = Math.max(0, Math.ceil(r)); t.textContent = `⏰ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; t.style.background = s <= 300 ? 'rgba(229,83,61,.9)' : ''; }
 }
 function paintHot() {
-  const ks = Object.keys(B).filter(k => !['air', 'bedrock', 'train', 'furnace', 'table', 'ore'].includes(k) && S.inv[k] > 0);
+  const blocks = Object.keys(B).filter(k => !['air', 'bedrock', 'train', 'furnace', 'table', 'ore'].includes(k) && S.inv[k] > 0);
+  const others = ['wheat', 'seeds', 'carrot', 'potato', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
+  const ks = others.concat(blocks);
   if (!ks.includes(sel)) sel = ks[0] || null;
-  $('#kM').textContent = mode === 'mine' ? '⛏' : '🧱'; $('#kM').classList.toggle('on', mode === 'place');
-  $('#hot').innerHTML = ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${g.img(k === 'log' ? 'log' : k)})"><b>${S.inv[k]}</b></button>`).join('') : '<span style="color:#fff;font:400 14px Jua;padding:6px">가방이 비었어요</span>';
-  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { sel = b.dataset.k; mode = 'place'; paintHot(); });
+  $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; $('#kM').classList.toggle('on', mode === 'place');
+  $('#hot').innerHTML = ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${g.img(k)})"><b>${S.inv[k]}</b></button>`).join('') : '<span style="color:#fff;font:400 14px Jua;padding:6px">가방이 비었어요</span>';
+  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.ITEMS[k]}을 들었어요! 동물에게 가 봐요`); });
 }
 
 // ── 매 프레임 ──
-let walkT = 0;
+let walkT = 0, nearT = 0;
 function loop() {
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
-  // 이동
+  tickTime(dt); tickHunger(dt);
   let mx = move.x, mz = move.z;
   if (keys.KeyW || keys.ArrowUp) mz = -1; if (keys.KeyS || keys.ArrowDown) mz = 1; if (keys.KeyA || keys.ArrowLeft) mx = -1; if (keys.KeyD || keys.ArrowRight) mx = 1;
-  if (g.paused) mx = mz = 0;
-  const sp = 4.3, fx = Math.sin(yaw), fz = Math.cos(yaw);
-  // 카메라 앞 방향 기준 이동 (위로 밀면 앞으로)
+  if (g.paused || locked) mx = mz = 0;
+  const sp = 4.3 * (S.hunger <= 0 ? .55 : 1), fx = Math.sin(yaw), fz = Math.cos(yaw);
   const vx = (mz * fx + mx * fz) * sp, vz = (mz * fz - mx * fx) * sp;
   P_.vel.x = vx; P_.vel.z = vz;
   moveBody(P_, dt);
-  if ((vx || vz) && P_.hitWall && P_.ground) P_.vel.y = 8.6;          // 한 칸 턱은 자동 점프
+  if ((vx || vz) && P_.hitWall && P_.ground) P_.vel.y = 8.6;
   if (P_.pos.y < -5) P_.pos.set(CX + .5, BASE + 3, CZ + 6.5);
   const moving = Math.hypot(vx, vz) > .2;
   girl.position.copy(P_.pos); if (moving) girl.rotation.y = Math.atan2(vx, vz);
   walkT += moving ? dt * 10 : 0; const ud = girl.userData, sw = moving ? Math.sin(walkT) * .7 : 0;
-  ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; ud.armL.rotation.x = -sw; ud.armR.rotation.x = swingT > 0 ? -2.2 + swingT * 4 : sw; swingT = Math.max(0, swingT - dt);
+  ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; ud.armL.rotation.x = -sw; ud.armR.rotation.x = swingT > 0 ? -2.2 + swingT * 4 : (heldKey && heldKey !== 'tool:pick' ? -.6 : sw); swingT = Math.max(0, swingT - dt);
   girl.visible = !firstPerson;
+  updateHeld();
   // 룽지
   const ry = girl.rotation.y + 2.4, tx = P_.pos.x + Math.sin(ry) * 1.3, tz = P_.pos.z + Math.cos(ry) * 1.3, dx = tx - D_.pos.x, dz = tz - D_.pos.z, dd = Math.hypot(dx, dz);
   if (dd > .5) { D_.vel.x = dx / dd * Math.min(6, dd * 3); D_.vel.z = dz / dd * Math.min(6, dd * 3); } else { D_.vel.x = D_.vel.z = 0; }
@@ -355,14 +766,24 @@ function loop() {
   if (dd > 12 || D_.pos.y < P_.pos.y - 4) { D_.pos.set(P_.pos.x - 1, P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
+  tickAnimals(dt);
+  // 처음 다가가면 룽지가 알려줘요
+  if ((nearT -= dt) <= 0 && worldOpen()) {
+    nearT = .7; const near = (x, z) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < 4;
+    if (!S.seen.furnace && near(CX + 3.5, CZ - 3.5)) { S.seen.furnace = 1; dogSay('화로에서 감자랑 달걀을 구울 수 있어!'); }
+    else if (!S.seen.table && near(CX + 5.5, CZ - 3.5)) { S.seen.table = 1; dogSay('제작대에서 울타리랑 빵, 케이크를 만들 수 있어!'); }
+  }
   // 카메라
   const head = new THREE.Vector3(P_.pos.x, P_.pos.y + 1.55, P_.pos.z);
   if (firstPerson) { camera.position.copy(head); camera.lookAt(head.x - Math.sin(yaw) * Math.cos(pitch), head.y + Math.sin(pitch), head.z - Math.cos(yaw) * Math.cos(pitch)); }
   else { const dist = 5; const cp = new THREE.Vector3(head.x + Math.sin(yaw) * Math.cos(pitch) * dist, head.y - Math.sin(pitch) * dist + .5, head.z + Math.cos(yaw) * Math.cos(pitch) * dist); camera.position.lerp(cp, .25); camera.lookAt(head); }
-  // 파편 · 말풍선
+  // 파편 · 하트 · 말풍선
   for (let i = parts.length - 1; i >= 0; i--) { const m = parts[i]; m.userData.v.y -= 15 * dt; m.position.addScaledVector(m.userData.v, dt); m.userData.life -= dt; if (m.userData.life <= 0) { scene.remove(m); m.geometry.dispose(); parts.splice(i, 1); } }
+  for (let i = hearts_.length - 1; i >= 0; i--) { const s = hearts_[i]; s.position.y += dt * .8; s.userData.life -= dt; s.material.opacity = Math.min(1, s.userData.life); if (s.userData.life <= 0) { scene.remove(s); s.material.dispose(); hearts_.splice(i, 1); } }
   if (bubble && (bubbleT -= dt) <= 0) { girl.remove(bubble); bubble = null; }
+  if (dogBubble && (dogBubbleT -= dt) <= 0) { dog.remove(dogBubble); dogBubble = null; }
   renderer.render(scene, camera);
 }
 
+window.__w = { S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
