@@ -935,7 +935,7 @@ function paintHot() {
 }
 
 // ── 매 프레임 ──
-let walkT = 0, nearT = 0, stuckT = 0, stuckOn = null;
+let walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
 function loop() {
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
@@ -947,7 +947,7 @@ function loop() {
   const vx = (mz * fx + mx * fz) * sp, vz = (mz * fz - mx * fx) * sp;
   P_.vel.x = vx; P_.vel.z = vz;
   moveBody(P_, dt);
-  if ((vx || vz) && P_.hitWall && P_.ground) P_.vel.y = 8.6;
+  if ((vx || vz) && P_.hitWall && P_.ground && autoJ) P_.vel.y = 8.6;
   if (P_.pos.y < -5) P_.pos.set(CX + .5, BASE + 3, CZ + 6.5);
   const moving = Math.hypot(vx, vz) > .2;
   girl.position.copy(P_.pos); if (moving) girl.rotation.y = Math.atan2(vx, vz);
@@ -963,7 +963,7 @@ function loop() {
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
   tickAnimals(dt); tickCrops(dt);
-  if ((stuckT -= dt) <= 0) { stuckT = .3; const hb = holding(), on = (hb && B[hb]) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb]))); } }
+  if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb]) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb]))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
     nearT = .7; const near = (x, z) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < 4;
