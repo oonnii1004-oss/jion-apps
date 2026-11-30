@@ -60,10 +60,28 @@ function canvas16(kind) {
     case 'carrot': g.fillStyle = '#4FA334'; g.fillRect(9, 1, 2, 4); g.fillRect(11, 2, 3, 2); g.fillStyle = '#F28A1E'; for (let i = 0; i < 9; i++) g.fillRect(9 - i, 5 + i, Math.max(1, 4 - Math.floor(i / 3)), 2); break;
     case 'potato': g.fillStyle = '#C9A15E'; g.fillRect(3, 5, 10, 8); g.fillRect(4, 4, 8, 10); g.fillStyle = '#8A6A34'; g.fillRect(6, 7, 1, 1); g.fillRect(10, 9, 1, 1); g.fillRect(7, 11, 1, 1); break;
     case 'baked_potato': g.fillStyle = '#E0A04A'; g.fillRect(3, 5, 10, 8); g.fillRect(4, 4, 8, 10); g.fillStyle = '#FFE08A'; g.fillRect(5, 6, 6, 3); g.fillStyle = '#8A5A24'; g.fillRect(4, 12, 8, 1); break;
-    case 'fried_egg': g.fillStyle = '#FFFFFF'; g.fillRect(2, 4, 12, 9); g.fillRect(4, 3, 8, 11); g.fillStyle = '#FFC21A'; g.fillRect(6, 6, 4, 4); break;
+    case 'fried_egg': g.fillStyle = '#B8B0A0'; g.fillRect(1, 3, 14, 11); g.fillRect(3, 2, 10, 13); g.fillStyle = '#FFFFFF'; g.fillRect(2, 4, 12, 9); g.fillRect(4, 3, 8, 11); g.fillStyle = '#FFC21A'; g.fillRect(6, 6, 4, 4); break;
     case 'cookie': g.fillStyle = '#C9873E'; g.fillRect(3, 3, 10, 10); g.fillRect(2, 5, 12, 6); g.fillStyle = '#4A2A10'; [[5, 5], [9, 6], [6, 9], [10, 10]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); break;
     case 'cake': g.fillStyle = '#FFFFFF'; g.fillRect(1, 6, 14, 3); g.fillStyle = '#E8C48A'; g.fillRect(1, 9, 14, 5); g.fillStyle = '#E5533D'; [[3, 5], [8, 5], [12, 5]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); g.fillStyle = '#FF9AC0'; g.fillRect(1, 8, 14, 1); break;
     case 'gift': g.fillStyle = '#E5533D'; g.fillRect(1, 5, 14, 10); g.fillStyle = '#FFE14D'; g.fillRect(7, 5, 2, 10); g.fillRect(1, 9, 14, 2); g.fillRect(4, 2, 3, 3); g.fillRect(9, 2, 3, 3); break;
+    case 'beetroot': g.fillStyle = '#3F8A2A'; g.fillRect(6, 0, 2, 4); g.fillRect(9, 1, 2, 3); g.fillStyle = '#9A1E3A'; g.fillRect(4, 4, 8, 8); g.fillRect(5, 12, 6, 2); g.fillRect(7, 14, 2, 2); g.fillStyle = '#C23A58'; g.fillRect(5, 5, 3, 3); break;
+    case 'beet_seeds': g.fillStyle = '#7A4A2A'; [[4, 6], [8, 4], [10, 9], [5, 10], [12, 6]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); g.fillStyle = '#9A1E3A'; [[6, 8], [9, 7]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); break;
+    case 'pumpkin': g.fillStyle = '#E07A10'; g.fillRect(1, 4, 14, 11); g.fillStyle = '#C25F08'; [4, 8, 11].forEach(x => g.fillRect(x, 4, 1, 11)); g.fillStyle = '#4FA334'; g.fillRect(7, 1, 2, 3); break;
+    case 'pumpkin_seeds': g.fillStyle = '#F2E2B0'; [[4, 6], [8, 4], [10, 9], [5, 10], [12, 6]].forEach(([x, y]) => g.fillRect(x, y, 2, 3)); break;
+    case 'melon': g.fillStyle = '#3F9A2A'; g.fillRect(1, 11, 14, 3); g.fillStyle = '#F4F0D0'; g.fillRect(2, 10, 12, 1); g.fillStyle = '#E5333D'; g.fillRect(3, 6, 10, 4); g.fillRect(5, 3, 6, 3); g.fillStyle = '#111'; [[5, 7], [8, 5], [10, 8]].forEach(([x, y]) => g.fillRect(x, y, 1, 1)); break;
+    case 'melon_seeds': g.fillStyle = '#2B2118'; [[4, 6], [8, 4], [10, 9], [5, 10], [12, 6]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); break;
+    case 'bucket': g.fillStyle = '#9A9A9A'; g.fillRect(3, 5, 10, 9); g.fillStyle = '#C9C9C9'; g.fillRect(4, 6, 8, 2); g.fillStyle = '#555'; g.fillRect(2, 4, 12, 1); g.fillRect(4, 1, 1, 3); g.fillRect(11, 1, 1, 3); g.fillRect(4, 1, 8, 1); break;
+    case 'water_bucket': g.fillStyle = '#9A9A9A'; g.fillRect(3, 5, 10, 9); g.fillStyle = '#3F7FE0'; g.fillRect(4, 5, 8, 3); g.fillStyle = '#555'; g.fillRect(2, 4, 12, 1); g.fillRect(4, 1, 1, 3); g.fillRect(11, 1, 1, 3); g.fillRect(4, 1, 8, 1); break;
+    case 'pumpkin_pie': g.fillStyle = '#C9873E'; g.fillRect(1, 7, 14, 7); g.fillStyle = '#E07A10'; g.fillRect(2, 6, 12, 3); g.fillStyle = '#FFF4D0'; g.fillRect(6, 6, 4, 1); break;
+    case 'apple_pie': g.fillStyle = '#C9873E'; g.fillRect(1, 7, 14, 7); g.fillStyle = '#E0A060'; g.fillRect(2, 6, 12, 3); g.fillStyle = '#D9302A'; [[4, 7], [9, 6], [12, 8]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); break;
+    case 'pancake': g.fillStyle = '#E8C48A'; g.fillRect(2, 10, 12, 2); g.fillRect(2, 7, 12, 2); g.fillRect(2, 4, 12, 2); g.fillStyle = '#B8742A'; g.fillRect(2, 9, 12, 1); g.fillRect(2, 6, 12, 1); g.fillStyle = '#FFE14D'; g.fillRect(6, 2, 4, 2); break;
+    case 'omelet': g.fillStyle = '#FFD84A'; g.fillRect(2, 6, 12, 7); g.fillRect(4, 5, 8, 9); g.fillStyle = '#E5333D'; g.fillRect(6, 8, 4, 2); break;
+    case 'melon_juice': g.fillStyle = '#E8F4FF'; g.fillRect(4, 3, 8, 12); g.fillStyle = '#FF6F7A'; g.fillRect(5, 6, 6, 8); g.fillStyle = '#3F9A2A'; g.fillRect(10, 1, 2, 5); break;
+    case 'beet_soup': case 'carrot_soup': case 'potato_soup': case 'pumpkin_soup': case 'salad': {
+      const soup = { beet_soup: '#9A1E3A', carrot_soup: '#F28A1E', potato_soup: '#F2E2B0', pumpkin_soup: '#E07A10', salad: '#4FA334' }[kind];
+      g.fillStyle = '#8A5A2B'; g.fillRect(2, 8, 12, 4); g.fillRect(4, 12, 8, 2); g.fillStyle = soup; g.fillRect(3, 6, 10, 3);
+      if (kind === 'salad') { g.fillStyle = '#E5333D'; g.fillRect(5, 5, 2, 2); g.fillStyle = '#F28A1E'; g.fillRect(9, 5, 2, 2); }
+      break; }
     case 'bone': g.fillStyle = '#F4EEDC'; g.fillRect(3, 6, 10, 4); g.fillRect(1, 4, 4, 3); g.fillRect(1, 9, 4, 3); g.fillRect(11, 4, 4, 3); g.fillRect(11, 9, 4, 3); break;
     default:
       if (kind.startsWith('ore_')) {
@@ -95,11 +113,11 @@ const TOOLS = { pick: '곡괭이', axe: '도끼', shovel: '삽', hoe: '괭이', 
 const TIERN = [null, '나무', '돌', '철', '금', '다이아'];
 
 
-const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크' };
+const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프' };
 // 음식: 배고픔 회복량
-const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2 };
+const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 40, gameWe: 60, rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 20, hungerMin: 4, penCap: 6 };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 40, gameWe: 60, rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 20, hungerMin: 4, penCap: 6, cropMin: 1 };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -385,6 +403,7 @@ function parent(tab) {
     ${num('energyCap', '곡괭이 최대치', '블록')}
     ${num('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}
     ${num('penCap', '울타리 우리 하나에 동물', '마리')}
+    ${num('cropMin', '작물 한 단계 자라는 시간', '분', '4단계라 기본 4분이면 수확. 물가(4칸 안)에 심으면 2배 빨라요.')}
     <div class="row" style="justify-content:flex-start"><button class="bk" id="rdef">기본값으로 되돌리기</button></div></div>`;
   }
   if (tab === 'rep') {
