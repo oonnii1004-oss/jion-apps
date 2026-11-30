@@ -43,6 +43,19 @@ function canvas16(kind) {
     case 'bedrock': noise(['#333', '#222', '#444', '#1a1a1a']); break;
     case 'sail': noise(['#FFFFFF', '#F4F4F4', '#EAEAEA']); break;
     case 'flower': g.fillStyle = '#3F8A2A'; g.fillRect(7, 8, 2, 8); g.fillStyle = '#FF6FA0'; g.fillRect(5, 3, 6, 6); g.fillStyle = '#FFE14D'; g.fillRect(7, 5, 2, 2); break;
+    case 'farmland': noise(['#5E3B1A', '#6E4420', '#4E3014']); g.fillStyle = '#3E2410'; for (let y = 2; y < 16; y += 4) g.fillRect(0, y, 16, 1); break;
+    case 'wheat0': g.fillStyle = '#5BB33D'; [[3, 13], [7, 12], [11, 13]].forEach(([x, y]) => g.fillRect(x, y, 1, 3)); break;
+    case 'wheat1': g.fillStyle = '#4FA334'; [[2, 8], [5, 9], [8, 7], [11, 9], [14, 8]].forEach(([x, y]) => g.fillRect(x, y, 1, 16 - y)); break;
+    case 'wheat2': g.fillStyle = '#9BB33D'; [[2, 4], [5, 5], [8, 3], [11, 5], [14, 4]].forEach(([x, y]) => g.fillRect(x, y, 1, 16 - y)); break;
+    case 'wheat3': g.fillStyle = '#B88A10'; [[2, 4], [5, 5], [8, 3], [11, 5], [14, 4]].forEach(([x, y]) => g.fillRect(x, y + 3, 1, 13 - y)); g.fillStyle = '#F2C230'; [[1, 1], [4, 2], [7, 0], [10, 2], [13, 1]].forEach(([x, y]) => g.fillRect(x, y, 3, 4)); break;
+    case 'seeds': g.fillStyle = '#5BB33D'; [[4, 6], [8, 4], [10, 9], [5, 10], [12, 6]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); g.fillStyle = '#3F8A2A'; [[6, 8], [9, 7]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); break;
+    case 'wheat': g.fillStyle = '#B88A10'; g.fillRect(7, 6, 2, 10); g.fillRect(4, 8, 2, 8); g.fillRect(10, 8, 2, 8); g.fillStyle = '#F2C230'; g.fillRect(6, 1, 4, 6); g.fillRect(3, 4, 4, 5); g.fillRect(9, 4, 4, 5); break;
+    case 'egg': g.fillStyle = '#F4EEDC'; g.fillRect(5, 3, 6, 11); g.fillRect(4, 5, 8, 8); g.fillStyle = '#E2D8C0'; g.fillRect(9, 9, 2, 4); break;
+    case 'milk': g.fillStyle = '#9A9A9A'; g.fillRect(3, 4, 10, 11); g.fillStyle = '#FFFFFF'; g.fillRect(4, 5, 8, 4); g.fillStyle = '#6A6A6A'; g.fillRect(2, 3, 12, 2); break;
+    case 'wool': noise(['#FFFFFF', '#F2F2F2', '#E6E6E6']); break;
+    case 'bread': g.fillStyle = '#B8742A'; g.fillRect(2, 6, 12, 7); g.fillRect(3, 5, 10, 1); g.fillStyle = '#E0A060'; g.fillRect(4, 7, 2, 1); g.fillRect(8, 7, 2, 1); g.fillRect(11, 8, 1, 1); break;
+    case 'heart': g.fillStyle = '#FF4D6D'; g.fillRect(2, 4, 5, 5); g.fillRect(9, 4, 5, 5); g.fillRect(3, 8, 10, 3); g.fillRect(5, 11, 6, 2); g.fillRect(7, 13, 2, 1); break;
+    case 'chest': noise(['#A9793F', '#9A6634']); g.fillStyle = '#5E3B1A'; g.fillRect(0, 6, 16, 1); g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillStyle = '#9A9A9A'; g.fillRect(7, 5, 2, 4); break;
     case 'bone': g.fillStyle = '#F4EEDC'; g.fillRect(3, 6, 10, 4); g.fillRect(1, 4, 4, 3); g.fillRect(1, 9, 4, 3); g.fillRect(11, 4, 4, 3); g.fillRect(11, 9, 4, 3); break;
     default:
       if (kind.startsWith('ore_')) {
@@ -54,13 +67,32 @@ function canvas16(kind) {
   return CAN[kind] = c;
 }
 const URL_ = {}; const img = k => URL_[k] || (URL_[k] = canvas16(k).toDataURL());
+// 도구 그림: 종류(pick/axe/shovel/hoe/sword) × 등급(1 나무 ~ 5 다이아)
+const TIERC = [null, '#B8864B', '#8C8C8C', '#E6E6E6', '#F2C230', '#4FE3D8'];
+function toolCanvas(type, tier) {
+  const key = 'tool_' + type + tier; if (CAN[key]) return CAN[key];
+  const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
+  const P = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  const head = TIERC[tier], dk = '#222';
+  for (let i = 0; i < 9; i++) P('#6E4420', 4 + i, 14 - i - (type === 'sword' ? 0 : 0), 2, 2);  // 손잡이(대각선)
+  if (type === 'pick') { P(dk, 3, 2, 11, 3); P(head, 4, 3, 9, 1); P(head, 3, 3, 1, 3); P(head, 13, 3, 1, 3); }
+  if (type === 'axe') { P(dk, 8, 1, 6, 7); P(head, 9, 2, 4, 5); }
+  if (type === 'shovel') { P(dk, 9, 1, 6, 6); P(head, 10, 2, 4, 4); }
+  if (type === 'hoe') { P(dk, 7, 1, 7, 3); P(head, 8, 2, 5, 1); }
+  if (type === 'sword') { x.clearRect(0, 0, 16, 16); for (let i = 0; i < 9; i++) P(head, 5 + i, 10 - i, 2, 2); P(dk, 3, 10, 5, 2); P(dk, 5, 8, 2, 5); P('#6E4420', 2, 13, 2, 2); }
+  return CAN[key] = c;
+}
+const toolImg = (t, n) => URL_['tool_' + t + n] || (URL_['tool_' + t + n] = toolCanvas(t, n).toDataURL());
+const TOOLS = { pick: '곡괭이', axe: '도끼', shovel: '삽', hoe: '괭이', sword: '칼' };
+const TIERN = [null, '나무', '돌', '철', '금', '다이아'];
 
-const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀' };
+
+const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자' };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
 const KEY = 'geoworld_v3';
-const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 90, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null });
+const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 90, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null, tools: { pick: 0, axe: 0, shovel: 0, hoe: 0, sword: 0 }, animals: null, crops: {}, clock: 0 });
 let S = fresh();
 try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -335,7 +367,7 @@ function parent() {
   };
 }
 
-const api = { E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();
