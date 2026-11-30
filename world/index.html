@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#5DADE2">
+<title>지오월드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#7EC8F2;--sky2:#BFE6FB;--grass:#5BB33D;--grass2:#3F8A2A;--dirt:#8B5A2B;--dirt2:#5E3B1A;--stone:#9A9A9A;--ink:#2B2118;--paper:#FFF8E7;--gold:#F2C230;--red:#E5533D;--ok:#2E9E44;--rust:#B5651D}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font:17px/1.5 "Gowun Dodum",system-ui,sans-serif;color:var(--ink);background:linear-gradient(var(--sky) 0,var(--sky2) 70%,#E8F6FD);min-height:100vh;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:4px solid #222;outline-offset:2px}
+.j{font-family:Jua,sans-serif}
+#app{max-width:980px;margin:0 auto;padding:14px max(3vw,12px) 48px}
+/* 블록 버튼 */
+.bk{font-family:Jua,sans-serif;font-size:19px;padding:12px 18px;min-height:52px;background:#C9C9C9;border:3px solid #222;box-shadow:inset -4px -4px 0 #7d7d7d,inset 4px 4px 0 #f2f2f2;color:#222;border-radius:2px}
+.bk:active{box-shadow:inset 4px 4px 0 #7d7d7d,inset -4px -4px 0 #f2f2f2}
+.bk.g{background:#6CC04A;box-shadow:inset -4px -4px 0 #3F8A2A,inset 4px 4px 0 #A6E58A}
+.bk.y{background:#F2C230;box-shadow:inset -4px -4px 0 #B88A10,inset 4px 4px 0 #FFE58A}
+.bk.r{background:#E5533D;color:#fff;box-shadow:inset -4px -4px 0 #9E2F1E,inset 4px 4px 0 #FF9C8C}
+.bk.b{background:#5DADE2;box-shadow:inset -4px -4px 0 #2E7BB0,inset 4px 4px 0 #A9DBFA}
+.bk:disabled{opacity:.45}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{margin:0;font:400 clamp(30px,5vw,44px)/1 Jua,sans-serif;color:#fff;text-shadow:3px 3px 0 #2E7BB0,-1px -1px 0 #2E7BB0;flex:1 1 auto}
+.chip{font-family:Jua,sans-serif;background:var(--paper);border:3px solid #222;padding:4px 12px;font-size:17px;white-space:nowrap}
+.panel{background:var(--paper);border:4px solid #222;box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:16px;margin-bottom:16px}
+.grass{border-top:14px solid var(--grass);position:relative}
+.grass:before{content:"";position:absolute;left:0;right:0;top:-6px;height:6px;background:repeating-linear-gradient(90deg,var(--grass2) 0 12px,var(--grass) 12px 24px)}
+.h2{font:400 24px/1.2 Jua,sans-serif;margin:0 0 10px}
+.note{font-size:14px;color:#6b5a48;margin:6px 0 0}
+/* 오늘 진행 */
+.today{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+.bar{height:30px;border:3px solid #222;background:#4a3420;position:relative;overflow:hidden}
+.bar i{display:block;height:100%;background:repeating-linear-gradient(90deg,#6CC04A 0 18px,#5BB33D 18px 20px);transition:width .4s}
+.bar b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:400 17px Jua,sans-serif;text-shadow:1px 1px 0 #000}
+.big{font:400 clamp(34px,7vw,56px)/1 Jua,sans-serif}
+.dog{font-size:56px;line-height:1;animation:bob 2s ease-in-out infinite;cursor:pointer;user-select:none}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.bub{background:#fff;border:3px solid #222;padding:6px 10px;font:400 16px Jua,sans-serif;max-width:220px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats div{background:#fff;border:3px solid #222;padding:8px;text-align:center;font-size:14px}
+.stats b{display:block;font:400 24px Jua,sans-serif}
+/* 지도 */
+.map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.zone{position:relative;text-align:left;padding:14px;border:4px solid #222;min-height:120px;background:#9BD36F;box-shadow:inset -6px -6px 0 rgba(0,0,0,.18)}
+.zone .e{font-size:38px;line-height:1}
+.zone .n{font:400 20px/1.2 Jua,sans-serif;margin-top:6px}
+.zone .s{font-size:13px}
+.zone.lock{background:#B9B9B9;filter:saturate(.3)}
+.zone.lock:after{content:"🔒";position:absolute;right:10px;top:8px;font-size:22px}
+/* 건물 */
+.blds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.bld{border:4px solid #222;background:#fff;padding:10px;text-align:left;position:relative}
+.bld .nm{font:400 18px/1.15 Jua,sans-serif}
+.bld .vb{font-size:14px;color:#555}
+.mini{display:grid;grid-template-columns:repeat(17,1fr);gap:1px;margin:8px 0 6px;background:#222;border:2px solid #222}
+.mini i{aspect-ratio:1;background:#e8e2d4;display:block}
+.rustdot{position:absolute;right:8px;top:8px;background:var(--rust);color:#fff;font:400 13px Jua,sans-serif;padding:1px 7px;border:2px solid #222}
+.newdot{position:absolute;right:8px;top:8px;background:var(--gold);font:400 13px Jua,sans-serif;padding:1px 7px;border:2px solid #222}
+/* 102 격자 */
+.grid102{display:grid;grid-template-columns:72px repeat(17,minmax(0,1fr));gap:3px;font-size:12px}
+.grid102 .rh{font:400 13px/1.1 Jua,sans-serif;display:flex;align-items:center}
+.grid102 .ch{text-align:center;font:400 13px Jua,sans-serif}
+.cell{aspect-ratio:1;border:2px solid #222;background:#efe8d8;padding:0}
+.cell.off{background:repeating-linear-gradient(45deg,#cfcfcf 0 4px,#bdbdbd 4px 8px);opacity:.6}
+.cell.na{background:transparent;border-style:dashed;opacity:.3}
+.cell.rust{background-image:radial-gradient(circle at 30% 30%,rgba(181,101,29,.9) 0 25%,transparent 26%),radial-gradient(circle at 70% 70%,rgba(140,70,20,.85) 0 20%,transparent 21%)}
+/* 카드 */
+.card{background:var(--paper);border:4px solid #222;box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:clamp(16px,3vw,28px);text-align:center}
+.tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+.tag{font:400 15px Jua,sans-serif;padding:3px 10px;border:2px solid #222;background:#fff}
+.tag.t{color:#222}
+.ko{font:400 clamp(22px,4vw,30px)/1.3 Jua,sans-serif;margin:6px 0 10px;word-break:keep-all}
+.en{font:700 clamp(28px,6vw,46px)/1.2 "Gowun Dodum",sans-serif;margin:6px 0;letter-spacing:.2px}
+.pr{font-size:clamp(16px,3vw,20px);color:#6b5a48}
+.hide{filter:blur(10px);user-select:none}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.mic{font-size:26px;min-width:150px}
+.mic.on{background:#E5533D;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.heard{min-height:28px;margin-top:10px;color:#555}
+.res{font:400 26px Jua,sans-serif;min-height:36px;margin-top:6px}
+.res.ok{color:var(--ok)}.res.no{color:var(--red)}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.prog{font:400 16px Jua,sans-serif;text-align:center;margin:0 0 10px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;min-height:58px}
+.tile{font:700 22px "Gowun Dodum",sans-serif;padding:10px 14px;background:#fff;border:3px solid #222;box-shadow:3px 3px 0 #222;min-height:50px}
+.tile.used{visibility:hidden}
+.slot{border:3px dashed #8a7a66;min-height:64px;padding:6px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;background:#fff9ea}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opt{text-align:left;font:700 20px/1.35 "Gowun Dodum",sans-serif;padding:14px;background:#fff;border:3px solid #222;box-shadow:3px 3px 0 #222;min-height:56px}
+.opt.right{background:#C8F0C0}.opt.wrong{background:#FFD0C8}
+.mode{font:400 20px Jua,sans-serif;background:#222;color:#fff;display:inline-block;padding:4px 14px;margin-bottom:10px}
+.beat{display:flex;gap:4px;justify-content:center;margin:8px 0}
+.beat i{width:14px;height:14px;border:2px solid #222;background:#eee}
+.beat i.on{background:var(--gold)}.beat i.done{background:var(--ok)}
+/* 라디오 */
+.radio{background:#2B2118;color:#FFF8E7;border:4px solid #222;padding:24px;text-align:center}
+.radio .en{color:#fff}.radio .ko{color:#F2C230}.radio .pr{color:#d9c9a8}
+/* 부모 */
+.pin{display:grid;grid-template-columns:repeat(3,72px);gap:8px;justify-content:center;margin-top:12px}
+.dots{font:400 34px Jua,sans-serif;letter-spacing:10px;text-align:center;min-height:44px}
+.set{display:grid;gap:12px}
+.set label{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:Jua,sans-serif;font-size:18px}
+select,input[type=number]{font:400 18px Jua,sans-serif;padding:8px;border:3px solid #222;min-height:44px;background:#fff}
+input[type=checkbox]{width:28px;height:28px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{border:2px solid #222;padding:4px 6px;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;font:400 18px Jua,sans-serif;z-index:9;border:3px solid #fff;max-width:90vw;text-align:center}
+.spark{position:fixed;pointer-events:none;font-size:30px;animation:fly 1s ease-out forwards;z-index:8}
+@keyframes fly{to{transform:translateY(-120px) scale(1.4);opacity:0}}
+@media(max-width:640px){.map{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid102{grid-template-columns:52px repeat(17,minmax(0,1fr));gap:2px}.today{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const E = window.ENG, CURR = window.CURR, T = window.TENSES, MAT = window.MAT;
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const dkey = d => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const addDays = (k, n) => { const [y, m, d] = k.split('-').map(Number); return dkey(new Date(y, m - 1, d + n)); };
+const isSunday = () => new Date().getDay() === 0;
+
+// ── 저장 ──
+const KEY = 'geoworld_v1';
+const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false, pqn: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '몽이', treats: 0, best: {}, pause: 2500 });
+let S = fresh();
+try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; return S.days[k]; };
+
+// 블록 녹슬기 간격 (일)
+const GAP = [0, 1, 3, 7, 14, 30, 60];
+const isRust = b => b && b.due <= dkey();
+function earn(id) {
+  const t = dkey(), b = S.blk[id];
+  let kind = 'new';
+  if (!b) S.blk[id] = { lv: 1, due: addDays(t, GAP[1]), n: 1 };
+  else if (b.due <= t) { b.lv = Math.min(b.lv + 1, GAP.length - 1); b.due = addDays(t, GAP[b.lv]); b.n++; kind = 'fix'; }
+  else { b.n++; kind = 'again'; }
+  S.said++; const d = day(); d.said++;
+  if (!d.done && d.said >= S.goal) {
+    d.done = true;
+    const y = addDays(t, -1), y2 = addDays(t, -2);
+    const prevDone = (S.days[y] && S.days[y].done) || (new Date().getDay() === 1 && S.days[y2] && S.days[y2].done);
+    S.streak = prevDone ? S.streak + 1 : 1;
+    setTimeout(() => celebrate(), 600);
+  }
+  if (Math.random() < 0.04) { S.treats++; setTimeout(() => toast(`🐶 ${S.dogName}가 뼈다귀 블록을 물어 왔어요! (${S.treats}개)`), 700); }
+  save(); return kind;
+}
+
+// ── 소리 ──
+let VOICE = null;
+const pickVoice = () => { const vs = speechSynthesis.getVoices(); VOICE = vs.find(v => /en[-_]US/i.test(v.lang) && /Google|Samantha|Female/i.test(v.name)) || vs.find(v => /en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; };
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {}
+function speak(text, rate) {
+  return new Promise(res => {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate || 0.85; if (VOICE) u.voice = VOICE;
+      let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      u.onend = fin; u.onerror = fin; speechSynthesis.speak(u); setTimeout(fin, 8000);
+    } catch (e) { res(); }
+  });
+}
+const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
+let REC = null;
+function listen(target, onPart) {
+  return new Promise(res => {
+    if (!SRc) return res({ ok: false, err: 'none' });
+    try { if (REC) REC.abort(); } catch (e) {}
+    const r = new SRc(); REC = r; r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+    let best = 0, heard = '', ended = false;
+    r.onresult = ev => {
+      const rs = ev.results[ev.results.length - 1];
+      for (let i = 0; i < rs.length; i++) { const sc = E.score(rs[i].transcript, target); if (sc > best) { best = sc; heard = rs[i].transcript; } }
+      if (!heard) heard = rs[0].transcript;
+      onPart && onPart(rs[0].transcript);
+      if (best >= 0.99) { try { r.stop(); } catch (e) {} }
+    };
+    r.onerror = ev => { if (!ended) { ended = true; res({ ok: best >= 0.75, best, heard, err: ev.error }); } };
+    r.onend = () => { if (!ended) { ended = true; res({ ok: best >= 0.75, best, heard }); } };
+    try { r.start(); } catch (e) { ended = true; res({ ok: false, err: 'start' }); }
+    setTimeout(() => { try { r.stop(); } catch (e) {} }, 9000);
+  });
+}
+
+// ── 공통 UI ──
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+function spark(e, ch) { const s = document.createElement('div'); s.className = 'spark'; s.textContent = ch || '🟩'; const r = (e && e.getBoundingClientRect) ? e.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 }; s.style.left = (r.left + r.width / 2 - 15) + 'px'; s.style.top = r.top + 'px'; document.body.appendChild(s); setTimeout(() => s.remove(), 1000); }
+const DOGSAY = ['멍! 잘했어!', '멍멍! 블록 하나 더!', '왈! 발음 최고!', '킁킁, 영어 냄새가 나!', '멍! 마을이 커지고 있어!', '꼬리 흔드는 중~'];
+function celebrate() { toast(`🎉 오늘 목표 ${S.goal}문장 달성! 연속 ${S.streak}일째`); }
+const tagHTML = x => `<div class="tags"><span class="tag">${x.voice === 'a' ? '능동' : '수동'}</span><span class="tag">${{ s: '평서문', q: '의문문', n: '부정문' }[x.form]}</span><span class="tag t" style="background:${MAT[x.t].c};color:${[1,2,3,4,5,6,7,8].includes(x.t)?'#fff':'#222'}">${x.t}. ${esc(T[x.t].name)} · ${esc(T[x.t].tip)}</span></div>`;
+
+// ── 진도·열림 ──
+const openVerbs = () => E.verbsOpen(S);
+function openIds() { const out = []; openVerbs().forEach(v => out.push(...E.sentencesOf(v, S))); return out; }
+function stats() {
+  const ids = openIds(); let got = 0, rust = 0;
+  ids.forEach(id => { const b = S.blk[id]; if (b) { got++; if (isRust(b)) rust++; } });
+  return { total: ids.length, got, rust, fresh: ids.length - got };
+}
+
+// ── 홈 ──
+function home() {
+  stopAll();
+  const d = day(), st = stats(), pct = Math.min(100, Math.round(d.said / S.goal * 100)), c = CURR[S.cur];
+  const sun = isSunday();
+  const zones = [
+    { e: '🏛', n: '17시제 광장', s: `동사 ${openVerbs().length}개 · 블록 ${st.got}/${st.total}`, go: 'plaza', open: true },
+    { e: '🌳', n: '동화 숲', s: 'G-1부터 열려요', open: false },
+    { e: '🎭', n: '마을 극장', s: '공사 중', open: false },
+    { e: '📜', n: '명언 게시판', s: 'E-1부터 열려요', open: false },
+    { e: '🔀', n: 'to·ing 갈림길', s: 'E-8에서 열려요', open: false },
+    { e: '🌉', n: 'who·which 다리', s: 'F-1부터 열려요', open: false },
+    { e: '🔢', n: '수학 마을', s: '자료 준비 중', open: false }
+  ];
+  app.innerHTML = `
+  <div class="top"><h1>지오월드</h1><span class="chip">📘 ${esc(c.label)} ${esc(c.part)}</span><span class="chip">🔥 ${S.streak}일</span><button class="chip" data-go="parent">👪 부모</button></div>
+  <div class="panel grass">
+    <div class="today">
+      <div>
+        <div class="h2">오늘 말한 문장</div>
+        <div class="bar"><i style="width:${pct}%"></i><b>${d.said} / ${S.goal}</b></div>
+        <p class="note">${d.done ? '🎉 오늘 목표 달성! 더 말하면 마을이 더 튼튼해져요.' : sun ? '일요일은 쉬는 날이에요. 라디오는 들을 수 있어요.' : `목표까지 ${S.goal - d.said}문장 남았어요.`}</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center"><div class="bub" id="dogb">${esc(st.rust ? `녹슨 블록이 ${st.rust}개 있어! 고치러 가자!` : pick(DOGSAY))}</div><div class="dog" id="dog">🐶</div></div>
+    </div>
+    <div class="row">
+      <button class="bk g big" data-go="mission" style="font-size:28px;padding:16px 28px" ${sun ? 'disabled' : ''}>▶ 오늘의 미션</button>
+      <button class="bk b" data-go="radio" style="font-size:22px">📻 지오 라디오</button>
+    </div>
+    <div class="stats">
+      <div><b>${S.said.toLocaleString()}</b>지금까지 말한 문장</div>
+      <div><b>${st.got}</b>모은 블록</div>
+      <div><b style="color:var(--rust)">${st.rust}</b>녹슨 블록</div>
+      <div><b>${levelOf(S.said).name}</b>마을 레벨</div>
+    </div>
+  </div>
+  <div class="panel"><div class="h2">🏝 주니어 섬</div>
+    <div class="map">${zones.map(z => `<button class="zone ${z.open ? '' : 'lock'}" ${z.open ? `data-go="${z.go}"` : 'data-lock="1"'}><div class="e">${z.e}</div><div class="n">${esc(z.n)}</div><div class="s">${esc(z.s)}</div></button>`).join('')}</div>
+  </div>`;
+  bindGo();
+  $('#dog').onclick = () => { $('#dogb').textContent = pick(DOGSAY); };
+}
+function levelOf(n) {
+  const L = [[0, '오두막'], [1000, '작은 마을'], [3000, '마을'], [10000, '큰 마을'], [30000, '도시'], [100000, '왕국']];
+  let r = L[0]; for (const l of L) if (n >= l[0]) r = l; return { name: r[1] };
+}
+function bindGo() {
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go, b.dataset));
+  app.querySelectorAll('[data-lock]').forEach(b => b.onclick = () => toast('책 진도가 그곳에 도착하면 열려요!'));
+}
+function go(w, ds) {
+  if (w === 'home') return home();
+  if (w === 'plaza') return plaza();
+  if (w === 'mission') return startMission();
+  if (w === 'radio') return radioMenu();
+  if (w === 'parent') return parentGate();
+  if (w === 'bld') return building(ds.v);
+}
+
+// ── 광장 ──
+function plaza() {
+  stopAll();
+  const vs = openVerbs().slice().reverse();
+  const cells = v => { const ids = E.sentencesOf(v, S, false); return ids.slice(0, 51).map((id, i) => { const b = S.blk[id]; return `<i style="${b ? `background:${isRust(b) ? 'var(--rust)' : MAT[+id.split('|')[3]].c}` : ''}"></i>`; }).join(''); };
+  app.innerHTML = `
+  <div class="top"><button class="bk" data-go="home">◀ 지도</button><h1 style="font-size:32px">17시제 광장</h1></div>
+  <p class="note" style="color:#1f3b52;font-size:16px;margin:0 0 12px">건물 하나 = 동사 하나 = 102문장. 문장을 말하면 블록이 쌓여요. 녹슨 블록은 다시 말해서 고쳐 주세요.</p>
+  <div class="blds">${vs.map(v => {
+    const ids = E.sentencesOf(v, S); const got = ids.filter(id => S.blk[id]).length, rust = ids.filter(id => isRust(S.blk[id])).length;
+    return `<button class="bld" data-go="bld" data-v="${v.base}">${rust ? `<span class="rustdot">녹 ${rust}</span>` : got === 0 ? '<span class="newdot">NEW</span>' : ''}<div class="nm">${esc(v.bld)}</div><div class="vb">${esc(v.base)} · ${esc(v.k.stem)}다 · ${esc(v.book)}</div><div class="mini">${cells(v)}</div><div class="vb">${got}/${ids.length} 블록</div></button>`;
+  }).join('')}</div>`;
+  bindGo();
+}
+function building(base) {
+  stopAll();
+  const v = E.VBY[base];
+  const rows = [['a', 's', '능동 평서'], ['a', 'q', '능동 의문'], ['a', 'n', '능동 부정'], ['p', 's', '수동 평서'], ['p', 'q', '수동 의문'], ['p', 'n', '수동 부정']].filter(r => r[0] === 'a' || v.N);
+  const avail = E.sentencesOf(v, S);
+  const got = avail.filter(id => S.blk[id]).length;
+  app.innerHTML = `
+  <div class="top"><button class="bk" data-go="plaza">◀ 광장</button><h1 style="font-size:30px">${esc(v.bld)}</h1><span class="chip">${esc(v.base)} – ${esc(v.past)} – ${esc(v.pp)}</span></div>
+  <div class="panel">
+    <div class="h2">${esc(v.base)} <span style="font-size:18px;color:#6b5a48">${esc(v.pb)} · ${esc(v.k.stem)}다</span> — ${got}/${avail.length} 블록</div>
+    <div class="grid102"><div></div>${Array.from({ length: 17 }, (_, i) => `<div class="ch">${i + 1}</div>`).join('')}
+    ${rows.map(([vo, f, lab]) => `<div class="rh">${lab}</div>` + Array.from({ length: 17 }, (_, i) => {
+      const t = i + 1, id = `${v.base}|${vo}|${f}|${t}`;
+      if (f === 'n' && t === 16) return `<span class="cell na"></span>`;
+      const open = E.isOpen(vo, f, t, S), b = S.blk[id];
+      return `<button class="cell ${open ? '' : 'off'} ${b && isRust(b) ? 'rust' : ''}" ${open ? `data-id="${id}"` : 'disabled'} style="${b ? `background-color:${MAT[t].c}` : ''}" aria-label="${lab} ${t}번"></button>`;
+    }).join('')).join('')}
+    </div>
+    <p class="note">칸을 누르면 그 문장으로 가요. 줄무늬 칸은 책에서 아직 안 배운 문장이에요.</p>
+    <div class="row">
+      <button class="bk g" id="bAll">🗣 처음부터 따라 말하기</button>
+      <button class="bk y" id="bChant">🎵 17시제 챈트</button>
+      <button class="bk b" id="bSpeed">⚡ 스피드 런</button>
+    </div>
+    <p class="note">스피드 런 최고 기록: ${S.best[base] ? (S.best[base] / 1000).toFixed(1) + '초' : '아직 없음'}</p>
+  </div>`;
+  bindGo();
+  const list = avail;
+  app.querySelectorAll('.cell[data-id]').forEach(c => c.onclick = () => runList(list, list.indexOf(c.dataset.id), { mode: 'shadow', back: () => building(base), title: v.bld }));
+  $('#bAll').onclick = () => runList(list, 0, { mode: 'shadow', back: () => building(base), title: v.bld });
+  $('#bChant').onclick = () => runList(chantIds(v), 0, { mode: 'chant', back: () => building(base), title: v.bld + ' 챈트' });
+  $('#bSpeed').onclick = () => runList(chantIds(v), 0, { mode: 'speed', back: () => building(base), title: '스피드 런', verb: base });
+}
+function chantIds(v) {
+  // 지금 열린 줄 중 하나를 골라 1→17 연달아
+  const opts = [['a', 's']];
+  if (E.questionT(S.cur).length) opts.push(['a', 'q']);
+  if (v.N && E.passiveT(S.cur).length) opts.push(['p', 's']);
+  const [vo, f] = pick(opts);
+  return Array.from({ length: 17 }, (_, i) => `${v.base}|${vo}|${f}|${i + 1}`).filter(id => { const [, a, b, t] = id.split('|'); return E.isOpen(a, b, +t, S); });
+}
+
+// ── 오늘의 미션 ──
+// 규칙: 녹슨 블록 먼저, 그다음 새 문장(책에서 막 배운 것 우선), 나머지는 섞어서 복습. 놀이 방식은 라운드마다 바뀜.
+const MODES = ['shadow', 'build', 'chant', 'listen', 'morph', 'shadow', 'build', 'listen', 'chant', 'morph'];
+function missionPool(n) {
+  const ids = openIds(), t = dkey();
+  const rust = shuf(ids.filter(id => S.blk[id] && S.blk[id].due <= t));
+  // 새 문장: 최근 열린 것(수동·의문) 우선, 같은 묶음 안에서는 섞기
+  const nw = ids.filter(id => !S.blk[id]);
+  const score = id => { const [b, vo, f] = id.split('|'); const v = E.VBY[b]; return (vo === 'p' ? 200 : 0) + (f === 'q' ? 150 : 0) + v.bi; };
+  const fresh_ = shuf(nw).sort((a, b) => score(b) - score(a));
+  const rest = shuf(ids.filter(id => S.blk[id] && S.blk[id].due > t));
+  const out = [], seen = new Set();
+  const take = (arr, k) => { for (const id of arr) { if (out.length >= n || k <= 0) break; if (!seen.has(id)) { seen.add(id); out.push(id); k--; } } };
+  take(rust, Math.ceil(n * 0.5)); take(fresh_, Math.ceil(n * 0.35)); take(rest, n); take(fresh_, n); take(rust, n);
+  return shuf(out);
+}
+function startMission() {
+  if (isSunday()) return toast('일요일은 쉬는 날이에요!');
+  missionRound(0);
+}
+function missionRound(r) {
+  const d = day();
+  const mode = MODES[r % MODES.length];
+  let ids;
+  if (mode === 'chant') { const vs = openVerbs(); const v = pick(vs.filter(v => E.sentencesOf(v, S).some(id => !S.blk[id] || isRust(S.blk[id]))).concat(vs)); ids = chantIds(v); }
+  else ids = missionPool(8);
+  runList(ids, 0, { mode, mission: true, round: r, back: home, next: () => missionRound(r + 1), title: '오늘의 미션' });
+}
+
+// ── 문장 플레이어 (모든 놀이 공통) ──
+let RUN = null;
+function stopAll() { RUN = null; try { speechSynthesis.cancel(); } catch (e) {} try { if (REC) REC.abort(); } catch (e) {} radioOn = false; }
+const MODENAME = { shadow: '🗣 듣고 따라 말하기', build: '🧱 블록 조립', listen: '👂 듣고 캐기', morph: '🔨 변신 망치', chant: '🎵 17시제 챈트', speed: '⚡ 스피드 런' };
+function runList(ids, i, o) {
+  stopAll();
+  if (!ids.length) { toast('지금 열린 문장이 없어요'); return o.back(); }
+  RUN = { ids, i: Math.max(0, i), o, tries: 0, t0: Date.now(), okCount: 0 };
+  show();
+}
+function show() {
+  const R = RUN; if (!R) return;
+  const x = E.byId(R.ids[R.i]); R.x = x; R.tries = 0; R.phase = 'say';
+  const m = R.o.mode, d = day();
+  const head = `<div class="top"><button class="bk" id="back">◀ 그만</button><h1 style="font-size:28px">${esc(R.o.title || '')}</h1><span class="chip">오늘 ${d.said}/${S.goal}</span></div>`;
+  const prog = `<div class="prog">${R.i + 1} / ${R.ids.length}${m === 'speed' ? ` · ⏱ <span id="tm">0.0</span>초` : ''}</div>`;
+  const beat = (m === 'chant' || m === 'speed') ? `<div class="beat">${R.ids.map((_, k) => `<i class="${k < R.i ? 'done' : k === R.i ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  let body = '';
+  const sayRow = `<div class="row"><button class="bk" id="hear">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
+  if (m === 'shadow' || m === 'chant' || m === 'speed') {
+    body = `${tagHTML(x)}<div class="ko">${esc(x.ko)}</div><div class="en">${esc(x.en)}</div><div class="pr">${esc(x.pron)}</div>${sayRow}`;
+    R.phase = 'say';
+  } else if (m === 'build') {
+    R.phase = 'build'; R.built = []; R.tiles = shuf(x.en.replace(/[.?]$/, '').split(' ').map((w, k) => ({ w, k })));
+    body = `${tagHTML(x)}<div class="ko">${esc(x.ko)}</div><div class="slot" id="slot"></div><div class="tiles" id="tiles"></div><div id="after"></div>`;
+  } else if (m === 'listen') {
+    R.phase = 'pick';
+    const sib = E.sentencesOf(x.v, S).filter(id => id !== x.id); const opts = shuf([x].concat(shuf(sib).slice(0, 3).map(E.byId)));
+    R.opts = opts;
+    body = `<div class="ko" style="font-size:22px">🔊 잘 듣고, 무슨 뜻인지 골라요</div><div class="row"><button class="bk b" id="hear">🔊 다시 듣기</button></div><div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o.ko)}</button>`).join('')}</div><div id="after"></div>`;
+  } else if (m === 'morph') {
+    R.phase = 'pick';
+    const src = morphSource(x);
+    const sib = E.sentencesOf(x.v, S).filter(id => id !== x.id && id !== src.id); const opts = shuf([x].concat(shuf(sib).slice(0, 2).map(E.byId)));
+    R.opts = opts;
+    body = `<div class="ko" style="font-size:20px">이 문장을</div><div class="en" style="font-size:clamp(24px,5vw,34px)">${esc(src.en)}</div><div class="ko" style="font-size:22px">🔨 <b>${esc(morphLabel(src, x))}</b>(으)로 바꾸면?</div><div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o.en)}</button>`).join('')}</div><div id="after"></div>`;
+  }
+  app.innerHTML = head + `<div class="card"><div class="mode">${MODENAME[m]}</div>${prog}${beat}${body}</div>
+  <div class="nav"><button class="bk" id="prev" ${R.i === 0 ? 'disabled' : ''}>◀ 이전</button><button class="bk" id="next">다음 ▶</button></div>`;
+  $('#back').onclick = () => { const b = R.o.back; stopAll(); b(); };
+  $('#prev').onclick = () => { if (R.i > 0) { R.i--; show(); } };
+  $('#next').onclick = () => advance(false);
+  if (m === 'speed') { if (R.i === 0) R.t0 = Date.now(); R.timer = setInterval(() => { const t = $('#tm'); if (!t || RUN !== R) return clearInterval(R.timer); t.textContent = ((Date.now() - R.t0) / 1000).toFixed(1); }, 100); }
+  if (R.phase === 'say') bindSay(x, m !== 'speed');
+  if (m === 'build') renderBuild();
+  if (m === 'listen') { $('#hear').onclick = () => speak(x.en); setTimeout(() => RUN === R && speak(x.en), 300); bindOpts(); }
+  if (m === 'morph') bindOpts();
+}
+function morphSource(x) {
+  // 같은 동사의 다른 문장에서 변신 출발점 고르기: 평서→의문, 능동→수동, 다른 시제→이 시제
+  const v = x.v, cands = [];
+  if (x.form !== 's') cands.push(`${v.base}|${x.voice}|s|${x.t}`);
+  if (x.voice === 'p') cands.push(`${v.base}|a|${x.form}|${x.t}`);
+  const ot = E.sentencesOf(v, S).filter(id => { const [, vo, f, t] = id.split('|'); return vo === x.voice && f === x.form && +t !== x.t; });
+  if (ot.length) cands.push(pick(ot));
+  return E.byId(pick(cands.filter(id => { const [, vo, f, t] = id.split('|'); return E.isOpen(vo, f, +t, S) || (vo === 'a' && f === 's'); })) || `${v.base}|a|s|1`);
+}
+function morphLabel(src, x) {
+  const parts = [];
+  if (src.voice !== x.voice) parts.push(x.voice === 'p' ? '수동태' : '능동태');
+  if (src.form !== x.form) parts.push({ s: '평서문', q: '의문문', n: '부정문' }[x.form]);
+  if (src.t !== x.t) parts.push(`${x.t}번 ${T[x.t].name}`);
+  return parts.join(' + ') || '같은 문장';
+}
+function bindOpts() {
+  const R = RUN, x = R.x;
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    if (R.phase !== 'pick') return;
+    const o = R.opts[+b.dataset.k];
+    if (o.id === x.id) {
+      b.classList.add('right'); R.phase = 'say';
+      $('#after').innerHTML = `${tagHTML(x)}<div class="en">${esc(x.en)}</div><div class="pr">${esc(x.pron)}</div><div class="row"><button class="bk" id="hear2">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
+      $('#hear2').onclick = () => speak(x.en);
+      bindSay(x, true);
+    } else { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 600); }
+  });
+}
+function renderBuild() {
+  const R = RUN, x = R.x;
+  $('#slot').innerHTML = R.built.map((t, k) => `<button class="tile" data-b="${k}">${esc(t.w)}</button>`).join('') || '<span class="note">단어 블록을 순서대로 눌러요</span>';
+  $('#tiles').innerHTML = R.tiles.map((t, k) => `<button class="tile ${R.built.includes(t) ? 'used' : ''}" data-t="${k}">${esc(t.w)}</button>`).join('');
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = R.tiles[+b.dataset.t]; if (!R.built.includes(t)) { R.built.push(t); renderBuild(); check(); } });
+  app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { R.built.splice(+b.dataset.b, 1); renderBuild(); });
+  function check() {
+    if (R.built.length !== R.tiles.length) return;
+    const s = R.built.map(t => t.w).join(' '), goal = x.en.replace(/[.?]$/, '');
+    if (s === goal) {
+      R.phase = 'say';
+      $('#after').innerHTML = `<div class="res ok">✔ 블록 완성!</div><div class="pr">${esc(x.pron)}</div><div class="row"><button class="bk" id="hear">🔊 듣기</button><button class="bk r mic" id="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" id="self">✋ 말했어요</button>'}</div><div class="heard" id="heard"></div><div class="res" id="res"></div>`;
+      bindSay(x, true);
+    } else { toast('순서를 다시 볼까요?'); setTimeout(() => { R.built = []; renderBuild(); }, 700); }
+  }
+}
+function bindSay(x, autoplay) {
+  const R = RUN;
+  const h = $('#hear'); if (h) h.onclick = () => speak(x.en);
+  const self = $('#self'); if (self) self.onclick = () => success();
+  const mic = $('#mic');
+  const doListen = async () => {
+    if (RUN !== R || R.busy) return; R.busy = true;
+    mic.classList.add('on'); mic.textContent = '🎤 듣는 중…'; $('#res').textContent = ''; $('#res').className = 'res';
+    const r = await listen(x.en, t => { const e = $('#heard'); if (e) e.textContent = '들린 말: ' + t; });
+    R.busy = false; if (RUN !== R) return;
+    mic.classList.remove('on'); mic.textContent = '🎤 말하기';
+    if (r.err === 'not-allowed' || r.err === 'service-not-allowed') { $('#res').textContent = '마이크 허용이 필요해요 (주소창 왼쪽 자물쇠 → 마이크 허용)'; $('#res').className = 'res no'; return; }
+    if (r.ok) success();
+    else {
+      R.tries++;
+      $('#res').textContent = R.tries >= 3 ? '괜찮아요! 한 번 더 듣고 다음으로 가요' : pick(['다시 한 번!', '조금 더 또박또박!', '천천히 말해 볼까?']);
+      $('#res').className = 'res no';
+      if (R.tries >= 3) { await speak(x.en); if (RUN === R) advance(false); }
+    }
+  };
+  mic.onclick = doListen;
+  if (autoplay && R.o.mode !== 'speed') speak(x.en).then(() => { if (RUN === R && SRc) doListen(); });
+  else if (R.o.mode === 'speed' && SRc) setTimeout(doListen, 150);
+  function success() {
+    if (RUN !== R) return;
+    const kind = earn(x.id); R.okCount++;
+    $('#res').textContent = kind === 'fix' ? '🔧 녹슨 블록 수리 완료!' : kind === 'new' ? `🟩 새 ${MAT[x.t].k} 블록!` : '✔ 좋아요!';
+    $('#res').className = 'res ok';
+    spark(mic, kind === 'fix' ? '✨' : '🟩');
+    setTimeout(() => { if (RUN === R) advance(true); }, R.o.mode === 'speed' ? 250 : 900);
+  }
+}
+function advance() {
+  const R = RUN; if (!R) return;
+  if (R.timer) clearInterval(R.timer);
+  if (R.i < R.ids.length - 1) { R.i++; return show(); }
+  // 끝
+  if (R.o.mode === 'speed' && R.okCount === R.ids.length) {
+    const ms = Date.now() - R.t0, vb = R.o.verb, prev = S.best[vb];
+    if (!prev || ms < prev) { S.best[vb] = ms; save(); toast(`⚡ 신기록! ${(ms / 1000).toFixed(1)}초`); } else toast(`⚡ ${(ms / 1000).toFixed(1)}초 (최고 ${(prev / 1000).toFixed(1)}초)`);
+  }
+  if (R.o.next) { const n = R.o.next; stopAll(); toast(pick(['라운드 끝! 다음 놀이로!', '멍! 다음 라운드!', '블록이 쌓이고 있어요!'])); return setTimeout(n, 500); }
+  const b = R.o.back; stopAll(); toast('끝까지 했어요!'); b();
+}
+
+// ── 지오 라디오: 듣기 양 채우기 ──
+let radioOn = false;
+function radioMenu() {
+  stopAll();
+  const vs = openVerbs();
+  app.innerHTML = `<div class="top"><button class="bk" data-go="home">◀ 지도</button><h1 style="font-size:32px">📻 지오 라디오</h1></div>
+  <div class="panel"><div class="h2">무엇을 틀까요?</div>
+    <div class="set">
+      <label>채널 <select id="ch"><option value="mix">오늘의 섞어 듣기</option><option value="rust">녹슨 블록 모음</option><option value="chant">17시제 챈트 연속</option>${vs.map(v => `<option value="v:${v.base}">${esc(v.base)} (${esc(v.bld)})</option>`).join('')}</select></label>
+      <label>따라 말할 시간 <select id="ps"><option value="1500">1.5초</option><option value="2500" selected>2.5초</option><option value="4000">4초</option></select></label>
+      <label>한국어 뜻 보이기 <input type="checkbox" id="kv" checked></label>
+    </div>
+    <div class="row"><button class="bk g" id="go" style="font-size:24px">▶ 틀기</button></div>
+    <p class="note">화면을 안 봐도 돼요. 문장이 나오면 쉬는 동안 따라 말해요. (지금까지 들은 문장 ${S.heard.toLocaleString()}개)</p>
+  </div>`;
+  bindGo();
+  $('#ps').value = String(S.pause || 2500);
+  $('#go').onclick = () => {
+    const ch = $('#ch').value; S.pause = +$('#ps').value; save();
+    let ids;
+    if (ch === 'mix') ids = missionPool(60);
+    else if (ch === 'rust') ids = openIds().filter(id => isRust(S.blk[id]));
+    else if (ch === 'chant') ids = shuf(vs).slice(0, 6).flatMap(v => chantIds(v));
+    else ids = E.sentencesOf(E.VBY[ch.slice(2)], S);
+    if (!ids.length) return toast('틀 문장이 없어요');
+    radio(ids, $('#kv').checked);
+  };
+}
+async function radio(ids, showKo) {
+  stopAll(); radioOn = true;
+  const me = {}; RUN = me;
+  let i = 0;
+  const paint = x => {
+    app.innerHTML = `<div class="top"><button class="bk" id="stop">■ 끄기</button><h1 style="font-size:30px">📻 지오 라디오</h1><span class="chip">${i + 1}/${ids.length}</span></div>
+    <div class="radio">${tagHTML(x)}<div class="en">${esc(x.en)}</div><div class="pr">${esc(x.pron)}</div>${showKo ? `<div class="ko">${esc(x.ko)}</div>` : ''}<p class="note" style="color:#d9c9a8">따라 말해 보세요</p></div>
+    <div class="nav"><button class="bk" id="rp">◀ 이전</button><button class="bk" id="rn">다음 ▶</button></div>`;
+    $('#stop').onclick = () => { stopAll(); radioMenu(); };
+    $('#rp').onclick = () => { i = Math.max(0, i - 2); speechSynthesis.cancel(); };
+    $('#rn').onclick = () => { speechSynthesis.cancel(); };
+  };
+  while (radioOn && RUN === me && i < ids.length) {
+    const x = E.byId(ids[i]); paint(x);
+    await speak(x.en, 0.85);
+    if (!radioOn || RUN !== me) break;
+    S.heard++; day().heard++; save();
+    await new Promise(r => setTimeout(r, S.pause || 2500));
+    i++;
+  }
+  if (RUN === me) { radioOn = false; toast('라디오 끝!'); radioMenu(); }
+}
+
+// ── 부모 화면 ──
+function parentGate() {
+  stopAll();
+  let v = '';
+  const paint = () => {
+    app.innerHTML = `<div class="top"><button class="bk" data-go="home">◀ 지도</button><h1 style="font-size:32px">👪 부모 화면</h1></div>
+    <div class="panel" style="text-align:center"><div class="h2">비밀번호 4자리</div><div class="dots">${'●'.repeat(v.length)}${'○'.repeat(4 - v.length)}</div>
+    <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, '←'].map(k => `<button class="bk" data-k="${k}">${k}</button>`).join('')}</div>
+    <p class="note">처음 비밀번호는 0000이에요. 들어가서 바꿔 주세요.</p></div>`;
+    bindGo();
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'C') v = ''; else if (k === '←') v = v.slice(0, -1); else if (v.length < 4) v += k;
+      if (v.length === 4) { if (v === S.pin) return parent(); toast('비밀번호가 달라요'); v = ''; }
+      paint();
+    });
+  };
+  paint();
+}
+function parent() {
+  const st = stats();
+  const last = Array.from({ length: 14 }, (_, i) => addDays(dkey(), -i));
+  app.innerHTML = `<div class="top"><button class="bk" data-go="home">◀ 지도</button><h1 style="font-size:32px">👪 부모 화면</h1></div>
+  <div class="panel"><div class="h2">📘 책 진도</div>
+    <div class="set">
+      <label>지금 배우는 권 <select id="cur">${CURR.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label)} · ${esc(c.part)}</option>`).join('')}</select></label>
+      <p class="note">고른 권까지만 열려요. 수동태는 B-1 현재 → B-6 1~4번 → B-11 5~8번 → B-12 9~11번 → B-13 12~14번 → B-14 15~17번. 의문문은 C-1부터 한 권에 한 시제씩, D권부터 전부.</p>
+      <label>부정문 열기 (책에서 아직 안 배움) <input type="checkbox" id="neg" ${S.opt.neg ? 'checked' : ''}></label>
+      <label>수동태 의문문·부정문 열기 <input type="checkbox" id="pqn" ${S.opt.pqn ? 'checked' : ''}></label>
+      <label>하루 목표 (말한 문장 수) <select id="goal">${[50, 80, 100, 150, 200].map(n => `<option ${n === S.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>강아지 이름 <input id="dn" value="${esc(S.dogName)}" style="font:400 18px Jua;padding:8px;border:3px solid #222;width:140px"></label>
+    </div>
+  </div>
+  <div class="panel"><div class="h2">📊 기록</div>
+    <p>지금까지 말한 문장 <b>${S.said.toLocaleString()}</b> · 들은 문장 <b>${S.heard.toLocaleString()}</b> · 연속 <b>${S.streak}</b>일 · 열린 문장 ${st.total} 중 블록 ${st.got} · 녹슨 블록 ${st.rust}</p>
+    <div style="overflow-x:auto"><table><tr><th>날짜</th><th>말한 문장</th><th>들은 문장</th><th>목표</th></tr>${last.map(k => { const d = S.days[k] || { said: 0, heard: 0 }; return `<tr><td>${k.slice(5)}</td><td>${d.said}</td><td>${d.heard || 0}</td><td>${d.done ? '✅' : '–'}</td></tr>`; }).join('')}</table></div>
+  </div>
+  <div class="panel"><div class="h2">💾 백업</div>
+    <div class="row" style="justify-content:flex-start"><button class="bk y" id="bk1">백업 파일 저장</button><label class="bk" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="bk2" accept=".json,application/json" style="display:none"></label></div>
+    <p class="note">태블릿에만 저장돼요. 가끔 백업 파일을 저장해 두세요.</p>
+  </div>
+  <div class="panel"><div class="h2">🔑 비밀번호 바꾸기</div><div class="row" style="justify-content:flex-start"><input id="np" inputmode="numeric" maxlength="4" placeholder="새 4자리" style="font:400 20px Jua;padding:8px;border:3px solid #222;width:140px"><button class="bk" id="npb">바꾸기</button></div></div>`;
+  bindGo();
+  $('#cur').onchange = e => { S.cur = +e.target.value; save(); toast(`${CURR[S.cur].label}까지 열었어요`); };
+  $('#neg').onchange = e => { S.opt.neg = e.target.checked; save(); };
+  $('#pqn').onchange = e => { S.opt.pqn = e.target.checked; save(); };
+  $('#goal').onchange = e => { S.goal = +e.target.value; save(); };
+  $('#dn').onchange = e => { S.dogName = e.target.value.trim().slice(0, 8) || '몽이'; save(); };
+  $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('비밀번호를 바꿨어요'); } else toast('숫자 4자리를 넣어 주세요'); };
+  $('#bk1').onclick = () => { const b = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `지오월드_백업_${dkey()}.json`; document.body.appendChild(a); a.click(); a.remove(); };
+  $('#bk2').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const o = JSON.parse(rd.result); if (!o || typeof o.blk !== 'object') throw 0; S = Object.assign(fresh(), o); save(); toast('불러왔어요!'); parent(); } catch (er) { toast('백업 파일이 아니에요'); } }; rd.readAsText(f); };
+}
+
+home();
+}
+</script>
+</body>
+</html>
