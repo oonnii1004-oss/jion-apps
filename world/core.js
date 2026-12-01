@@ -88,6 +88,15 @@ function canvas16(kind) {
       g.fillStyle = '#8A5A2B'; g.fillRect(2, 8, 12, 4); g.fillRect(4, 12, 8, 2); g.fillStyle = soup; g.fillRect(3, 6, 10, 3);
       if (kind === 'salad') { g.fillStyle = '#E5333D'; g.fillRect(5, 5, 2, 2); g.fillStyle = '#F28A1E'; g.fillRect(9, 5, 2, 2); }
       break; }
+    case 'chair': g.fillStyle = '#A9793F'; g.fillRect(4, 1, 2, 14); g.fillRect(4, 8, 9, 2); g.fillRect(11, 8, 2, 7); g.fillRect(4, 2, 2, 7); g.fillStyle = '#8A6234'; g.fillRect(6, 3, 1, 5); break;
+    case 'dtable': g.fillStyle = '#A9793F'; g.fillRect(1, 5, 14, 3); g.fillStyle = '#8A6234'; g.fillRect(2, 8, 2, 7); g.fillRect(12, 8, 2, 7); break;
+    case 'bookshelf': g.fillStyle = '#8A6234'; g.fillRect(1, 1, 14, 14); g.fillStyle = '#5A3A1A'; g.fillRect(2, 2, 12, 5); g.fillRect(2, 9, 12, 5); ['#E5533D', '#2E7BB0', '#F2C230', '#3F9A3A', '#9A3FB0', '#E07A10'].forEach((c, i) => { g.fillStyle = c; g.fillRect(2 + i * 2, 3, 2, 4); g.fillRect(3 + i * 2 - (i % 2), 10, 1, 4); }); break;
+    case 'flowerpot': g.fillStyle = '#B0503A'; g.fillRect(4, 9, 8, 6); g.fillRect(3, 8, 10, 2); g.fillStyle = '#3F9A3A'; g.fillRect(7, 3, 2, 6); g.fillStyle = '#FF6FA0'; g.fillRect(5, 1, 6, 4); g.fillStyle = '#FFE14D'; g.fillRect(7, 2, 2, 2); break;
+    case 'painting': g.fillStyle = '#8A6234'; g.fillRect(1, 2, 14, 12); g.fillStyle = '#87CEEB'; g.fillRect(2, 3, 12, 10); g.fillStyle = '#6CB04A'; g.fillRect(2, 9, 12, 4); g.fillStyle = '#FFE14D'; g.fillRect(10, 4, 3, 3); break;
+    case 'lamp': g.fillStyle = '#FFE14D'; g.fillRect(4, 2, 8, 6); g.fillStyle = '#F2C230'; g.fillRect(3, 7, 10, 1); g.fillStyle = '#6A4518'; g.fillRect(7, 8, 2, 6); g.fillRect(5, 14, 6, 1); break;
+    case 'rug': g.fillStyle = '#E5533D'; g.fillRect(1, 5, 14, 7); g.fillStyle = '#FFE14D'; g.fillRect(2, 6, 12, 1); g.fillRect(2, 10, 12, 1); g.fillStyle = '#F4F4F4'; [1, 4, 7, 10, 13].forEach(x => g.fillRect(x, 12, 1, 2)); break;
+    case 'dogbed': g.fillStyle = '#2E7BB0'; g.fillRect(1, 8, 14, 6); g.fillRect(1, 6, 2, 3); g.fillRect(13, 6, 2, 3); g.fillStyle = '#FF9AC0'; g.fillRect(3, 9, 10, 3); g.fillStyle = '#C9873E'; g.fillRect(6, 4, 4, 2); g.fillRect(5, 2, 2, 2); g.fillRect(9, 2, 2, 2); break;
+    case 'clock': g.fillStyle = '#8A6234'; g.fillRect(3, 1, 10, 14); g.fillStyle = '#FFF8E7'; g.fillRect(4, 2, 8, 7); g.fillStyle = '#111'; g.fillRect(7, 3, 2, 3); g.fillRect(8, 5, 3, 1); g.fillStyle = '#F2C230'; g.fillRect(7, 11, 2, 3); break;
     case 'bone': g.fillStyle = '#F4EEDC'; g.fillRect(3, 6, 10, 4); g.fillRect(1, 4, 4, 3); g.fillRect(1, 9, 4, 3); g.fillRect(11, 4, 4, 3); g.fillRect(11, 9, 4, 3); break;
     default:
       if (kind.startsWith('ore_')) {
@@ -119,7 +128,7 @@ const TOOLS = { pick: '곡괭이', axe: '도끼', shovel: '삽', hoe: '괭이', 
 const TIERN = [null, '나무', '돌', '철', '금', '다이아'];
 
 
-const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', gate: '울타리 문', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프' };
+const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', gate: '울타리 문', chair: '의자', dtable: '식탁', bookshelf: '책장', flowerpot: '화분', painting: '그림 액자', lamp: '램프', rug: '카펫', dogbed: '룽지 방석', clock: '시계', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프' };
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
@@ -143,10 +152,11 @@ const GAP = [0, 1, 3, 7, 14, 30, 60];
 const isRust = b => b && b.due <= dkey();
 function tstat(id) { const t = id.split('|')[3]; if (!S.ts) S.ts = {}; return S.ts[t] || (S.ts[t] = { n: 0, sum: 0, skip: 0 }); }
 function skipped(id) { try { tstat(id).skip++; save(); } catch (e) {} }
-function earn(id, pct) {
-  const t = dkey(), b = S.blk[id]; let kind = 'new';
-  if (pct) { const st = tstat(id); st.n++; st.sum += pct; const dd = day(); dd.pN = (dd.pN || 0) + 1; dd.pSum = (dd.pSum || 0) + pct; }
-  if (!b) S.blk[id] = { lv: 1, due: addDays(t, GAP[1]), n: 1 };
+function earn(id, pct, free) {
+  const t = dkey(), b = free ? null : S.blk[id]; let kind = 'new';
+  if (free) { if (pct) { const dd = day(); dd.pN = (dd.pN || 0) + 1; dd.pSum = (dd.pSum || 0) + pct; } }
+  else if (pct) { const st = tstat(id); st.n++; st.sum += pct; const dd = day(); dd.pN = (dd.pN || 0) + 1; dd.pSum = (dd.pSum || 0) + pct; }
+  if (free) {} else if (!b) S.blk[id] = { lv: 1, due: addDays(t, GAP[1]), n: 1 };
   else if (b.due <= t) { b.lv = Math.min(b.lv + 1, GAP.length - 1); b.due = addDays(t, GAP[b.lv]); b.n++; kind = 'fix'; }
   else { b.n++; kind = 'again'; }
   S.said++; const d = day(); d.said++;
@@ -212,7 +222,7 @@ const formLabel = x => `${x.voice === 'a' ? '' : '수동 '}${{ s: '평서문', q
 // ───────── 말하기 (원어민과 몇 % 같은지, 기준 이상이면 통과 · 언제든 넘기기 가능) ─────────
 function sayBox(host, x, o) {
   const my = STOP; let tries = 0, busy = false;
-  host.innerHTML = `<div class="ko">${esc(x.ko)}</div>
+  host.innerHTML = `${x.ko ? `<div class="ko">${esc(x.ko)}</div>` : ''}
     <div class="en">${words(x.en).map((w, i) => `<span>${esc(w)}</span>`).join(' ')}${/\?$/.test(x.en) ? '?' : '.'}</div>
     ${S.showPron ? `<div class="pr">${esc(x.pron)}</div>` : ''}
     <div class="row"><button class="bk" data-a="hear">🔊 듣기</button><button class="bk" data-a="slow">🐢 천천히</button><button class="bk r mic" data-a="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" data-a="self">✋ 말했어요</button>'}</div>
@@ -222,7 +232,7 @@ function sayBox(host, x, o) {
   A('hear').onclick = () => speak(x.en);
   A('slow').onclick = () => slowRead();
   if (o.prev) A('prev').onclick = () => { STOP++; stopAudio(); o.prev(); };
-  A('next').onclick = () => { skipped(x.id); STOP++; stopAudio(); try { if (REC) REC.abort(); } catch (e) {} o.skip(); };
+  A('next').onclick = () => { if (!o.free) skipped(x.id); STOP++; stopAudio(); try { if (REC) REC.abort(); } catch (e) {} o.skip(); };
   if (A('self')) A('self').onclick = () => pass(100);
   async function slowRead() { const sp = spans(); speak(x.en, true); const per = Math.max(420, 2400 / sp.length); for (let i = 0; i < sp.length; i++) { if (STOP !== my) return; sp.forEach(s => s.classList.remove('lit')); sp[i].classList.add('lit'); await sleep(per); } sp.forEach(s => s.classList.remove('lit')); }
   async function doListen() {
@@ -241,7 +251,7 @@ function sayBox(host, x, o) {
     else { res.textContent = '한 단어씩 천천히 들어 봐요'; await slowRead(); }
   }
   A('mic').onclick = doListen;
-  function pass(pct) { if (STOP !== my) return; const kind = earn(x.id, pct); res.className = 'res ok'; res.textContent = pct >= 98 ? '🌟 완벽해요! 보너스 블록!' : kind === 'fix' ? '🔧 녹슨 블록 수리!' : '✔ 통과!'; setTimeout(() => { if (STOP === my) o.pass(pct); }, 900); }
+  function pass(pct) { if (STOP !== my) return; const kind = earn(x.id, pct, o.free); res.className = 'res ok'; res.textContent = pct >= 98 ? '🌟 완벽해요! 보너스 블록!' : kind === 'fix' ? '🔧 녹슨 블록 수리!' : '✔ 통과!'; setTimeout(() => { if (STOP === my) o.pass(pct); }, 900); }
   if (o.auto !== false) speak(x.en).then(() => { if (STOP === my && SRc) doListen(); });
 }
 
