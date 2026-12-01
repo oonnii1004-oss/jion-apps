@@ -117,7 +117,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 40, gameWe: 60, rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 20, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 30, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -126,6 +126,8 @@ const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: fal
 let S = fresh();
 try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
 const R = () => Object.assign({}, RULES, S.rules || {});
+// 평일 30분 · 충전 최대 10분으로 바꾸면서 예전 값 정리 (한 번만)
+if (S && !S.mig1) { S.mig1 = 1; if (S.rules) { delete S.rules.gameWk; delete S.rules.rechargeMax; } }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; if (!S.days[k].newStages) S.days[k].newStages = []; return S.days[k]; };
 const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
@@ -397,10 +399,18 @@ function parent(tab) {
   if (tab === 'rule') {
     const lim = gameLimit(), used = Math.floor((d.play || 0) / 60);
     body = `<div class="set">
-    <div class="h2" style="font-size:19px">⏰ 오늘 게임 시간: ${used}분 사용 / ${lim ? lim + '분' : '무제한'}</div>
+    <div class="h2" style="font-size:19px">⏰ 오늘(${({ wk: '학기 중 평일', we: '학기 중 주말', vac: '방학 평일', vacwe: '방학 주말' })[dayKind()]}) 게임 시간: ${used}분 사용 / ${lim ? lim + '분' : '무제한'}</div>
     <div class="row" style="justify-content:flex-start;margin:0"><button class="bk g" data-ext="10">오늘만 +10분</button><button class="bk g" data-ext="30">오늘만 +30분</button><button class="bk" data-ext="0">연장 취소</button></div>
-    ${num('gameWk', '평일 게임 시간', '분', '0으로 두면 무제한. 훈련장 학습 시간은 빼고 월드에서 논 시간만 세요.')}
+    <p class="note" style="text-align:left;margin:4px 0 0">0분 = 무제한. 훈련장 시간은 빼고 월드에서 논 시간만 세요.</p>
+    <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">🏫 학기 중</div>
+    ${num('gameWk', '평일 게임 시간', '분')}
     ${num('gameWe', '주말 게임 시간', '분')}
+    <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">🏖 방학</div>
+    ${num('gameVac', '방학 평일 게임 시간', '분')}
+    ${num('gameVacWe', '방학 주말 게임 시간', '분')}
+    <label>방학 기간<span><input type="date" data-vd="vacStart" value="${R_.vacStart || ''}" style="font:400 15px Jua;padding:4px;border:3px solid #111"> ~ <input type="date" data-vd="vacEnd" value="${R_.vacEnd || ''}" style="font:400 15px Jua;padding:4px;border:3px solid #111"></span></label>
+    <p class="note" style="margin:-6px 0 0;text-align:left">방학 기간에는 방학 평일·주말 시간이 적용돼요. 비워 두면 방학 없음.</p>
+    <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">⏱ 시간 충전</div>
     ${onoff('rechargeOn', '말하기로 게임 시간 충전')}
     ${num('rechargeN', '충전: 훈련장에서 말한', '문장마다')}
     ${num('rechargeMin', '충전: 늘어나는 시간', '분')}
@@ -429,7 +439,7 @@ function parent(tab) {
   if (tab === 'help') body = `<div style="text-align:left;font-size:16px;line-height:1.6">
     <b>하루 흐름</b><br>① 🏋 훈련장(약 15~20분): 몸풀기 복습 → 오늘 동사 17시제 챈트 → 조립·변신 → 스피드 런. 단계마다 통과 기준을 넘어야 다음으로 가요.<br>② 훈련을 마치면 🌍 월드가 열려요. 나무·화로·광석·제작대·동물 번식 때마다 영어 미션이 나오고, 미션은 누르는 물건과 상관없이 정해진 순서(책 진도)대로 나와요.<br>③ 스테이지(동사 1개)를 끝내면 🎁 선물 상자, 권(B-1 등) 하나를 다 끝내면 🎉 큰 선물이 열려요.<br><br>
     <b>영어와 게임의 연결</b><br>· 곡괭이는 블록을 캐고 놓을 때 줄고, 문장을 말할 때마다 충전돼요.<br>· 문장은 원어민과 통과 기준 % 이상 같아야 통과예요. 아이가 '다음'으로 넘길 수 있지만 보상은 없어요.<br>· 녹슨 문장(복습 날짜가 된 문장)은 훈련장 몸풀기에 먼저 나와요 (1·3·7·14·30·60일 간격).<br><br>
-    <b>게임 시간</b><br>· 월드에서 논 시간만 세요. 5분 남으면 화면 위에 알려 주고, 끝나면 하던 미션까지 마친 뒤 1분 뒤 마무리돼요.<br>· 끝난 뒤에도 훈련장은 열려 있어요. '말하기로 시간 충전'을 켜 두면 훈련장에서 말한 문장만큼 시간이 늘어나요.<br>· 이 화면 '게임 규칙'에서 오늘만 연장할 수 있어요.<br><br>
+    <b>게임 시간</b><br>· 월드에서 논 시간만 세요. 5분 남으면 화면 위에 알려 주고, 끝나면 하던 미션까지 마친 뒤 1분 뒤 마무리돼요.<br>· 끝난 뒤에도 훈련장은 열려 있어요. '말하기로 시간 충전'을 켜 두면 훈련장에서 말한 문장만큼 시간이 늘어나요.<br>· '게임 규칙'에서 학기 중·방학을 평일/주말 따로 정하고, 오늘만 연장할 수 있어요. 방학 기간(시작일~끝일)을 넣으면 그 기간엔 방학 시간이 자동 적용돼요.<br><br>
     <b>책 진도 바꾸기</b><br>· '학습' 탭에서 지금 배우는 권을 바꾸면 그 권의 동사와 시제가 열려요. 교재 순서대로만 열려요.<br><br>
     <b>저장</b><br>· 이 기기 브라우저에 자동 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 '백업'에서 파일로 저장해 두세요.</div>`;
   if (tab === 'data') body = `<div class="row" style="justify-content:flex-start"><button class="bk y" id="bk1">백업 파일 저장</button><label class="bk" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="bk2" accept=".json,application/json" style="display:none"></label><button class="bk r" id="reset">처음부터 다시 (초기화)</button></div>
@@ -449,6 +459,7 @@ function parent(tab) {
   on('#neg', t => S.opt.neg = t.checked); on('#spr', t => S.showPron = t.checked); on('#rate', t => S.rate = +t.value);
   on('#dn', t => S.dogName = t.value.trim().slice(0, 8) || '룽지');
   box.querySelectorAll('[data-r]').forEach(e => e.onchange = () => { const v = pos(e.value, 0, 9999); if (v == null) { e.value = R()[e.dataset.r]; return; } S.rules = Object.assign({}, S.rules, { [e.dataset.r]: v }); save(); });
+  box.querySelectorAll('[data-vd]').forEach(e => e.onchange = () => { S.rules = Object.assign({}, S.rules, { [e.dataset.vd]: e.value }); save(); parent('rule'); });
   box.querySelectorAll('[data-day]').forEach(e => e.onchange = () => { const v = [...box.querySelectorAll('[data-day]')].filter(x => x.checked).map(x => x.dataset.day).join(''); S.rules = Object.assign({}, S.rules, { classDays: v }); save(); });
   box.querySelectorAll('[data-c2]').forEach(e => e.onchange = () => { S.rules = Object.assign({}, S.rules, { [e.dataset.c2]: e.checked ? 1 : 0 }); save(); });
   box.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => api.checkin.gallery(b.dataset.ph));
@@ -464,14 +475,16 @@ function parent(tab) {
   };
 }
 // 오늘 게임 시간 한도(분). 0 = 무제한
+function inVac() { const R_ = R(), t = dkey(); return !!(R_.vacStart && R_.vacEnd && t >= R_.vacStart && t <= R_.vacEnd); }
+function dayKind() { const we = [0, 6].includes(new Date().getDay()); return inVac() ? (we ? 'vacwe' : 'vac') : (we ? 'we' : 'wk'); }
 function gameLimit() {
-  const R_ = R(), d = day(), we = [0, 6].includes(new Date().getDay()), base = we ? R_.gameWe : R_.gameWk;
+  const R_ = R(), d = day(), k = dayKind(), base = ({ wk: R_.gameWk, we: R_.gameWe, vac: R_.gameVac, vacwe: R_.gameVacWe })[k];
   if (!base) return 0;
   const bonus = R_.rechargeOn ? Math.min(R_.rechargeMax, Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)) * R_.rechargeMin) : 0;
   return base + bonus + (d.ext || 0);
 }
 
-const api = { addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();
