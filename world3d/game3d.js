@@ -1290,8 +1290,21 @@ function initVillage() {
   ZONES.forEach(zn => { if (zn.id === 'home') return; const lab = makeLabel(zn.name); const y = (zn.id === 'lake' ? BASE + 3 : BASE + 6); lab.position.set(zn.x + .5, y, zn.z + .5); scene.add(lab); });
   ZONES.slice(1).forEach(zn => { const dx = zn.x - CX, dz = zn.z - CZ, d = Math.hypot(dx, dz), px = CX + dx / d * 16, pz = CZ + dz / d * 16; const lab = makeLabel(`➡ ${zn.name}`); lab.position.set(px + .5, height(Math.round(px), Math.round(pz)) + 2.4, pz + .5); scene.add(lab); });
 }
-const vq = id => { if (!S.vq) S.vq = {}; const v = VILL.find(x => x.id === id), i = S.vq[id] || 0; return { v, i, q: v.quests[i % v.quests.length], round: Math.floor(i / v.quests.length) }; };
-const needOf = (q, round) => Object.fromEntries(Object.entries(q.need).map(([k, n]) => [k, n + round * Math.ceil(n / 2)]));   // 한 바퀴 돌면 조금씩 더 많이
+// 매번 달라지는 부탁: 물건·개수·말투를 섞어서 외울 수 없게 (모든 조합 원어민 음성)
+const VREQ = {"nums": ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], "items": {"wheat": {"one": "one bundle of wheat", "pl": "bundles of wheat", "max": 8}, "carrot": {"one": "one carrot", "pl": "carrots", "max": 8}, "potato": {"one": "one potato", "pl": "potatoes", "max": 8}, "apple": {"one": "one apple", "pl": "apples", "max": 6}, "egg": {"one": "one egg", "pl": "eggs", "max": 5}, "pumpkin": {"one": "one pumpkin", "pl": "pumpkins", "max": 3}, "beetroot": {"one": "one beetroot", "pl": "beetroots", "max": 5}, "wood": {"one": "one piece of wood", "pl": "pieces of wood", "max": 10}, "cobble": {"one": "one cobblestone", "pl": "cobblestones", "max": 10}, "brick": {"one": "one brick", "pl": "bricks", "max": 8}, "glass": {"one": "one glass block", "pl": "glass blocks", "max": 6}, "fence": {"one": "one fence", "pl": "fences", "max": 8}, "torch": {"one": "one torch", "pl": "torches", "max": 6}, "milk": {"one": "one bottle of milk", "pl": "bottles of milk", "max": 3}, "cookie": {"one": "one cookie", "pl": "cookies", "max": 6}, "bread": {"one": "one loaf of bread", "pl": "loaves of bread", "max": 3}, "cake": {"one": "one cake", "pl": "cakes", "max": 2}}, "pools": {"tom": ["wheat", "carrot", "potato", "pumpkin", "beetroot", "egg"], "bella": ["wood", "cobble", "brick", "glass", "fence", "torch"], "ben": ["apple", "egg", "milk", "wheat", "cookie", "bread", "cake"]}, "frames": ["Please bring me {X}.", "Can you bring me {X}?", "I need {X}.", "Could you get me {X}, please?"]};
+const VGIFT = { tom: [['beet_seeds', 3], ['pumpkin_seeds', 2], ['melon_seeds', 2], ['seeds', 5], ['bucket', 1]], bella: [['fence', 6], ['gate', 1], ['iron', 2], ['torch', 4], ['glass', 3]], ben: [['cookie', 4], ['cake', 1], ['pumpkin_pie', 1], ['apple_pie', 1], ['bread', 2]] };
+const vq = id => { if (!S.vq) S.vq = {}; return S.vq[id] || 0; };
+function vreq(id) {
+  if (!S.vreq) S.vreq = {};
+  if (!S.vreq[id]) {
+    const pool = VREQ.pools[id], last = S.vlast && S.vlast[id], ks = pool.filter(k => k !== last), k = ks[Math.floor(Math.random() * ks.length)], it = VREQ.items[k];
+    const maxN = Math.min(it.max, 3 + vq(id)), n = (k === 'wheat' ? 2 : 1) + Math.floor(Math.random() * Math.max(1, maxN - (k === 'wheat' ? 1 : 0)));
+    S.vreq[id] = { k, n: Math.min(n, it.max), f: Math.floor(Math.random() * VREQ.frames.length), heard: 0 }; g.save();
+  }
+  return S.vreq[id];
+}
+const reqX = r => { const it = VREQ.items[r.k]; return r.n === 1 ? it.one : `${VREQ.nums[r.n]} ${it.pl}`; };
+const reqSentence = (r, f) => VREQ.frames[f == null ? r.f : f].replace('{X}', reqX(r));
 function tickVillagers(dt) {
   for (const a of villagers) {
     const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
@@ -1303,34 +1316,37 @@ function tickVillagers(dt) {
     moveBody(a.b, dt); if (a.b.hitWall) { a.tgt = null; a.tt = 0; }
     if (a.b.pos.y < -5) a.b.pos.set(a.v.x, BASE + 2, a.v.z);
     a.m.position.copy(a.b.pos);
-    const { q, round } = vq(a.v.id), need = needOf(q, round); a.m.userData.mark.visible = Object.entries(need).every(([k, n]) => (S.inv[k] || 0) >= n);
+    const r = vreq(a.v.id); a.m.userData.mark.visible = !!r.heard && (S.inv[r.k] || 0) >= r.n;   // 한 번 들어 본 부탁만 ❗
   }
 }
 function hitVillager() { const hs = ray.intersectObjects(villagers.map(a => a.m), true); if (!hs.length) return null; const id = hs[0].object.userData.vill; return villagers.find(a => a.v.id === id); }
-function talkVillager(a) {
-  const { v, q, round } = vq(a.v.id), need = needOf(q, round), has = Object.entries(need).every(([k, n]) => (S.inv[k] || 0) >= n);
-  const en = round ? q.en : q.en;   // 문장은 같고 개수만 늘어요
-  g.speak(en);
-  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">${g.esc(v.ko)} · ${v.name}</div>
-    <div class="en" style="font-size:26px">"${g.esc(en)}"</div><div class="ko">${g.esc(q.ko)}${round ? ` (이번엔 조금 더 많이!)` : ''}</div>
-    <div class="inv" style="margin:10px 0">${Object.entries(need).map(([k, n]) => `<div style="${(S.inv[k] || 0) >= n ? 'background:#DFF3D0' : ''}"><img src="${g.img(k)}">${g.ITEMS[k]}<br><b>${S.inv[k] || 0}/${n}</b></div>`).join('')}</div>
-    <p class="note">보상: 💎 에메랄드 ${2 + round} + ${g.ITEMS[q.gift[0]]} ${q.gift[1]}개</p>
-    <div class="row"><button class="bk" id="vSay">🔊 다시 듣기</button><button class="bk ${has ? 'g' : ''}" id="vGive" style="font-size:20px">🤝 가져왔어요!</button></div>
-    <div class="row"><button class="bk y" id="vShop">💎 에메랄드 상점 (${S.inv.emerald || 0}개)</button></div>`);
+function talkVillager(a, again) {
+  const v = a.v, r = vreq(v.id), en = again ? 'Hmm, ' + reqSentence(r, 2).replace(/^I/, 'I') : reqSentence(r), has = (S.inv[r.k] || 0) >= r.n, showKo = R().showKo;
+  r.heard = (r.heard || 0) + 1; g.save();
+  g.speak(again ? reqSentence(r, 2) : reqSentence(r));
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">${g.esc(v.name)}</div>
+    <div class="en" style="font-size:28px">"${g.esc(en)}"</div>
+    ${showKo ? `<div class="ko">${g.ITEMS[r.k]} ${r.n}개 가져다줄래?</div>` : ''}
+    <div id="vHint" style="min-height:10px"></div>
+    <div class="row"><button class="bk" id="vSay">🔊 다시 듣기</button><button class="bk" id="vHintB">💡 힌트</button></div>
+    <div class="row"><button class="bk ${has ? 'g' : ''}" id="vGive" style="font-size:20px">🤝 가져왔어요!</button><button class="bk y" id="vShop">💎 상점 (${S.inv.emerald || 0})</button></div>`);
   document.querySelector('#box [data-c]').onclick = () => g.closeModal();
-  $('#vSay').onclick = () => g.speak(en);
+  $('#vSay').onclick = () => g.speak(again ? reqSentence(r, 2) : reqSentence(r));
+  $('#vHintB').onclick = () => {   // 그림만 보여줘요 (한글 없이)
+    if (!S.hintLog) S.hintLog = {}; S.hintLog[r.k] = (S.hintLog[r.k] || 0) + 1; g.save();
+    $('#vHint').innerHTML = `<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:6px 0">${Array.from({ length: r.n }, () => `<img src="${g.img(r.k)}" style="width:40px;height:40px;image-rendering:pixelated;border:2px solid #111;background:#fff">`).join('')}</div>`;
+  };
   $('#vShop').onclick = () => shopMenu(a);
   $('#vGive').onclick = () => {
-    if (!has) return g.toast('아직 모자라요! ' + Object.entries(need).filter(([k, n]) => (S.inv[k] || 0) < n).map(([k, n]) => `${g.ITEMS[k]} ${n - (S.inv[k] || 0)}개 더`).join(', '));
+    if (!has) { if (!S.vmiss) S.vmiss = {}; S.vmiss[r.k] = (S.vmiss[r.k] || 0) + 1; g.save(); return talkVillager(a, true); }   // 잘못 알아들었으면 다시 말해 줘요
     g.closeModal();
     missionThen(`🤝 ${v.ko} 도와주기`, () => {
-      Object.entries(need).forEach(([k, n]) => S.inv[k] -= n);
-      S.vq[v.id] = (S.vq[v.id] || 0) + 1; cnt().help++; g.save(); paintHot();
+      S.inv[r.k] -= r.n; S.vq[v.id] = vq(v.id) + 1; cnt().help++; if (!S.vlast) S.vlast = {}; S.vlast[v.id] = r.k; S.vreq[v.id] = null; g.save(); paintHot();
       g.speak('Thank you so much!'); hearts({ b: { pos: a.b.pos, h: 2 } }, 8);
-      const outs = [['emerald', 2 + round], [q.gift[0], q.gift[1]]];
+      const gift = VGIFT[v.id][Math.floor(Math.random() * VGIFT[v.id].length)], outs = [['emerald', 1 + Math.ceil(r.n / 3)], gift];
       craftFx({ x: Math.floor(a.b.pos.x), y: Math.floor(a.b.pos.y) - 1, z: Math.floor(a.b.pos.z) }, 'table', {}, outs, null, null);
-      say(`${v.ko}: Thank you so much! 💕`);
-      if ((S.vq[v.id]) % 3 === 0) { const w = g.giveWear && g.giveWear(); if (w) setTimeout(() => g.toast(`🎁 ${v.ko}가 ${S.dogName} 옷을 선물했어요: ${w}`), 2500); }
+      say(`${v.name}: Thank you so much! 💕`);
+      if (S.vq[v.id] % 3 === 0) { const w = g.giveWear && g.giveWear(); if (w) setTimeout(() => g.toast(`🎁 ${v.ko}가 ${S.dogName} 옷을 선물했어요: ${w}`), 2500); }
     });
   };
 }
@@ -1697,5 +1713,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

@@ -123,7 +123,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345' };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -401,6 +401,8 @@ function parent(tab) {
     ${onoff('trainSpeed', '훈련장 스피드 런 (17문장)')}
     ${num('stepPass', '훈련 단계 통과 기준', '%')}
     <label>부정문 열기 (책에서 아직 안 배움) <input type="checkbox" id="neg" ${S.opt.neg ? 'checked' : ''}></label>
+    ${onoff('showKo', '마을 주민 영어 대사에 한글 뜻 보이기')}
+    <p class="note" style="margin:-6px 0 0;text-align:left">끄면 영어와 소리만 나와요. 막히면 아이가 💡 힌트로 그림만 볼 수 있어요.</p>
     <label>영어 아래 한글 발음 보이기 <input type="checkbox" id="spr" ${S.showPron ? 'checked' : ''}></label>
     <label>영어 소리 빠르기 <select id="rate">${[[0.8, '천천히'], [0.9, '조금 천천히'], [1, '보통'], [1.1, '조금 빠르게']].map(([r, n]) => `<option value="${r}" ${r === (S.rate || 1) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>강아지 이름 <input type="text" id="dn" value="${esc(S.dogName)}" maxlength="8" style="width:140px"></label></div>`;
@@ -444,6 +446,7 @@ function parent(tab) {
     const wk = last.slice(0, 7).map(k => S.days[k] || {}), wN = wk.reduce((a, x) => a + (x.pN || 0), 0), wS = wk.reduce((a, x) => a + (x.pSum || 0), 0);
     const cleared = Object.values(S.stg).filter(s => s.done).length;
     body = `<p style="text-align:left">오늘 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b> · 최근 7일 평균 <b>${wN ? Math.round(wS / wN) + '%' : '–'}</b><br>말한 문장 <b>${S.said.toLocaleString()}</b> · 들은 문장 <b>${S.heard.toLocaleString()}</b> · 연속 <b>${S.streak}</b>일 · 끝낸 스테이지 <b>${cleared}</b> · 스피드 런 최고 <b>${S.best.speed3d ? S.best.speed3d + '초' : '–'}</b></p>
+    ${(() => { const h = S.hintLog || {}, m = S.vmiss || {}, ks = [...new Set(Object.keys(h).concat(Object.keys(m)))].sort((a, b) => (h[b] || 0) + (m[b] || 0) - (h[a] || 0) - (m[a] || 0)).slice(0, 6); return ks.length ? `<p style="text-align:left">👂 듣기 어려워한 단어: ${ks.map(k => `<b>${esc(ITEMS[k] || k)}</b> (힌트 ${h[k] || 0} · 잘못 가져옴 ${m[k] || 0})`).join(' · ')}</p>` : ''; })()}
     <p style="text-align:left">🔎 약한 시제: ${weak.length ? weak.map(r => `<b>${r.t}. ${esc(T[r.t].name)}</b> (${r.avg == null ? '–' : r.avg + '%'}, 넘김 ${r.skip})`).join(' · ') : '아직 기록이 부족해요'}</p>
     <div style="overflow-x:auto"><table><tr><th>시제</th><th>말한 횟수</th><th>평균 %</th><th>넘김</th></tr>${rows.map(r => `<tr style="${weak.includes(r) ? 'background:#FFE3DC' : ''}"><td style="text-align:left">${r.t}. ${esc(T[r.t].name)}</td><td>${r.n}</td><td>${r.avg == null ? '–' : r.avg}</td><td>${r.skip}</td></tr>`).join('')}</table></div>
     ${api.checkin ? (() => { const p = api.checkin.photos(), ks = Object.keys(p).sort().reverse().slice(0, 14); return `<div class="h2" style="margin-top:14px">📷 적기 미션 사진 (✏ 연속 ${S.wStreak || 0}일)</div>${ks.length ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:4px">${ks.map(k => `<button data-ph="${k}" style="border:3px solid #111;padding:0;background:#fff;flex:none;cursor:pointer"><img src="${p[k].img}" style="height:90px;display:block"><div style="font:400 13px Jua">${k.slice(5)} · ${esc(p[k].u)} L${p[k].n}</div></button>`).join('')}</div>` : '<p class="note">아직 올린 사진이 없어요</p>'}`; })() : ''}
