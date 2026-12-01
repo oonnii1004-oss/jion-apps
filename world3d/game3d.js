@@ -317,7 +317,7 @@ function controls() {
 function jump() {
   if (g.paused) return;
   const held = holding();
-  if (held && B[held] && P_.ground && worldOpen()) return pillar(held);   // 블록을 들고 점프 = 발밑에 쌓고 올라가기
+  if (held && B[held] && !FENCEY.has(B[held]) && P_.ground && worldOpen()) return pillar(held);   // 블록을 들고 점프 = 발밑에 쌓고 올라가기
   if (P_.ground && stuck()) {   // 구덩이에 빠지면 블록을 안 골라도 알아서 쌓고 올라가요
     const k = ['dirt', 'cobble', 'stone', 'sand', 'wood', 'log', 'brick', 'wool', 'glass', 'fence', 'copper', 'iron'].find(k => S.inv[k] > 0);
     if (k) return pillar(k, true);
@@ -403,7 +403,7 @@ function action(sx, sy, hold) {
     if (get(x, y, z)) return;
     if (animalIn(x, y, z)) return say('동물이 있는 곳엔 놓을 수 없어요!');
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
-    if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
+    if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (FENCEY.has(B[held])) return say('지오가 서 있는 곳엔 울타리를 놓을 수 없어요. 한 칸 옆을 눌러요!'); if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
     S.inv[held]--; S.energy--; setBlock(x, y, z, B[held]); swing(); hud(); paintHot();
   }
 }
@@ -733,12 +733,14 @@ function toggleGate(h) {
 }
 const animalIn = (x, y, z) => animals.some(a => { const p = a.b.pos, w = a.b.w; return p.x + w > x && p.x - w < x + 1 && p.z + w > z && p.z - w < z + 1 && p.y + a.b.h > y && p.y < y + 1; });
 // 블록 안에 끼인 동물은 옆 빈칸으로 빼 줘요
-function unstick(a) {
-  if (!collides(a.b.pos, a.b.w, a.b.h)) return;
+function unstick(a) { unstickBody(a.b); }
+function unstickBody(bd) {
+  if (!collides(bd.pos, bd.w, bd.h)) return false;
+  const a = { b: bd };
   const x0 = Math.floor(a.b.pos.x), y0 = Math.floor(a.b.pos.y + .05), z0 = Math.floor(a.b.pos.z);
   for (let r = 1; r <= 3; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) for (const dy of [0, 1, -1]) {
     const x = x0 + dx, y = y0 + dy, z = z0 + dz;
-    if (!solid(get(x, y, z)) && !solid(get(x, y + 1, z)) && !fenceHi(get(x, y - 1, z)) && solid(get(x, y - 1, z))) { a.b.pos.set(x + .5, y + .01, z + .5); a.b.vel.set(0, 0, 0); return; }
+    if (!solid(get(x, y, z)) && !solid(get(x, y + 1, z)) && !fenceHi(get(x, y - 1, z)) && solid(get(x, y - 1, z))) { a.b.pos.set(x + .5, y + .01, z + .5); a.b.vel.set(0, 0, 0); return true; }
   }
 }
 
@@ -1094,14 +1096,14 @@ function paintHot() {
   const others = ['wheat', 'seeds', 'carrot', 'potato', 'beet_seeds', 'pumpkin_seeds', 'melon_seeds', 'bucket', 'water_bucket', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
   const ks = (S.tools.hoe ? ['hoe'] : []).concat(others, blocks);
   if (!ks.includes(sel)) sel = ks[0] || null;
-  $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(); $('#kJ').textContent = hb && B[hb] ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = hb && B[hb] ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
+  $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(), pl = hb && B[hb] && !FENCEY.has(B[hb]); $('#kJ').textContent = pl ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = pl ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
   $('#hot').innerHTML = ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)})"><b>${k === 'hoe' ? '' : S.inv[k]}</b></button>`).join('') : '<span style="color:#fff;font:400 14px Jua;padding:6px">가방이 비었어요</span>';
   $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k === 'fence' && !S.seen.fenceTip) { S.seen.fenceTip = 1; dogSay('울타리로 빙 둘러 막고, 울타리 문을 하나 달아 줘!'); }
     if (mode === 'place' && k === 'hoe') say('괭이: 잔디나 흙을 눌러 밭을 갈아요'); else if (mode === 'place' && SEED2CROP[k] && !FOOD[k]) say(`${g.ITEMS[k]}: 밭을 눌러서 심어요`); else if (mode === 'place' && (k === 'bucket' || k === 'water_bucket')) say(k === 'bucket' ? '양동이: 연못 물을 눌러 떠요' : '물 양동이: 붓고 싶은 곳을 눌러요'); else if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.ITEMS[k]}을 들었어요! 동물에게 가 봐요`); });
 }
 
 // ── 매 프레임 ──
-let walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
+let stuckChk = 0, walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
 function loop() {
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
@@ -1113,6 +1115,7 @@ function loop() {
   const vx = (mz * fx + mx * fz) * sp, vz = (mz * fz - mx * fx) * sp;
   P_.vel.x = vx; P_.vel.z = vz;
   moveBody(P_, dt);
+  if ((stuckChk -= dt) <= 0) { stuckChk = .5; if (unstickBody(P_)) say('끼어 있어서 빼 줬어!'); unstickBody(D_); }
   if ((vx || vz) && P_.hitWall && P_.ground && autoJ) P_.vel.y = 8.6;
   if (P_.pos.y < -5) P_.pos.set(CX + .5, BASE + 3, CZ + 6.5);
   const moving = Math.hypot(vx, vz) > .2;
@@ -1129,7 +1132,7 @@ function loop() {
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
   tickAnimals(dt); tickCrops(dt); tickFx(dt); if (fenceDirty) rebuildFences();
-  if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb]) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb]))); } }
+  if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !FENCEY.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !FENCEY.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
     nearT = .7; const near = (x, z) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < 4;
