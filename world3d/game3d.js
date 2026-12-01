@@ -203,6 +203,7 @@ function init() {
   applyWear();
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
   initAnimals(); initCrops(); scene.add(fenceGroup); rebuildFences();
   controls(); hud(); paintHot();
   g.onEarn = () => {
@@ -345,15 +346,18 @@ function pick() {
   const st = [Math.sign(d.x), Math.sign(d.y), Math.sign(d.z)], tD = [Math.abs(1 / d.x), Math.abs(1 / d.y), Math.abs(1 / d.z)];
   const tM = [(st[0] > 0 ? x + 1 - o.x : o.x - x) * tD[0], (st[1] > 0 ? y + 1 - o.y : o.y - y) * tD[1], (st[2] > 0 ? z + 1 - o.z : o.z - z) * tD[2]];
   let n = [0, 0, 0];
+  // 3인칭: 카메라와 지오 사이에 있는 블록은 무시 (카메라가 블록 속에 들어가도 터치가 막히지 않게)
+  const skipT = firstPerson ? 0 : Math.max(0, camera.position.distanceTo(new THREE.Vector3(P_.pos.x, P_.pos.y + 1.55, P_.pos.z)) - .8);
   for (let i = 0; i < 120; i++) {
-    const id = get(x, y, z);
-    if (id && (id !== B.water || pickWater)) { const dist = Math.hypot(x + .5 - P_.pos.x, y + .5 - (P_.pos.y + 1), z + .5 - P_.pos.z); return { x, y, z, id, n, dist, t: Math.min(...tM) }; }
+    const id = get(x, y, z), tNow = Math.max(tM[0] - tD[0], tM[1] - tD[1], tM[2] - tD[2]);
+    const skip = (i > 0 && tNow < skipT) || (i === 0 && !firstPerson) || (pickPlace && id === B.fence && n[1] === 1);   // 블록을 놓을 땐 울타리 윗면은 통과해서 뒤의 땅을 골라요 (울타리가 위로 쌓이지 않게)
+    if (id && !skip && (id !== B.water || pickWater)) { const dist = Math.hypot(x + .5 - P_.pos.x, y + .5 - (P_.pos.y + 1), z + .5 - P_.pos.z); return { x, y, z, id, n, dist, t: Math.min(...tM) }; }
     if (tM[0] < tM[1] && tM[0] < tM[2]) { x += st[0]; tM[0] += tD[0]; n = [-st[0], 0, 0]; } else if (tM[1] < tM[2]) { y += st[1]; tM[1] += tD[1]; n = [0, -st[1], 0]; } else { z += st[2]; tM[2] += tD[2]; n = [0, 0, -st[2]]; }
     if (y < 0 || y >= SY + 5) break;
   }
   return null;
 }
-let pickWater = false;
+let pickWater = false, pickPlace = false;
 const holding = () => mode === 'place' && sel && (sel === 'hoe' ? S.tools.hoe > 0 : S.inv[sel] > 0) ? sel : null;
 let holdHint = 0;
 function action(sx, sy, hold) {
@@ -365,7 +369,7 @@ function action(sx, sy, hold) {
   const dp = hitDrop(); if (dp) return pickDrop(dp);
   const an = hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
-  pickWater = held === 'bucket'; const h = pick(); pickWater = false;
+  pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false;
   const ck = hitCrop() || (h && h.id === B.farmland && h.n[1] === 1 && S.crops3d[h.x + ',' + (h.y + 1) + ',' + h.z] ? h.x + ',' + (h.y + 1) + ',' + h.z : null);
   if (ck) { const [cx, cy, cz] = ck.split(',').map(Number); if (Math.hypot(cx + .5 - P_.pos.x, cz + .5 - P_.pos.z) > 6) return say('조금 더 가까이 가자!'); return tapCrop(ck); }
   if (h && h.dist <= 6.5) {
@@ -400,7 +404,8 @@ function action(sx, sy, hold) {
     if (!held || !B[held]) return say(held ? '동물을 눌러 먹이를 줘요' : '아래에서 놓을 블록을 골라요');
     if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
     const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
-    if (get(x, y, z)) return;
+    if (get(x, y, z)) return say('거긴 이미 채워져 있어요. 빈 땅을 눌러요!');
+    if (FENCEY.has(B[held]) && FENCEY.has(get(x, y - 1, z))) return say('울타리 위에는 쌓을 수 없어요. 땅을 눌러요!');
     if (animalIn(x, y, z)) return say('동물이 있는 곳엔 놓을 수 없어요!');
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
     if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (FENCEY.has(B[held])) return say('지오가 서 있는 곳엔 울타리를 놓을 수 없어요. 한 칸 옆을 눌러요!'); if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
@@ -1055,7 +1060,7 @@ function burst(h, id) {
   }
 }
 let bubble = null, bubbleT = 0;
-function say(text) { if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = 2.5; }
+function say(text) { window.__lastSay = text; if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = 2.5; }
 
 // ── 손에 든 물건 ──
 let heldMesh = null, heldKey = null;
