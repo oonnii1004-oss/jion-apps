@@ -117,7 +117,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 30, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -128,6 +128,8 @@ try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSO
 const R = () => Object.assign({}, RULES, S.rules || {});
 // 평일 30분 · 충전 최대 10분으로 바꾸면서 예전 값 정리 (한 번만)
 if (S && !S.mig1) { S.mig1 = 1; if (S.rules) { delete S.rules.gameWk; delete S.rules.rechargeMax; } }
+// 평일 기본 20분 + 보너스(월드 영어 미션)로 바꾸면서 한 번 정리
+if (S && !S.mig2) { S.mig2 = 1; if (S.rules) delete S.rules.gameWk; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; if (!S.days[k].newStages) S.days[k].newStages = []; return S.days[k]; };
 const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
@@ -411,10 +413,11 @@ function parent(tab) {
     <label>방학 기간<span><input type="date" data-vd="vacStart" value="${R_.vacStart || ''}" style="font:400 15px Jua;padding:4px;border:3px solid #111"> ~ <input type="date" data-vd="vacEnd" value="${R_.vacEnd || ''}" style="font:400 15px Jua;padding:4px;border:3px solid #111"></span></label>
     <p class="note" style="margin:-6px 0 0;text-align:left">방학 기간에는 방학 평일·주말 시간이 적용돼요. 비워 두면 방학 없음.</p>
     <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">⏱ 시간 충전</div>
-    ${onoff('rechargeOn', '말하기로 게임 시간 충전')}
-    ${num('rechargeN', '충전: 훈련장에서 말한', '문장마다')}
-    ${num('rechargeMin', '충전: 늘어나는 시간', '분')}
-    ${num('rechargeMax', '충전: 하루 최대', '분')}
+    ${onoff('rechargeOn', '보너스 시간 (영어로 시간 벌기)')}
+    ${num('bonusN', '보너스: 월드 영어 미션', '개마다')}
+    ${num('rechargeN', '보너스: 시간이 끝난 뒤 훈련장에서', '문장마다')}
+    ${num('rechargeMin', '보너스 한 번에 늘어나는 시간', '분')}
+    ${num('rechargeMax', '보너스 하루 최대', '분', '아이 화면에는 기본 시간만 보이고, 보너스는 벌 때마다 따로 축하해요.')}
     ${onoff('autoJump', '자동 점프 (한 칸 턱을 걸어서 올라가기)')}
     ${num('energyPer', '문장 1개당 곡괭이 충전', '블록')}
     ${num('energyCap', '곡괭이 최대치', '블록')}
@@ -474,17 +477,19 @@ function parent(tab) {
     $('#yes').onclick = () => { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules }; S = Object.assign(fresh(), keep); save(); location.reload(); };
   };
 }
+// 오늘 번 보너스 시간(분): 월드 영어 미션 N개마다 + 시간이 끝난 뒤 훈련장에서 말한 문장
+function bonusMin() { const R_ = R(), d = day(); if (!R_.rechargeOn) return 0; const n = Math.floor((d.wMis || 0) / Math.max(1, R_.bonusN)) + Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)); return Math.min(R_.rechargeMax, n * R_.rechargeMin); }
 // 오늘 게임 시간 한도(분). 0 = 무제한
 function inVac() { const R_ = R(), t = dkey(); return !!(R_.vacStart && R_.vacEnd && t >= R_.vacStart && t <= R_.vacEnd); }
 function dayKind() { const we = [0, 6].includes(new Date().getDay()); return inVac() ? (we ? 'vacwe' : 'vac') : (we ? 'we' : 'wk'); }
 function gameLimit() {
   const R_ = R(), d = day(), k = dayKind(), base = ({ wk: R_.gameWk, we: R_.gameWe, vac: R_.gameVac, vacwe: R_.gameVacWe })[k];
   if (!base) return 0;
-  const bonus = R_.rechargeOn ? Math.min(R_.rechargeMax, Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)) * R_.rechargeMin) : 0;
+  const bonus = bonusMin();
   return base + bonus + (d.ext || 0);
 }
 
-const api = { inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();

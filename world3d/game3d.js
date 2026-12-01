@@ -208,7 +208,7 @@ function init() {
   g.onChange = () => { hud(); paintHot(); };
   g.reload = () => location.reload();
   setInterval(() => { S.px3d = [P_.pos.x, P_.pos.y, P_.pos.z]; saveAnimals(); g.save(); }, 2000);
-  setInterval(chips, 500);
+  setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';
   locked = overLimit();
   gateCheck();
@@ -225,9 +225,10 @@ function gateCheck() {
   } else if (trainOn) {
     gate.innerHTML = `<div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15~20분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
   } else if (locked) {
-    const d = g.day(), R_ = R(), can = R_.rechargeOn && gameBonus() < R_.rechargeMax;
+    const d = g.day(), R_ = R(), can = R_.rechargeOn && gameBonus() < R_.rechargeMax, won = gameBonus();
     const left = R_.rechargeN - ((d.extraSaid || 0) % Math.max(1, R_.rechargeN));
     gate.innerHTML = `<div class="box"><div class="h2">🌅 오늘 모험 끝!</div><p>${g.esc(S.dogName)}: "오늘도 재밌었어! 내일 또 놀자 🐶"</p>
+      ${won ? `<p style="font:400 22px Jua">⭐ 오늘 지오가 번 시간 <b>+${won}분</b></p>` : ''}
       <p>오늘 말한 문장 <b>${d.said}</b>개 · 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b>${S.best.speed3d ? ` · 스피드 런 최고 <b>${S.best.speed3d}초</b>` : ''}</p>
       ${can ? `<p class="note">훈련장에서 문장을 ${left}개 더 말하면 게임 시간 ${R_.rechargeMin}분이 충전돼요!</p><div class="row"><button class="bk g" id="gStart" style="font-size:22px">🏋 훈련장에서 더 말하기</button></div>` : `<p class="note">월드는 내일 다시 열려요. 훈련장은 계속 열려 있어요!</p><div class="row"><button class="bk g" id="gStart">🏋 훈련장</button></div>`}
       <div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
@@ -244,7 +245,18 @@ function recheck() { locked = overLimit(); gateCheck(); hud(); }
 const worldOpen = () => g.train.isDone() && !locked && !g.checkin.need();
 
 // ── 게임 시간 ──
-function gameBonus() { const R_ = R(), d = g.day(); return R_.rechargeOn ? Math.min(R_.rechargeMax, Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)) * R_.rechargeMin) : 0; }
+function gameBonus() { return g.bonusMin(); }
+// 보너스가 늘면 크게 축하 (기쁨을 따로따로 느끼게)
+let lastBonus = null;
+function checkBonus() {
+  const b = gameBonus(); if (lastBonus == null) { lastBonus = b; return; }
+  if (b > lastBonus) { const add = b - lastBonus; lastBonus = b; const d = g.day(); d.warn5 = 0; g.save(); bonusFx(add); } else lastBonus = b;
+}
+function bonusFx(add) {
+  const el = $('#bonusFx'); el.innerHTML = `🎉 보너스 +${add}분!<small>영어로 번 시간이야!</small>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  dogSay(`보너스 +${add}분! 최고야! 🎉`); if (girl) for (let i = 0; i < 3; i++) setTimeout(() => hearts({ b: { pos: P_.pos, h: 1.8 } }, 4), i * 200);
+}
+function bonusHint() { const R_ = R(), d = g.day(); if (!R_.rechargeOn || gameBonus() >= R_.rechargeMax) return ''; const left = R_.bonusN - ((d.wMis || 0) % Math.max(1, R_.bonusN)); return `영어 미션 ${left}개 하면 +${R_.rechargeMin}분!`; }
 function remainSec() { const lim = g.gameLimit(); return lim ? lim * 60 - (g.day().play || 0) : Infinity; }
 function overLimit() { return remainSec() <= 0 && !!g.day().ended; }
 let grace = 0;
@@ -254,7 +266,7 @@ function tickTime(dt) {
   if (locked) { if (remainSec() > 0) { locked = false; d.ended = false; grace = 0; gateCheck(); g.toast('⏰ 게임 시간이 충전됐어요! 다시 놀자!'); } return; }
   d.play = (d.play || 0) + dt;
   const r = remainSec();
-  if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; dogSay('5분 남았어! ⏰'); g.toast('⏰ 게임 시간이 5분 남았어요'); }
+  if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; const h = bonusHint(); dogSay(h ? `5분 남았어! ${h}` : '5분 남았어! ⏰'); g.toast(`⏰ 5분 남았어요${h ? ' · ' + h : ''}`); }
   if (r <= 0) {
     if (!grace) { dogSay('이제 마무리할 시간이야! 1분 남았어'); g.toast('⏰ 1분 뒤 오늘 모험이 끝나요'); }
     grace += dt;
@@ -405,7 +417,7 @@ function missionThen(label, onPass, onSkip) {
     }
   }
   if (!m) { const w = g.shuf(vs)[0]; m = { k: 'review', id: `${w.base}|a|s|${1 + Math.floor(Math.random() * 17)}` }; }
-  g.openMission(m, label, (ok, pct) => { if (ok) { if (st) { st.i++; g.save(); } onPass(pct || 90); } else onSkip && onSkip(); hud(); });
+  g.openMission(m, label, (ok, pct) => { if (ok) { if (st) { st.i++; } const d = g.day(); if (worldOpen()) d.wMis = (d.wMis || 0) + 1; g.save(); onPass(pct || 90); checkBonus(); } else onSkip && onSkip(); hud(); });
 }
 function bossFight(v, st) {
   g.toast(`👑 돌 골렘 등장! ${v.base} 스테이지 마지막 시험`);

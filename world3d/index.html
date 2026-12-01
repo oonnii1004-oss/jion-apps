@@ -120,6 +120,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border:2px solid 
 #cross:before{left:8px;top:0;width:2px;height:18px}#cross:after{top:8px;left:0;height:2px;width:18px}
 #ring{position:fixed;width:60px;height:60px;border-radius:50%;border:5px solid rgba(255,255,255,.35);z-index:3;pointer-events:none;display:none;background:conic-gradient(#FFE14D var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 18px,#000 19px);mask:radial-gradient(circle,transparent 18px,#000 19px)}
 #ring.go{animation:ringf .45s linear forwards}@property --p{syntax:'<percentage>';inherits:false;initial-value:0%}@keyframes ringf{to{--p:100%}}
+#bonusFx{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(0);z-index:9;pointer-events:none;background:#FFE14D;border:5px solid #111;box-shadow:6px 6px 0 rgba(0,0,0,.4);padding:12px 26px;font:400 34px Jua,sans-serif;text-align:center;opacity:0}
+#bonusFx small{display:block;font-size:17px}#bonusFx.go{animation:bfx 2.6s ease-out forwards}@keyframes bfx{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
 #hot{touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 #hot::-webkit-scrollbar{height:5px}#hot::-webkit-scrollbar-thumb{background:#FFE14D}
 /* 세로 화면 · 좁은 화면: 아이템 칸을 버튼 위 한 줄로 */
@@ -136,19 +138,19 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border:2px solid 
 <div id="loading">지오월드 3D 불러오는 중…</div>
 <div id="game"></div>
 <div id="rot">📱↻ 가로로 돌리면 더 넓게 볼 수 있어요</div>
-<div id="look"></div><div id="joy"><i id="knob"></i></div><div id="cross"></div><div id="ring"></div>
+<div id="look"></div><div id="joy"><i id="knob"></i></div><div id="cross"></div><div id="ring"></div><div id="bonusFx"></div>
 <div id="hud"></div>
 <div id="hot"></div>
 <div id="act"><button class="ctl" id="kV" aria-label="시점">👁</button><button class="ctl" id="kM" aria-label="모드">⛏</button><button class="ctl" id="kJ" aria-label="점프">⤒</button></div>
 <div id="gate"><div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div></div>
 <div id="modal"><div class="box" id="box"></div></div>
 <script>window.AUDIO_BASE = '../world/audio/';</script>
-<script src="../world/data.js?v=1796083731"></script>
-<script src="../world/engine.js?v=1796083731"></script>
-<script src="../world/core.js?v=1796083731"></script>
-<script src="../world/lessons.js?v=1796083731"></script>
-<script src="checkin.js?v=1796083731"></script>
-<script src="train.js?v=1796083731"></script>
-<script type="module" src="game3d.js?v=1796083731"></script>
+<script src="../world/data.js?v=1796084950"></script>
+<script src="../world/engine.js?v=1796084950"></script>
+<script src="../world/core.js?v=1796084950"></script>
+<script src="../world/lessons.js?v=1796084950"></script>
+<script src="checkin.js?v=1796084950"></script>
+<script src="train.js?v=1796084950"></script>
+<script type="module" src="game3d.js?v=1796084950"></script>
 </body>
 </html>
