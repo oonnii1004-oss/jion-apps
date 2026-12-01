@@ -376,7 +376,7 @@ function parent(tab) {
   const R_ = R(), d = day();
   const num = (k, label, unit, note) => `<label>${label}<span><input type="number" inputmode="numeric" data-r="${k}" value="${R_[k]}" style="width:90px;font:400 17px Jua;padding:6px;border:3px solid #111;min-height:44px"> ${unit || ''}</span></label>${note ? `<p class="note" style="margin:-6px 0 0">${note}</p>` : ''}`;
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
-  const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
+  const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ...(api.sync ? [['remote', '📱 리모컨']] : []), ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
   if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
     ${api.checkin ? `<div class="h2" style="font-size:19px;text-align:left">📚 수업 체크인</div>
@@ -445,6 +445,7 @@ function parent(tab) {
     <div class="h2" style="margin-top:14px">최근 14일</div>
     <div style="overflow-x:auto"><table><tr><th>날짜</th><th>말한 문장</th><th>평균 %</th><th>게임</th><th>수업</th><th>훈련</th><th>목표</th></tr>${last.map(k => { const x = S.days[k] || {}; return `<tr><td>${k.slice(5)}</td><td>${x.said || 0}</td><td>${x.pN ? Math.round(x.pSum / x.pN) : '–'}</td><td>${x.play ? Math.round(x.play / 60) + '분' : '–'}</td><td>${x.ck && x.ck.done ? (x.ck.skip ? '부모' : `✅ ${esc(x.ck.u || '')} L${x.ck.n || ''}`) : '–'}</td><td>${x.train && x.train.done ? '✅' : '–'}</td><td>${x.done ? '✅' : '–'}</td></tr>`; }).join('')}</table></div>`;
   }
+  if (tab === 'remote' && api.sync) body = api.sync.panel();
   if (tab === 'help') body = `<div style="text-align:left;font-size:16px;line-height:1.6">
     <b>하루 흐름</b><br>① 🏋 훈련장(약 15~20분): 몸풀기 복습 → 오늘 동사 17시제 챈트 → 조립·변신 → 스피드 런. 단계마다 통과 기준을 넘어야 다음으로 가요.<br>② 훈련을 마치면 🌍 월드가 열려요. 나무·화로·광석·제작대·동물 번식 때마다 영어 미션이 나오고, 미션은 누르는 물건과 상관없이 정해진 순서(책 진도)대로 나와요.<br>③ 스테이지(동사 1개)를 끝내면 🎁 선물 상자, 권(B-1 등) 하나를 다 끝내면 🎉 큰 선물이 열려요.<br><br>
     <b>영어와 게임의 연결</b><br>· 곡괭이는 블록을 캐고 놓을 때 줄고, 문장을 말할 때마다 충전돼요.<br>· 문장은 원어민과 통과 기준 % 이상 같아야 통과예요. 아이가 '다음'으로 넘길 수 있지만 보상은 없어요.<br>· 녹슨 문장(복습 날짜가 된 문장)은 훈련장 몸풀기에 먼저 나와요 (1·3·7·14·30·60일 간격).<br><br>
@@ -458,6 +459,7 @@ function parent(tab) {
     <div class="row" style="margin:0 0 12px">${tabs.map(([k, n]) => `<button class="bk ${k === tab ? 'y' : ''}" data-tab="${k}" style="min-height:40px;padding:4px 10px;font-size:16px">${n}</button>`).join('')}</div>${body}`);
   box.querySelector('[data-c]').onclick = () => { closeModal(); api.reload && api.reload(); };
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => parent(b.dataset.tab));
+  if (tab === 'remote' && api.sync) api.sync.bind(() => parent('remote'));
   const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
   if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };

@@ -213,6 +213,7 @@ function init() {
   };
   g.onChange = () => { hud(); paintHot(); };
   g.reload = () => location.reload();
+  if (g.sync) g.sync.onCmd = () => { recheck(); hud(); };
   setInterval(() => { S.px3d = [P_.pos.x, P_.pos.y, P_.pos.z]; saveAnimals(); g.save(); }, 2000);
   setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';

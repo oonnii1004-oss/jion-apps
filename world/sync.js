@@ -1,0 +1,78 @@
+// 📱 부모 리모컨 연결: 태블릿이 20초마다 오늘 상태를 올리고, 엄마 핸드폰에서 보낸 명령(시간 추가·끝내기·규칙)을 받아 적용해요
+(function () {
+  const g = window.G;
+  const DB = 'https://jio-world-4f01a-default-rtdb.asia-southeast1.firebasedatabase.app/jion/';
+  const REMOTE = location.origin + location.pathname.replace(/\/(world3d|world)\/.*$/, '/') + 'remote/';
+  const RKEYS = ['gameWk', 'gameWe', 'gameVac', 'gameVacWe', 'rechargeMax', 'rechargeMaxWe', 'rechargeMaxVac', 'rechargeMaxVacWe', 'vacStart', 'vacEnd', 'rechargeOn', 'bonusN'];
+  const S = () => g.S, code = () => S().fam;
+  let lastOk = 0, busy = false;
+  function makeCode() {
+    const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(24)); let s = '';
+    r.forEach(v => s += a[v % a.length]);
+    S().fam = s; S().cmdSeq = Date.now(); g.save(); push(); return s;
+  }
+  function status() {
+    const d = g.day(), R = g.R(), s = S(), nx = g.checkin ? g.checkin.nextLesson() : null;
+    return {
+      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), bonusMax: g.bonusMax(), ext: d.ext || 0,
+      said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
+      ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
+      forceEnd: !!d.forceEnd, ended: !!d.ended, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
+      next: nx ? `${nx.u} LESSON ${nx.n}` : '', rules: Object.fromEntries(RKEYS.map(k => [k, R[k]]))
+    };
+  }
+  async function push() {
+    if (!code() || busy) return; busy = true;
+    try { const r = await fetch(DB + code() + '/status.json', { method: 'PUT', body: JSON.stringify(status()) }); if (r.ok) lastOk = Date.now(); } catch (e) {}
+    busy = false;
+  }
+  async function pull() {
+    if (!code()) return;
+    try {
+      const r = await fetch(DB + code() + '/cmd.json'); if (!r.ok) return; const all = await r.json(); if (!all) return;
+      const list = Object.entries(all).sort((a, b) => (a[1].seq || 0) - (b[1].seq || 0));
+      for (const [id, c] of list) {
+        if ((c.seq || 0) > (S().cmdSeq || 0)) apply(c);
+        fetch(DB + code() + '/cmd/' + id + '.json', { method: 'DELETE' }).catch(() => {});
+      }
+      lastOk = Date.now();
+    } catch (e) {}
+  }
+  function apply(c) {
+    const s = S(), d = g.day(); s.cmdSeq = c.seq; let msg = '';
+    if (c.date === g.dkey()) {
+      if (c.ext) { d.ext = (d.ext || 0) + c.ext; msg = `📱 엄마가 오늘 게임 시간 +${c.ext}분을 보냈어요!`; }
+      if (c.extReset) { d.ext = 0; msg = '📱 오늘 연장이 취소됐어요'; }
+      if (c.forceEnd) { d.forceEnd = true; msg = '📱 엄마가 오늘 모험을 마무리했어요'; }
+      if (c.unlock) { d.forceEnd = false; d.ended = false; msg = '📱 엄마가 오늘 잠금을 풀었어요!'; }
+    }
+    if (c.rules) { const clean = {}; Object.keys(c.rules).filter(k => RKEYS.includes(k)).forEach(k => clean[k] = c.rules[k]); s.rules = Object.assign({}, s.rules, clean); if (!msg) msg = '📱 게임 시간 설정이 바뀌었어요'; }
+    g.save(); if (msg) g.toast(msg); api.onCmd && api.onCmd(c); push();
+  }
+  const tick = () => { if (code()) { pull().then(push); } };
+  setInterval(tick, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  setTimeout(tick, 3000);
+  const link = () => REMOTE + '#' + code();
+  function qrSvg(text) { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) { return ''; } }
+  // 부모 화면 '📱 리모컨' 탭 내용
+  function panel() {
+    if (!code()) return `<p style="text-align:left">엄마 핸드폰에서 <b>게임 시간 추가, 지금 끝내기, 시간 설정, 오늘 기록 보기</b>를 할 수 있어요.</p><div class="row"><button class="bk g" id="rmMake" style="font-size:20px">📱 핸드폰 리모컨 연결하기</button></div>`;
+    const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null;
+    return `<p style="text-align:left">① 엄마 핸드폰 카메라로 아래 QR을 찍거나, 주소를 핸드폰으로 보내서 열어요.<br>② 열린 페이지를 <b>홈 화면에 추가</b>해 두면 앱처럼 쓸 수 있어요.</p>
+      <div style="width:220px;max-width:70%;margin:6px auto;background:#fff;border:3px solid #111">${qrSvg(link())}</div>
+      <input type="text" readonly value="${g.esc(link())}" style="width:100%;font:400 13px monospace;padding:8px;border:3px solid #111" id="rmLink">
+      <div class="row"><button class="bk y" id="rmCopy">주소 복사</button><button class="bk" id="rmNow">지금 동기화</button></div>
+      <p class="note">${ago == null ? '연결 확인 중…' : ago < 60 ? `✅ 연결됨 (${ago}초 전)` : `⚠ ${Math.round(ago / 60)}분 동안 연결 안 됨 · 인터넷을 확인해 주세요`} · 태블릿에서 앱이 열려 있으면 20초 안에 적용돼요.</p>
+      <div class="row"><button class="bk r" id="rmNew" style="font-size:15px">새 코드 만들기 (예전 핸드폰 연결 끊기)</button></div>`;
+  }
+  function bind(rerender) {
+    const $ = s => document.querySelector(s);
+    if ($('#rmMake')) $('#rmMake').onclick = () => { makeCode(); rerender(); };
+    if ($('#rmCopy')) $('#rmCopy').onclick = () => { const i = $('#rmLink'); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } g.toast('주소를 복사했어요'); };
+    if ($('#rmNow')) $('#rmNow').onclick = () => { tick(); setTimeout(rerender, 1500); };
+    if ($('#rmNew')) $('#rmNew').onclick = () => { makeCode(); g.toast('새 코드를 만들었어요. 핸드폰에서 새 QR로 다시 열어 주세요'); rerender(); };
+  }
+  const api = { push, pull, panel, bind, link, code };
+  g.sync = api;
+})();
