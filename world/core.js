@@ -118,7 +118,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, classDays: '12345' };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -404,13 +404,18 @@ function parent(tab) {
     body = `<div class="set">
     <div class="h2" style="font-size:19px">⏰ 오늘(${({ wk: '학기 중 평일', we: '학기 중 주말', vac: '방학 평일', vacwe: '방학 주말' })[dayKind()]}) 게임 시간: ${used}분 사용 / ${lim ? lim + '분' : '무제한'}</div>
     <div class="row" style="justify-content:flex-start;margin:0"><button class="bk g" data-ext="10">오늘만 +10분</button><button class="bk g" data-ext="30">오늘만 +30분</button><button class="bk" data-ext="0">연장 취소</button></div>
+    <div class="row" style="justify-content:flex-start;margin:6px 0 0">${d.forceEnd ? '<button class="bk g" id="fUn">🔓 오늘 잠금 풀기</button>' : '<button class="bk r" id="fEnd">⏹ 지금 끝내기 (오늘 월드 잠금)</button>'}</div>
     <p class="note" style="text-align:left;margin:4px 0 0">0분 = 무제한. 훈련장 시간은 빼고 월드에서 논 시간만 세요.</p>
     <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">🏫 학기 중</div>
     ${num('gameWk', '평일 게임 시간', '분')}
+    ${num('rechargeMax', '평일 보너스 최대', '분')}
     ${num('gameWe', '주말 게임 시간', '분')}
+    ${num('rechargeMaxWe', '주말 보너스 최대', '분')}
     <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">🏖 방학</div>
     ${num('gameVac', '방학 평일 게임 시간', '분')}
+    ${num('rechargeMaxVac', '방학 평일 보너스 최대', '분')}
     ${num('gameVacWe', '방학 주말 게임 시간', '분')}
+    ${num('rechargeMaxVacWe', '방학 주말 보너스 최대', '분')}
     <label>방학 기간<span><input type="date" data-vd="vacStart" value="${R_.vacStart || ''}" style="font:400 15px Jua;padding:4px;border:3px solid #111"> ~ <input type="date" data-vd="vacEnd" value="${R_.vacEnd || ''}" style="font:400 15px Jua;padding:4px;border:3px solid #111"></span></label>
     <p class="note" style="margin:-6px 0 0;text-align:left">방학 기간에는 방학 평일·주말 시간이 적용돼요. 비워 두면 방학 없음.</p>
     <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">⏱ 시간 충전</div>
@@ -418,7 +423,7 @@ function parent(tab) {
     ${num('bonusN', '보너스: 월드 영어 미션', '개마다')}
     ${num('rechargeN', '보너스: 시간이 끝난 뒤 훈련장에서', '문장마다')}
     ${num('rechargeMin', '보너스 한 번에 늘어나는 시간', '분')}
-    ${num('rechargeMax', '보너스 하루 최대', '분', '아이 화면에는 기본 시간만 보이고, 보너스는 벌 때마다 따로 축하해요.')}
+    <p class="note" style="text-align:left;margin:0">아이 화면에는 기본 시간만 보이고, 보너스는 벌 때마다 따로 축하해요.</p>
     ${onoff('autoJump', '자동 점프 (한 칸 턱을 걸어서 올라가기)')}
     ${num('energyPer', '문장 1개당 곡괭이 충전', '블록')}
     ${num('energyCap', '곡괭이 최대치', '블록')}
@@ -468,6 +473,8 @@ function parent(tab) {
   box.querySelectorAll('[data-c2]').forEach(e => e.onchange = () => { S.rules = Object.assign({}, S.rules, { [e.dataset.c2]: e.checked ? 1 : 0 }); save(); });
   box.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => api.checkin.gallery(b.dataset.ph));
   box.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { const n = +b.dataset.ext; d.ext = n ? (d.ext || 0) + n : 0; save(); toast(n ? `오늘 +${n}분 연장했어요` : '연장을 취소했어요'); parent('rule'); });
+  if ($('#fEnd')) $('#fEnd').onclick = () => { d.forceEnd = true; save(); toast('오늘 모험을 끝냈어요. ✕를 누르면 마무리 화면이 나와요'); parent('rule'); };
+  if ($('#fUn')) $('#fUn').onclick = () => { d.forceEnd = false; d.ended = false; save(); toast('잠금을 풀었어요'); parent('rule'); };
   if ($('#rdef')) $('#rdef').onclick = () => { S.rules = {}; save(); toast('기본값으로 되돌렸어요'); parent('rule'); };
   if ($('#npb')) $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('바꿨어요'); } else toast('숫자 4자리'); };
   if ($('#bk1')) $('#bk1').onclick = () => { const b = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `지오월드_백업_${dkey()}.json`; document.body.appendChild(a); a.click(); a.remove(); };
@@ -479,7 +486,8 @@ function parent(tab) {
   };
 }
 // 오늘 번 보너스 시간(분): 월드 영어 미션 N개마다 + 시간이 끝난 뒤 훈련장에서 말한 문장
-function bonusMin() { const R_ = R(), d = day(); if (!R_.rechargeOn) return 0; const n = Math.floor((d.wMis || 0) / Math.max(1, R_.bonusN)) + Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)); return Math.min(R_.rechargeMax, n * R_.rechargeMin); }
+function bonusMax() { const R_ = R(); return ({ wk: R_.rechargeMax, we: R_.rechargeMaxWe, vac: R_.rechargeMaxVac, vacwe: R_.rechargeMaxVacWe })[dayKind()] || 0; }
+function bonusMin() { const R_ = R(), d = day(); if (!R_.rechargeOn) return 0; const n = Math.floor((d.wMis || 0) / Math.max(1, R_.bonusN)) + Math.floor((d.extraSaid || 0) / Math.max(1, R_.rechargeN)); return Math.min(bonusMax(), n * R_.rechargeMin); }
 // 오늘 게임 시간 한도(분). 0 = 무제한
 function inVac() { const R_ = R(), t = dkey(); return !!(R_.vacStart && R_.vacEnd && t >= R_.vacStart && t <= R_.vacEnd); }
 function dayKind() { const we = [0, 6].includes(new Date().getDay()); return inVac() ? (we ? 'vacwe' : 'vac') : (we ? 'we' : 'wk'); }
@@ -490,7 +498,7 @@ function gameLimit() {
   return base + bonus + (d.ext || 0);
 }
 
-const api = { bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();
