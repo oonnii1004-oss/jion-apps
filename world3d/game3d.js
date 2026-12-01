@@ -1474,6 +1474,7 @@ function jenCatchUp() {
   if (ch) { g.save(); jenDecor(); }
   jenBuild = jen().built <= tg && jen().built < JSTAGE.length ? stageCells(jen().built) : null;
 }
+g.jenTest = check => check ? !!jen() : jenUnlock();
 function jenUnlock() {
   if (jen()) return;
   S.jen = { open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
@@ -1728,9 +1729,15 @@ function orderItem(a, it) {
     skip: () => shopMenu(a),
     pass: () => {
       if ((S.inv.emerald || 0) < it.cost) { g.speak('You need more emeralds.'); g.openModal(`<div class="h2">${g.esc(a.v.name)}</div><div class="en" style="font-size:26px">"You need more emeralds."</div><p class="note">💎 ${S.inv.emerald || 0} / ${it.cost}</p><div class="row"><button class="bk" id="oBack">◀ 이전</button></div>`); $('#oBack').onclick = () => shopMenu(a); return; }
-      S.inv.emerald -= it.cost; g.save(); paintHot(); g.closeModal();
-      g.speak('Here you are!'); say(`${a.v.name}: Here you are! 😊`); hearts({ b: { pos: a.b.pos, h: 2 } }, 4);
-      craftFx({ x: Math.floor(a.b.pos.x), y: Math.floor(a.b.pos.y) - 1, z: Math.floor(a.b.pos.z) }, 'table', {}, [[it.k, it.n]], null, null);
+      const before = S.inv.emerald; S.inv.emerald -= it.cost; g.give(it.k, it.n); sel = it.k; g.save(); paintHot(); hud();   // 바로 가방에 쏙
+      g.speak('Here you are!'); say(`${a.v.name}: Here you are! 😊`); hearts({ b: { pos: a.b.pos, h: 2 } }, 4); sfx('ding');
+      { const s_ = spriteOf(g.img(it.k), .5), f0 = new THREE.Vector3(a.b.pos.x, a.b.pos.y + 1.3, a.b.pos.z); s_.position.copy(f0); flyers.push({ s: s_, a: f0, b: new THREE.Vector3(P_.pos.x, P_.pos.y + 1.1, P_.pos.z), t: 0, dur: .7 }); }
+      g.openModal(`<div class="h2">🛍 샀어요!</div><div class="en" style="font-size:26px">"Here you are!"</div>
+        <img src="${g.img(it.k)}" style="width:88px;height:88px;image-rendering:pixelated;border:3px solid #111;background:#fff">
+        <p style="font:400 22px Jua">${g.esc(g.ITEMS[it.k])} ${it.n > 1 ? '×' + it.n + ' ' : ''}→ 🎒 가방에 들어갔어요</p>
+        <p class="note">💎 에메랄드 ${before} → ${S.inv.emerald}</p>
+        <div class="nav"><button class="bk" id="oMore">◀ 더 사기</button><button class="bk g" id="oOk">확인 ▶</button></div>`);
+      $('#oMore').onclick = () => shopMenu(a); $('#oOk').onclick = () => g.closeModal();
     }
   });
 }

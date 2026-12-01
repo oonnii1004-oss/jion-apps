@@ -393,7 +393,7 @@ function parent(tab) {
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
   const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ...(api.sync ? [['remote', '📱 리모컨']] : []), ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
-  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
+  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button>${api.jenTest ? `<button class="bk" id="jenT">${api.jenTest(true) ? '✔ 🌻 제니 마을 열림' : '🌻 제니 마을 바로 열기 (확인용)'}</button>` : ''}</div>` : ''}<div class="set">
     ${api.checkin ? `<div class="h2" style="font-size:19px;text-align:left">📚 수업 체크인</div>
     ${onoff('checkinOn', '훈련 전에 수업 체크인 (적기 미션 + 사진)')}
     <label>수업 있는 요일<span>${['일', '월', '화', '수', '목', '금', '토'].map((n, i) => `<label style="display:inline-flex;align-items:center;gap:2px;margin-left:6px;min-height:0;border:0;padding:0;background:none"><input type="checkbox" data-day="${i}" ${String(R_.classDays).includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</span></label>
@@ -482,6 +482,7 @@ function parent(tab) {
   if (tab === 'remote' && api.sync) api.sync.bind(() => parent('remote'));
   const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
+  if ($('#jenT')) $('#jenT').onclick = () => { if (api.jenTest(true)) return; api.jenTest(); toast('🌻 해바라기 마을을 열었어요. ✕를 누르면 룽지가 길을 안내해요'); parent('set'); };
   if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
   on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
