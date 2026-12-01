@@ -196,7 +196,7 @@ function buildChunk(cx, cz) {
       const t = faceTex(id, d.f), u0 = t / NT, u1 = (t + 1) / NT, base = G_.p.length / 3;
       d.c.forEach(([a, b, cc]) => G_.p.push(x + a, y + b, z + cc));
       const uv = d.f === 'side' ? [[u0, 0], [u0, 1], [u1, 1], [u1, 0]] : [[u0, 0], [u1, 0], [u1, 1], [u0, 1]];
-      uv.forEach(q => G_.u.push(...q)); { const f = d.l * shade(lightAt(x + d.n[0], y + d.n[1], z + d.n[2])); for (let k = 0; k < 4; k++) G_.c.push(f, f, f); }
+      uv.forEach(q => G_.u.push(...q)); { const ax = x + d.n[0], ay = y + d.n[1], az = z + d.n[2], sk = skyAt(ax, ay, az), fr = d.l * shade(sk), fg = d.l * shade(blkAt(ax, ay, az)), top = d.n[1] === 1 && sk >= 15 && id !== B.water ? 1 : 0; for (let k = 0; k < 4; k++) G_.c.push(fr, fg, top); }
       G_.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
@@ -212,42 +212,41 @@ let light = new Uint8Array(SX * SY * SZ).fill(15);
 const passL = id => !id || TRANS.has(id);
 const keyOfIdx = i => `${i % SX},${Math.floor(i / (SX * SZ))},${Math.floor(i / SX) % SZ}`;
 const lampOn = i => !(g.S.lampOff && g.S.lampOff[keyOfIdx(i)]);
-function computeLight() {
-  const L = new Uint8Array(SX * SY * SZ), q = [];
-  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) for (let y = SY - 1; y >= 0; y--) { const id = get(x, y, z); if (!passL(id)) break; const i = idx(x, y, z); L[i] = 15; q.push(i); }
-  for (let i = 0; i < vox.length; i++) if ((vox[i] === B.torch || (vox[i] === B.lamp && lampOn(i))) && L[i] < 14) { L[i] = 14; q.push(i); }
+function lightBFS(L, q, x0, x1, z0, z1) {
   const SXZ = SX * SZ;
   for (let h = 0; h < q.length; h++) {
     const i = q[h], v = L[i]; if (v <= 1) continue;
     const x = i % SX, z = Math.floor(i / SX) % SZ, y = Math.floor(i / SXZ);
     for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-      const nx = x + a, ny = y + b, nz = z + c; if (nx < 0 || ny < 0 || nz < 0 || nx >= SX || ny >= SY || nz >= SZ) continue;
+      const nx = x + a, ny = y + b, nz = z + c; if (nx < x0 || ny < 0 || nz < z0 || nx > x1 || ny >= SY || nz > z1) continue;
       const j = idx(nx, ny, nz); if (L[j] >= v - 1 || !passL(vox[j])) continue; L[j] = v - 1; q.push(j);
     }
   }
-  return L;
+}
+const isLamp = i => vox[i] === B.torch || (vox[i] === B.lamp && lampOn(i));
+let blight = new Uint8Array(SX * SY * SZ);   // 🔥 횃불·램프 빛 (밤에도 밝아요) — light는 ☀ 하늘빛
+function computeLight() {
+  const L = new Uint8Array(SX * SY * SZ), K = new Uint8Array(SX * SY * SZ), q = [], k = [];
+  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) for (let y = SY - 1; y >= 0; y--) { const id = get(x, y, z); if (!passL(id)) break; const i = idx(x, y, z); L[i] = 15; q.push(i); }
+  for (let i = 0; i < vox.length; i++) if (isLamp(i)) { K[i] = 14; k.push(i); }
+  lightBFS(L, q, 0, SX - 1, 0, SZ - 1); lightBFS(K, k, 0, SX - 1, 0, SZ - 1);
+  blight = K; return L;
 }
 function relight() { light = computeLight(); }
 // 블록 하나가 바뀌면 그 주변(±16칸)만 빛을 다시 계산해요 (넓은 땅에서도 버벅이지 않게)
 function relightAt(cx, cz) {
   const R = 16, x0 = Math.max(0, cx - R), x1 = Math.min(SX - 1, cx + R), z0 = Math.max(0, cz - R), z1 = Math.min(SZ - 1, cz + R);
-  const old = new Map(), q = [];
-  for (let y = 0; y < SY; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const i = idx(x, y, z); old.set(i, light[i]); light[i] = 0; }
+  const old = new Map(), q = [], k = [];
+  for (let y = 0; y < SY; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const i = idx(x, y, z); old.set(i, light[i] * 16 + blight[i]); light[i] = 0; blight[i] = 0; }
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (let y = SY - 1; y >= 0; y--) { const id = get(x, y, z); if (!passL(id)) break; const i = idx(x, y, z); light[i] = 15; q.push(i); }
-  for (let y = 0; y < SY; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const i = idx(x, y, z); if ((vox[i] === B.torch || (vox[i] === B.lamp && lampOn(i))) && light[i] < 14) { light[i] = 14; q.push(i); } }
-  for (let y = 0; y < SY; y++) for (let z = z0 - 1; z <= z1 + 1; z++) for (let x = x0 - 1; x <= x1 + 1; x++) { if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue; if (x < 0 || z < 0 || x >= SX || z >= SZ) continue; const i = idx(x, y, z); if (light[i] > 1) q.push(i); }
-  const SXZ = SX * SZ;
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h], v = light[i]; if (v <= 1) continue;
-    const x = i % SX, z = Math.floor(i / SX) % SZ, y = Math.floor(i / SXZ);
-    for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-      const nx = x + a, ny = y + b, nz = z + c; if (nx < x0 || ny < 0 || nz < z0 || nx > x1 || ny >= SY || nz > z1) continue;
-      const j = idx(nx, ny, nz); if (light[j] >= v - 1 || !passL(vox[j])) continue; light[j] = v - 1; q.push(j);
-    }
-  }
-  old.forEach((v, i) => { if (light[i] !== v) dirty(i % SX, Math.floor(i / SX) % SZ); });
+  for (let y = 0; y < SY; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const i = idx(x, y, z); if (isLamp(i)) { blight[i] = 14; k.push(i); } }
+  for (let y = 0; y < SY; y++) for (let z = z0 - 1; z <= z1 + 1; z++) for (let x = x0 - 1; x <= x1 + 1; x++) { if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue; if (x < 0 || z < 0 || x >= SX || z >= SZ) continue; const i = idx(x, y, z); if (light[i] > 1) q.push(i); if (blight[i] > 1) k.push(i); }
+  lightBFS(light, q, x0, x1, z0, z1); lightBFS(blight, k, x0, x1, z0, z1);
+  old.forEach((v, i) => { if (light[i] * 16 + blight[i] !== v) dirty(i % SX, Math.floor(i / SX) % SZ); });
 }
-const lightAt = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= SX || y >= SY || z >= SZ) ? 15 : light[idx(x, y, z)];
+const skyAt = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= SX || y >= SY || z >= SZ) ? 15 : light[idx(x, y, z)];
+const blkAt = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= SX || y >= SY || z >= SZ) ? 0 : blight[idx(x, y, z)];
+const lightAt = (x, y, z) => Math.max(skyAt(x, y, z), blkAt(x, y, z));
 const shade = lv => .16 + .84 * Math.pow(lv / 15, 1.6);
 let fenceDirty = true;
 function dirty(x, z) { const a = Math.floor(x / CH), b = Math.floor(z / CH); dirtySet.add(a + ',' + b); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { const c = Math.floor((x + dx) / CH), d = Math.floor((z + dz) / CH); if (c >= 0 && d >= 0) dirtySet.add(c + ',' + d); }); }
@@ -354,6 +353,7 @@ function init() {
   const atlas = makeAtlas();
   matO = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: .5 });
   matT = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: .9, depthWrite: false });
+  [matO, matT].forEach(dayShader);
   generate(); light = computeLight();
   for (let cx = 0; cx < Math.ceil(SX / CH); cx++) for (let cz = 0; cz < Math.ceil(SZ / CH); cz++) buildChunk(cx, cz);
   girl = makeGirl(); dog = makeDog(); coach = makeCoach(); scene.add(girl, dog, coach);
@@ -365,7 +365,7 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny();
+  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv();
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
@@ -868,6 +868,7 @@ function tickAnimals(dt) {
         a.follow = true;
         if (dp > 1.8) { tx = P_.pos.x; tz = P_.pos.z; spd = 3; mayJump = true; }
         if (!d.mine && !S.seen.lure) { S.seen.lure = 1; dogSay('따라온다! 울타리로 우리를 만들어 넣어 주면 지오 동물이 돼!'); }
+      } else if (isNight()) { a.tgt = null; a.tt = 1;   // 🌙 밤에는 쿨쿨
       } else {
         a.tt -= dt;
         if (a.tt <= 0) { a.tt = 3 + Math.random() * 5; a.tgt = Math.random() < .45 ? null : [a.b.pos.x + (Math.random() - .5) * 8, a.b.pos.z + (Math.random() - .5) * 8]; }
@@ -1029,9 +1030,11 @@ function initCrops() { if (!S.crops3d) S.crops3d = {}; scene.add(cropGroup); Obj
 let cropT = 0;
 function tickCrops(dt) {
   if ((cropT -= dt) > 0) return; cropT = 1;
+  const rainy = env().w === 'rain';   // 🌧 비 오면 2배 빨리
   for (const key of Object.keys(S.crops3d)) {
     const [x, y, z] = key.split(',').map(Number);
     if (get(x, y - 1, z) !== B.farmland || get(x, y, z)) { const c = S.crops3d[key]; delete S.crops3d[key]; drawCrop(key); g.give(CROP[c.k].seed); continue; }   // 밭이 없어지면 씨앗이 튀어나와요
+    if (rainy) S.crops3d[key].t -= 1000;
     if (!crops[key] || crops[key].st !== cropStage(key)) drawCrop(key);
   }
 }
@@ -1138,6 +1141,7 @@ function sfx(type) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain(); o.connect(gn); gn.connect(AC.destination);
     if (type === 'ding') { o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .12); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .7); }
+    else if (type === 'owl') { o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(330, t + .35); o.frequency.setValueAtTime(420, t + .55); o.frequency.exponentialRampToValueAtTime(320, t + 1.05); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.18, t + .08); gn.gain.linearRampToValueAtTime(.001, t + .4); gn.gain.linearRampToValueAtTime(.18, t + .62); gn.gain.linearRampToValueAtTime(.001, t + 1.1); o.start(t); o.stop(t + 1.15); }
     else if (type === 'pop') { o.type = 'triangle'; o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(1100, t + .08); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .15); o.start(t); o.stop(t + .15); }
     else if (type === 'whoosh') { o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(700, t + .2); gn.gain.setValueAtTime(.08, t); gn.gain.exponentialRampToValueAtTime(.001, t + .25); o.start(t); o.stop(t + .25); }
     else if (type === 'crunch') { o.disconnect(); const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * .12, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; n.connect(f); f.connect(gn); gn.connect(AC.destination); gn.gain.setValueAtTime(.35, t); [0, .16, .32].forEach(dl => { const nn = AC.createBufferSource(); nn.buffer = b; nn.connect(f); nn.start(t + dl); }); }
@@ -1386,6 +1390,116 @@ function talkVillager(a, again) {
   };
 }
 
+// ───────── 🌙 낮과 밤 · 🌦 날씨 ─────────
+// 게임 안의 하루 = 10분 (낮 7분 → 노을 1분 → 밤 2분). 아침마다 날씨가 새로 정해져요. 밤은 은은하게, 몬스터 없음.
+const CYCLE = 600;
+const U = { uDay: { value: 1 }, uSnow: { value: 0 } };
+function dayShader(m) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uDay = U.uDay; sh.uniforms.uSnow = U.uSnow;
+    sh.fragmentShader = 'uniform float uDay;\nuniform float uSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n float lit = max(vColor.r * uDay, vColor.g);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .98, 1.), uSnow * vColor.b) * lit;\n#endif');
+  };
+}
+const WX = { sunny: { ko: '맑음', ic: '☀️', en: "It's sunny.", r: "Yes! It's a beautiful day!", dim: 1, sky: 0x87CEEB }, cloudy: { ko: '흐림', ic: '☁️', en: "It's cloudy.", r: "Yes, it's a little gray today.", dim: .82, sky: 0xA9B8C4 }, rain: { ko: '비', ic: '🌧', en: "It's raining.", r: "Yes! Let's stay dry!", dim: .68, sky: 0x7F8C99 }, snow: { ko: '눈', ic: '❄️', en: "It's snowing.", r: "Yes! Let's make a snowman!", dim: .85, sky: 0xC2CCD6 } };
+const env = () => S.env || (S.env = { t: .06, w: 'sunny', snow: 0, rainbow: 0 });
+function rollWeather() {
+  const m = new Date().getMonth() + 1, winter = m === 12 || m <= 2, summer = m >= 6 && m <= 8;
+  const P = winter ? [['sunny', .35], ['cloudy', .2], ['snow', .35], ['rain', .1]] : summer ? [['sunny', .45], ['cloudy', .15], ['rain', .4]] : [['sunny', .5], ['cloudy', .25], ['rain', .25]];
+  let r = Math.random(); for (const [w, p] of P) { if ((r -= p) < 0) return w; } return 'sunny';
+}
+function newMorning() {
+  const E_ = env(), was = E_.w; E_.w = rollWeather(); E_.rainbow = was === 'rain' && E_.w === 'sunny' ? 1 : 0; g.save(); hud();
+}
+// 하늘 밝기: 해 뜸(0~.05) → 낮 → 노을(.70~.80) → 밤(.80~1)
+const NIGHT = .38;
+function daylight(t) { if (t < .05) return NIGHT + (1 - NIGHT) * t / .05; if (t < .70) return 1; if (t < .80) return 1 - (1 - NIGHT) * (t - .70) / .10; return NIGHT; }
+const isNight = () => env().t >= .80 || env().t < .02;
+const phaseOf = t => t < .05 ? 'dawn' : t < .70 ? 'day' : t < .80 ? 'dusk' : 'night';
+const envChip = () => { const E_ = env(), w = WX[E_.w]; return `${isNight() ? '🌙 밤' : phaseOf(E_.t) === 'dusk' ? '🌇 노을' : '🌤 낮'} · ${w.ic} ${w.ko}${E_.rainbow && E_.t < .35 && !isNight() ? ' 🌈' : ''}`; };
+let stars, sunS, moonS, clouds = [], rainL, snowP, rainbow, flies, owl, owlT = 20, lastPhase = null;
+const hemiL = [];
+function discTex(col, glow) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, col); gr.addColorStop(glow, col); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
+function initEnv() {
+  scene.traverse(o => { if (o.isHemisphereLight) hemiL.push(o); });
+  const sp = (n, f) => { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) f(a, i * 3); return a; };
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp(500, (a, i) => { const u = Math.random() * 6.283, v = Math.acos(Math.random() * .95); a[i] = Math.sin(v) * Math.cos(u) * 150; a[i + 1] = Math.cos(v) * 150; a[i + 2] = Math.sin(v) * Math.sin(u) * 150; }), 3));
+  stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(stars);
+  sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#FFF3A0', .55), fog: false, depthWrite: false })); sunS.scale.set(18, 18, 1); scene.add(sunS);
+  moonS = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#F4F6FF', .5), fog: false, depthWrite: false })); moonS.scale.set(11, 11, 1); scene.add(moonS);
+  const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, fog: false, depthWrite: false });
+  for (let i = 0; i < 16; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(8 + Math.random() * 10, 1.2, 5 + Math.random() * 7), cm); c.position.set(Math.random() * 160 - 24, 34 + Math.random() * 4, Math.random() * 160 - 24); scene.add(c); clouds.push(c); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(700 * 6), 3));
+  rainL = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xA8C8E8, transparent: true, opacity: .55 })); rainL.frustumCulled = false; rainL.userData.d = Array.from({ length: 700 }, () => [Math.random() * 36 - 18, Math.random() * 20, Math.random() * 36 - 18]); scene.add(rainL);
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
+  snowP = new THREE.Points(ng, new THREE.PointsMaterial({ color: 0xffffff, size: .16, transparent: true, opacity: .95 })); snowP.frustumCulled = false; snowP.userData.d = Array.from({ length: 600 }, () => [Math.random() * 36 - 18, Math.random() * 18, Math.random() * 36 - 18, Math.random() * 6]); scene.add(snowP);
+  rainbow = new THREE.Group(); [0xE5333D, 0xFF8A1F, 0xFFE14D, 0x4FC04A, 0x3A8FD8, 0x7A4FC8].forEach((c, i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(46 - i * 1.3, .65, 4, 64, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .5, fog: false, depthWrite: false })); rainbow.add(t); });
+  rainbow.position.set(CX, BASE - 6, CZ - 70); scene.add(rainbow);
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3));
+  flies = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xE6FF7A, size: .14, transparent: true, opacity: 0, depthWrite: false })); flies.frustumCulled = false; flies.userData.d = Array.from({ length: 40 }, () => [Math.random() * 20 - 10, .6 + Math.random() * 2.4, Math.random() * 20 - 10, Math.random() * 6]); scene.add(flies);
+  // 🦉 부엉이: 집터 옆 나무 꼭대기
+  owl = new THREE.Group(); { const br = lam(0x7A5230), lt = lam(0xD9B98A), ey = lam(0xFFD21F), bk = lam(0x111111); const bd = box(.42, .5, .36, br), fc = box(.34, .26, .02, lt); fc.position.set(0, .1, .19); const e1 = box(.1, .1, .02, ey), e2 = e1.clone(); e1.position.set(-.08, .13, .2); e2.position.set(.08, .13, .2); const p1 = box(.05, .05, .02, bk), p2 = p1.clone(); p1.position.set(-.08, .13, .215); p2.position.set(.08, .13, .215); const ea = box(.08, .12, .08, br), eb = ea.clone(); ea.position.set(-.15, .3, 0); eb.position.set(.15, .3, 0); owl.add(bd, fc, e1, e2, p1, p2, ea, eb); }
+  owl.visible = false; scene.add(owl);
+  lastPhase = null; tickEnv(0);
+}
+function owlSpot() { for (let y = SY - 1; y > BASE; y--) { const id = get(50, y, 50); if (id === B.leaves) return y + 1; if (id && id !== B.leaves) return null; } return null; }
+function precip(m, dt, fall, sway) {
+  const pos = m.geometry.attributes.position.array, D = m.userData.d, px = P_.pos.x, py = P_.pos.y, pz = P_.pos.z, line = m.isLineSegments;
+  D.forEach((d, i) => {
+    d[1] -= fall * dt; if (d[1] < -4) { d[1] = 14 + Math.random() * 4; d[0] = Math.random() * 36 - 18; d[2] = Math.random() * 36 - 18; }
+    const sx = sway ? Math.sin(performance.now() / 900 + d[3]) * .6 : 0;
+    if (line) { const o = i * 6; pos[o] = px + d[0]; pos[o + 1] = py + d[1]; pos[o + 2] = pz + d[2]; pos[o + 3] = px + d[0] + .05; pos[o + 4] = py + d[1] - .7; pos[o + 5] = pz + d[2]; }
+    else { const o = i * 3; pos[o] = px + d[0] + sx; pos[o + 1] = py + d[1]; pos[o + 2] = pz + d[2]; }
+  });
+  m.geometry.attributes.position.needsUpdate = true;
+}
+const lerpC = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, u)));
+function tickEnv(dt) {
+  if (!stars) return;
+  const E_ = env();
+  if (worldOpen() && !g.paused) { E_.t += dt / CYCLE; if (E_.t >= 1) { E_.t -= 1; newMorning(); } }
+  const t = E_.t, w = WX[E_.w] || WX.sunny, dl = daylight(t), day = dl * (isNight() ? 1 : w.dim);
+  const ph = phaseOf(t); if (ph !== lastPhase) { if (lastPhase) { g.save(); hud(); if (ph === 'night') dogSay('밤이 됐어! 🌙 횃불이 반짝반짝'); if (ph === 'dawn') { if (!g.paused) g.speak('Good morning!'); say('☀️ Good morning!'); } } lastPhase = ph; }
+  U.uDay.value = Math.pow(day, 2.2);   // 화면 색 보정(sRGB) 때문에 눈에 보이는 밝기에 맞춰요
+  E_.snow = Math.max(0, Math.min(.85, E_.snow + (E_.w === 'snow' ? 1 : -1) * dt / 45)); U.uSnow.value = E_.snow;
+  if (!locked) {
+    const nightU = t >= .80 ? 1 : t >= .70 ? (t - .70) / .10 : t < .05 ? 1 - t / .05 : 0, duskU = t >= .66 && t < .80 ? 1 - Math.abs(t - .74) / .07 : 0;
+    const col = lerpC(lerpC(w.sky, 0xF0915A, duskU * .8), 0x0E1630, nightU * .92);
+    scene.background.copy(col); scene.fog.color.copy(col);
+    stars.material.opacity = nightU * (E_.w === 'sunny' ? 1 : .35);
+  }
+  hemiL.forEach(h => h.intensity = .25 + .65 * day); if (sun) sun.intensity = .1 + .7 * day;
+  const cp = camera.position; stars.position.copy(cp);
+  const sa = Math.min(1, t / .78) * Math.PI, ma = t >= .78 ? (t - .78) / .22 * Math.PI : t < .02 ? Math.PI * (1 + t / .02) : -1;
+  sunS.visible = t < .79 && E_.w !== 'rain'; sunS.position.set(cp.x + Math.cos(sa) * 120, cp.y + Math.sin(sa) * 90, cp.z - 40);
+  moonS.visible = ma >= 0 && ma <= Math.PI; moonS.position.set(cp.x + Math.cos(ma) * 120, cp.y + Math.sin(Math.max(0, ma)) * 90, cp.z - 40);
+  const cc = E_.w === 'rain' ? .55 : E_.w === 'cloudy' || E_.w === 'snow' ? .78 : 1;
+  clouds.forEach(c => { c.position.x += dt * .8; if (c.position.x > 140) c.position.x = -30; c.material.color.setScalar(cc * Math.max(.25, day)); c.material.opacity = E_.w === 'sunny' ? .7 : .92; });
+  const covered = skyAt(Math.floor(P_.pos.x), Math.floor(P_.pos.y + 1.8), Math.floor(P_.pos.z)) < 15;
+  rainL.visible = E_.w === 'rain' && !covered; if (rainL.visible) precip(rainL, dt, 18, false);
+  snowP.visible = E_.w === 'snow' && !covered; if (snowP.visible) precip(snowP, dt, 2.2, true);
+  rainbow.visible = !!E_.rainbow && t < .35 && E_.w === 'sunny';
+  if (rainbow.visible) rainbow.position.set(cp.x, cp.y - 30, cp.z - 75);
+  const fOn = isNight() && E_.w !== 'rain' && E_.w !== 'snow' && !covered; flies.visible = fOn;
+  if (fOn) { const pos = flies.geometry.attributes.position.array, now = performance.now() / 1000; flies.userData.d.forEach((d, i) => { pos[i * 3] = P_.pos.x + d[0] + Math.sin(now * .7 + d[3]) * 1.2; pos[i * 3 + 1] = height(Math.floor(P_.pos.x + d[0]), Math.floor(P_.pos.z + d[2])) + d[1] + Math.sin(now * 1.3 + d[3]) * .3; pos[i * 3 + 2] = P_.pos.z + d[2] + Math.cos(now * .6 + d[3]) * 1.2; }); flies.geometry.attributes.position.needsUpdate = true; flies.material.opacity = .55 + .45 * Math.sin(now * 3); }
+  const oy = isNight() ? owlSpot() : null; owl.visible = oy != null;
+  if (owl.visible) { owl.position.set(50.5, oy + .25, 50.5); owl.rotation.y = Math.atan2(P_.pos.x - 50.5, P_.pos.z - 50.5); if ((owlT -= dt) <= 0) { owlT = 20 + Math.random() * 15; if (Math.hypot(P_.pos.x - 50.5, P_.pos.z - 50.5) < 30) sfx('owl'); } }
+}
+// 🛏 밤에 침대: "Good night!" 말하고 자면 아침
+function sleepNight(h) {
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🌙 잘 시간이에요</div><div id="slBox"></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+  g.sayBox($('#slBox'), { en: 'Good night!', ko: '', pron: '', id: 'sleep' }, {
+    free: true, nextLabel: '안 잘래요', skip: () => g.closeModal(),
+    pass: () => {
+      const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); g.closeModal();
+      const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#0A0F24;opacity:0;transition:opacity 1s;z-index:50;display:flex;align-items:center;justify-content:center;font:400 40px Jua;color:#fff'; f.textContent = '💤 Zzz…'; document.body.appendChild(f);
+      requestAnimationFrame(() => f.style.opacity = '1');
+      setTimeout(() => { env().t = .055; newMorning(); lastPhase = 'dawn'; f.style.opacity = '0'; g.speak('Good morning!'); say('☀️ Good morning!'); g.toast(`아침이 됐어요! 오늘 날씨: ${WX[env().w].ic} ${WX[env().w].ko}`); setTimeout(() => f.remove(), 1100); }, 1700);
+    }
+  });
+}
+
 // ───────── 🌻 해바라기 마을 · 친구 제니 ─────────
 // 열림: 마을 사람 부탁 sunHelp번 또는 게임한 날 sunDays일이 지나면. 지오가 노는 날마다 제니가 한 단계씩 마을을 지어요.
 const JC = { x: 92, z: 92 }, Y0 = BASE + 1;
@@ -1545,6 +1659,11 @@ const J_TOPIC = [
   { lv: 4, j: 'Can you help me with my garden?', c: ['Sure, I can help!', 'Of course!'], r: "Thank you! You're so kind." }
 ];
 const J_BYE = { j: 'See you tomorrow, Jio!', cards: [{ en: 'See you tomorrow!' }, { en: 'Bye, Jenny!' }] };
+const J_BYE_N = { j: 'Good night, Jio! Sweet dreams!', cards: [{ en: 'Good night, Jenny!' }, { en: 'Good night!' }] };
+function weatherTurn() {   // 하늘과 맞는 카드만 통과
+  const w = env().w, others = g.shuf(Object.keys(WX).filter(k => k !== w)).slice(0, 2);
+  return { j: "How's the weather today?", cards: g.shuf([w].concat(others)).map(k => ({ en: WX[k].en, r: WX[k].r, bad: k !== w })) };
+}
 const J_INTRO = [
   { j: "Hi! I'm Jenny. I just moved here. What's your name?", cards: [{ en: "I'm Jio. Nice to meet you!", r: 'Nice to meet you too, Jio!' }, { en: 'Hi Jenny! My name is Jio.', r: 'Nice to meet you too, Jio!' }] },
   { j: 'I love flowers and animals. Do you want to be friends?', cards: [{ en: 'Yes! Let\'s be friends!', r: 'Yay! We are friends now!' }, { en: 'Sure! I love animals too.', r: 'Yay! We are friends now!' }] }
@@ -1568,7 +1687,7 @@ function jenConvo(turns, done) {
       <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${t.cards.map((c, k) => `<button class="bk" data-jc="${k}" style="font:700 22px 'Gowun Dodum',sans-serif;min-width:260px">${g.esc(c.en)}</button>`).join('')}</div>`);
     document.querySelector('#box [data-c]').onclick = () => { g.closeModal(); done(passes); };
     $('#jHear').onclick = () => jspeak(t.j);
-    document.querySelectorAll('#box [data-jc]').forEach(b => b.onclick = () => speakCard(t.cards[+b.dataset.jc]));
+    document.querySelectorAll('#box [data-jc]').forEach(b => b.onclick = () => { const c = t.cards[+b.dataset.jc]; if (c.bad) { jspeak('Hmm, look at the sky!'); jenBubble('Hmm, look at the sky! ☁'); b.style.background = '#F7B0A8'; b.disabled = true; return g.toast('하늘을 보고 다시 골라요 👀'); } speakCard(c); });
   };
   const speakCard = c => {
     g.openModal(`${jTop()}<div id="jcBox"></div>`);
@@ -1598,7 +1717,9 @@ function talkJenny(a) {
   if ((J.lv || 1) < jHearts()) { const lv = (J.lv || 1) + 1, ev = J_EVENT[lv]; return jenConvo([ev], p => { if (!p) return; J.lv = lv; g.save(); jenLabels(); giftReveal(`💛 제니 하트 ${lv}개!`, ev.gift(), () => jenMenu(a)); paintHot(); }); }
   if (J.talk !== t) {
     const tops = J_TOPIC.filter(q => q.lv <= jHearts()), tp = tops[(J.ti || 0) % tops.length];
-    const turns = [{ j: J_GREET[Math.floor(Math.random() * J_GREET.length)], cards: C_GREET }, { j: tp.j, cards: tp.c.map(en => ({ en, r: tp.r })) }, J_BYE];
+    const gj = isNight() ? 'Good evening, Jio! How are you doing?' : env().t < .2 ? 'Good morning, Jio! How are you today?' : J_GREET[Math.floor(Math.random() * J_GREET.length)];
+    const mid = env().w !== 'sunny' || (J.ti || 0) % 2 === 0 ? weatherTurn() : { j: tp.j, cards: tp.c.map(en => ({ en, r: tp.r })) };
+    const turns = [{ j: gj, cards: C_GREET }, mid, isNight() ? J_BYE_N : J_BYE];
     return jenConvo(turns, p => { if (p) { J.ti = (J.ti || 0) + 1; jenXP('talk'); } jenMenu(a); });
   }
   jenMenu(a);
@@ -1771,7 +1892,9 @@ function chestMenu(h) {
   });
 }
 function useBed(h) {
+  if (jenOwn(h.x, h.y, h.z)) return say('제니 침대야!');
   S.home3d = [h.x, h.y, h.z]; g.save(); hearts({ b: { pos: new THREE.Vector3(h.x + .5, h.y, h.z + .5), h: .6 } }, 5);
+  if (isNight()) return sleepNight(h);
   say('여기가 내 침대! 🛏 이제 🏠 버튼을 누르면 여기로 와요');
 }
 
@@ -2029,7 +2152,7 @@ function goHome() { if (S.home3d && get(S.home3d[0], S.home3d[1], S.home3d[2]) =
 // ── HUD ──
 function hud() {
   const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
-  $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? '🌍 지오월드' : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
+  $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `🌍 지오월드 · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span>
     <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
     <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
@@ -2087,7 +2210,7 @@ function loop() {
   if (dd > 12 || D_.pos.y < P_.pos.y - 4) { D_.pos.set(P_.pos.x - 1, P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -2126,5 +2249,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
