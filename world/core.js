@@ -132,7 +132,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3 };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -178,11 +178,11 @@ const slug = t => t.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').
 let AUD = null;
 function ttsFallback(text, rate) { return new Promise(res => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate; if (VOICE) u.voice = VOICE; let d = false; const f = () => { if (!d) { d = true; res(); } }; u.onend = f; u.onerror = f; speechSynthesis.speak(u); setTimeout(f, 8000); } catch (e) { res(); } }); }
 const stopAudio = () => { try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
-function speak(text, slow) {
+function speak(text, slow, pre) {
   const rate = (S.rate || 1) * (slow ? 0.72 : 1);
   return new Promise(res => {
     stopAudio();
-    const a = new Audio((window.AUDIO_BASE || 'audio/') + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
+    const a = new Audio((window.AUDIO_BASE || 'audio/') + (pre || '') + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
     let d = false; const f = () => { if (!d) { d = true; res(); } };
     a.onended = f; const fb = () => { if (!d) { d = true; ttsFallback(text, 0.85 * rate).then(res); } };
     a.onerror = fb; a.play().catch(fb); setTimeout(f, 12000);
@@ -446,6 +446,8 @@ function parent(tab) {
     ${num('energyCap', '곡괭이 최대치', '블록')}
     ${num('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}
     ${num('penCap', '울타리 우리 하나에 동물', '마리')}
+    ${num('sunHelp', '🌻 해바라기 마을: 부탁 들어주기', '번이면 열림')}
+    ${num('sunDays', '🌻 또는 게임한 날이', '일 지나면 열림')}
     ${num('cropMin', '작물 한 단계 자라는 시간', '분', '4단계라 기본 4분이면 수확. 물가(4칸 안)에 심으면 2배 빨라요.')}
     <div class="row" style="justify-content:flex-start"><button class="bk" id="rdef">기본값으로 되돌리기</button></div></div>`;
   }

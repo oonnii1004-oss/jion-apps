@@ -58,7 +58,8 @@ const ZONES = [
   { id: 'bakery', name: '🍞 빵집 마을', x: 56, z: 20, r: 11 },
   { id: 'farm', name: '🌾 톰의 농장', x: 93, z: 58, r: 13 },
   { id: 'forest', name: '🪓 숲과 채석장', x: 19, z: 58, r: 12 },
-  { id: 'lake', name: '🏞 호수', x: 58, z: 93, r: 12 }
+  { id: 'lake', name: '🏞 호수', x: 58, z: 93, r: 12 },
+  { id: 'sun', name: '🌻 해바라기 마을', x: 92, z: 92, r: 13 }
 ];
 const CAVE_HILL = { x: 99, z: 16 };
 const PATHS = ZONES.slice(1).map(zn => [CX, CZ, zn.x, zn.z]).concat([[CX, CZ, 88, 25]]);
@@ -364,7 +365,7 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery();
+  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny();
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
@@ -538,7 +539,7 @@ function action(sx, sy, hold) {
   if (locked || !g.train.isDone()) { gateCheck(); return; }
   const dp = hitDrop(); if (dp) return pickDrop(dp);
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
-  const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return talkVillager(vl); }
+  const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
   pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false;
@@ -567,6 +568,7 @@ function action(sx, sy, hold) {
   if (h.id === B.log && mode === 'mine') return missionThen('🌳 나무 베기', pct => chopTree(h, pct));
   if (mode === 'mine') {
     if (h.id === B.bedrock) return;
+    if (jenOwn(h.x, h.y, h.z)) return say('제니가 지은 거야! 부수면 안 돼요 🙅');
     if (!hold) { if (holdHint++ < 3) say('블록은 꾹 눌러야 캐져요 ⛏'); return; }
     if (S.energy <= 0) return say(`곡괭이가 지쳤어! 영어 미션으로 충전해요 (문장 1개 = 블록 ${R().energyPer}개)`);
     const hard = [B.stone, B.cobble, B.brick, B.copper, B.iron, B.gold, B.diamond, B.emerald].includes(h.id);
@@ -1319,12 +1321,12 @@ function initVillage() {
   VILL.forEach(v => { const m = makeVillager(v); m.position.set(v.x, BASE + 1, v.z); scene.add(m); m.traverse(o => o.userData.vill = v.id);
     villagers.push({ v, m, b: { pos: new THREE.Vector3(v.x, BASE + 1.01, v.z), vel: new THREE.Vector3(), w: .28, h: 1.9, ground: false }, tgt: null, tt: Math.random() * 3 }); });
   // 지역 이름표 + 길 표지판
-  ZONES.forEach(zn => { if (zn.id === 'home') return; const lab = makeLabel(zn.name); const y = (zn.id === 'lake' ? BASE + 3 : BASE + 6); lab.position.set(zn.x + .5, y, zn.z + .5); scene.add(lab); });
+  ZONES.forEach(zn => { if (zn.id === 'home' || zn.id === 'sun') return; const lab = makeLabel(zn.name); const y = (zn.id === 'lake' ? BASE + 3 : BASE + 6); lab.position.set(zn.x + .5, y, zn.z + .5); scene.add(lab); });
   ZONES.slice(1).forEach(zn => { const dx = zn.x - CX, dz = zn.z - CZ, d = Math.hypot(dx, dz), px = CX + dx / d * 16, pz = CZ + dz / d * 16; const lab = makeLabel(`➡ ${zn.name}`); lab.position.set(px + .5, height(Math.round(px), Math.round(pz)) + 2.4, pz + .5); scene.add(lab); });
 }
 // 매번 달라지는 부탁: 물건·개수·말투를 섞어서 외울 수 없게 (모든 조합 원어민 음성)
-const VREQ = {"nums": ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], "items": {"wheat": {"one": "one bundle of wheat", "pl": "bundles of wheat", "max": 8}, "carrot": {"one": "one carrot", "pl": "carrots", "max": 8}, "potato": {"one": "one potato", "pl": "potatoes", "max": 8}, "apple": {"one": "one apple", "pl": "apples", "max": 6}, "egg": {"one": "one egg", "pl": "eggs", "max": 5}, "pumpkin": {"one": "one pumpkin", "pl": "pumpkins", "max": 3}, "beetroot": {"one": "one beetroot", "pl": "beetroots", "max": 5}, "wood": {"one": "one piece of wood", "pl": "pieces of wood", "max": 10}, "cobble": {"one": "one cobblestone", "pl": "cobblestones", "max": 10}, "brick": {"one": "one brick", "pl": "bricks", "max": 8}, "glass": {"one": "one glass block", "pl": "glass blocks", "max": 6}, "fence": {"one": "one fence", "pl": "fences", "max": 8}, "torch": {"one": "one torch", "pl": "torches", "max": 6}, "milk": {"one": "one bottle of milk", "pl": "bottles of milk", "max": 3}, "cookie": {"one": "one cookie", "pl": "cookies", "max": 6}, "bread": {"one": "one loaf of bread", "pl": "loaves of bread", "max": 3}, "cake": {"one": "one cake", "pl": "cakes", "max": 2}}, "pools": {"tom": ["wheat", "carrot", "potato", "pumpkin", "beetroot", "egg"], "bella": ["wood", "cobble", "brick", "glass", "fence", "torch"], "ben": ["apple", "egg", "milk", "wheat", "cookie", "bread", "cake"]}, "frames": ["Please bring me {X}.", "Can you bring me {X}?", "I need {X}.", "Could you get me {X}, please?"]};
-const VGIFT = { tom: [['beet_seeds', 3], ['pumpkin_seeds', 2], ['melon_seeds', 2], ['seeds', 5], ['bucket', 1]], bella: [['fence', 6], ['gate', 1], ['iron', 2], ['torch', 4], ['glass', 3]], ben: [['cookie', 4], ['cake', 1], ['pumpkin_pie', 1], ['apple_pie', 1], ['bread', 2]] };
+const VREQ = {"nums": ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], "items": {"wheat": {"one": "one bundle of wheat", "pl": "bundles of wheat", "max": 8}, "carrot": {"one": "one carrot", "pl": "carrots", "max": 8}, "potato": {"one": "one potato", "pl": "potatoes", "max": 8}, "apple": {"one": "one apple", "pl": "apples", "max": 6}, "egg": {"one": "one egg", "pl": "eggs", "max": 5}, "pumpkin": {"one": "one pumpkin", "pl": "pumpkins", "max": 3}, "beetroot": {"one": "one beetroot", "pl": "beetroots", "max": 5}, "wood": {"one": "one piece of wood", "pl": "pieces of wood", "max": 10}, "cobble": {"one": "one cobblestone", "pl": "cobblestones", "max": 10}, "brick": {"one": "one brick", "pl": "bricks", "max": 8}, "glass": {"one": "one glass block", "pl": "glass blocks", "max": 6}, "fence": {"one": "one fence", "pl": "fences", "max": 8}, "torch": {"one": "one torch", "pl": "torches", "max": 6}, "milk": {"one": "one bottle of milk", "pl": "bottles of milk", "max": 3}, "cookie": {"one": "one cookie", "pl": "cookies", "max": 6}, "bread": {"one": "one loaf of bread", "pl": "loaves of bread", "max": 3}, "cake": {"one": "one cake", "pl": "cakes", "max": 2}}, "pools": {"tom": ["wheat", "carrot", "potato", "pumpkin", "beetroot", "egg"], "bella": ["wood", "cobble", "brick", "glass", "fence", "torch"], "ben": ["apple", "egg", "milk", "wheat", "cookie", "bread", "cake"], "jenny": ["apple", "carrot", "wheat", "egg", "torch", "bread", "cookie"]}, "frames": ["Please bring me {X}.", "Can you bring me {X}?", "I need {X}.", "Could you get me {X}, please?"]};
+const VGIFT = { tom: [['beet_seeds', 3], ['pumpkin_seeds', 2], ['melon_seeds', 2], ['seeds', 5], ['bucket', 1]], bella: [['fence', 6], ['gate', 1], ['iron', 2], ['torch', 4], ['glass', 3]], jenny: [['flowerpot', 1], ['cake', 1], ['pumpkin_seeds', 2], ['wool_y', 4], ['cookie', 3]], ben: [['cookie', 4], ['cake', 1], ['pumpkin_pie', 1], ['apple_pie', 1], ['bread', 2]] };
 const vq = id => { if (!S.vq) S.vq = {}; return S.vq[id] || 0; };
 function vreq(id) {
   if (!S.vreq) S.vreq = {};
@@ -1339,6 +1341,7 @@ const reqX = r => { const it = VREQ.items[r.k]; return r.n === 1 ? it.one : `${V
 const reqSentence = (r, f) => VREQ.frames[f == null ? r.f : f].replace('{X}', reqX(r));
 function tickVillagers(dt) {
   for (const a of villagers) {
+    if (a.v.id === 'jenny') { tickJenny(a, dt); continue; }
     const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
     if (dp < 3.5 || g.paused) { a.b.vel.x = a.b.vel.z = 0; if (dp < 3.5) a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
     else {
@@ -1355,31 +1358,263 @@ function hitVillager() { const hs = ray.intersectObjects(villagers.map(a => a.m)
 function talkVillager(a, again) {
   const v = a.v, r = vreq(v.id), en = again ? 'Hmm, ' + reqSentence(r, 2).replace(/^I/, 'I') : reqSentence(r), has = (S.inv[r.k] || 0) >= r.n, showKo = R().showKo;
   r.heard = (r.heard || 0) + 1; g.save();
-  g.speak(again ? reqSentence(r, 2) : reqSentence(r));
+  g.speak(again ? reqSentence(r, 2) : reqSentence(r), false, v.voice);
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">${g.esc(v.name)}</div>
     <div class="en" style="font-size:28px">"${g.esc(en)}"</div>
     ${showKo ? `<div class="ko">${g.ITEMS[r.k]} ${r.n}개 가져다줄래?</div>` : ''}
     <div id="vHint" style="min-height:10px"></div>
     <div class="row"><button class="bk" id="vSay">🔊 다시 듣기</button><button class="bk" id="vHintB">💡 힌트</button></div>
-    <div class="row"><button class="bk ${has ? 'g' : ''}" id="vGive" style="font-size:20px">🤝 가져왔어요!</button><button class="bk y" id="vShop">🛒 가게 (💎 ${S.inv.emerald || 0})</button></div>`);
+    <div class="row"><button class="bk ${has ? 'g' : ''}" id="vGive" style="font-size:20px">🤝 가져왔어요!</button>${VSHOP[v.id] ? `<button class="bk y" id="vShop">🛒 가게 (💎 ${S.inv.emerald || 0})</button>` : ''}</div>`);
   document.querySelector('#box [data-c]').onclick = () => g.closeModal();
-  $('#vSay').onclick = () => g.speak(again ? reqSentence(r, 2) : reqSentence(r));
+  $('#vSay').onclick = () => g.speak(again ? reqSentence(r, 2) : reqSentence(r), false, v.voice);
   $('#vHintB').onclick = () => {   // 그림만 보여줘요 (한글 없이)
     if (!S.hintLog) S.hintLog = {}; S.hintLog[r.k] = (S.hintLog[r.k] || 0) + 1; g.save();
     $('#vHint').innerHTML = `<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:6px 0">${Array.from({ length: r.n }, () => `<img src="${g.img(r.k)}" style="width:40px;height:40px;image-rendering:pixelated;border:2px solid #111;background:#fff">`).join('')}</div>`;
   };
-  $('#vShop').onclick = () => shopMenu(a);
+  if ($('#vShop')) $('#vShop').onclick = () => shopMenu(a);
   $('#vGive').onclick = () => {
     if (!has) { if (!S.vmiss) S.vmiss = {}; S.vmiss[r.k] = (S.vmiss[r.k] || 0) + 1; g.save(); return talkVillager(a, true); }   // 잘못 알아들었으면 다시 말해 줘요
     g.closeModal();
     missionThen(`🤝 ${v.ko} 도와주기`, () => {
       S.inv[r.k] -= r.n; S.vq[v.id] = vq(v.id) + 1; cnt().help++; if (!S.vlast) S.vlast = {}; S.vlast[v.id] = r.k; S.vreq[v.id] = null; g.save(); paintHot();
-      g.speak('Thank you so much!'); hearts({ b: { pos: a.b.pos, h: 2 } }, 8);
+      g.speak('Thank you so much!', false, v.voice); hearts({ b: { pos: a.b.pos, h: 2 } }, 8); if (v.id === 'jenny') jenXP('help');
       const gift = VGIFT[v.id][Math.floor(Math.random() * VGIFT[v.id].length)], outs = [['emerald', 1 + Math.ceil(r.n / 3)], gift];
       craftFx({ x: Math.floor(a.b.pos.x), y: Math.floor(a.b.pos.y) - 1, z: Math.floor(a.b.pos.z) }, 'table', {}, outs, null, null);
       say(`${v.name}: Thank you so much! 💕`);
       if (S.vq[v.id] % 3 === 0) { const w = g.giveWear && g.giveWear(); if (w) setTimeout(() => g.toast(`🎁 ${v.ko}가 ${S.dogName} 옷을 선물했어요: ${w}`), 2500); }
     });
+  };
+}
+
+// ───────── 🌻 해바라기 마을 · 친구 제니 ─────────
+// 열림: 마을 사람 부탁 sunHelp번 또는 게임한 날 sunDays일이 지나면. 지오가 노는 날마다 제니가 한 단계씩 마을을 지어요.
+const JC = { x: 92, z: 92 }, Y0 = BASE + 1;
+const jspeak = t => g.speak(t, false, 'jen_');
+const JV = { id: 'jenny', name: 'Jenny', ko: '친구 제니', voice: 'jen_', x: 92.5, z: 94.5, box: [87.5, 99.5, 92.5, 95.3] };
+const JSTAGE = [
+  { en: '', spot: [92.5, 94.5], cells: () => { const c = []; for (let z = 86; z <= 89; z++) { c.push([84, Y0, z, B.wool_y], [88, Y0, z, B.wool_y], [85, Y0 + 1, z, B.wool], [87, Y0 + 1, z, B.wool], [86, Y0 + 2, z, B.wool_y]); } return c; }, sun: [[95, 96], [96, 96], [97, 96], [98, 96], [99, 96], [100, 96], [95, 98], [96, 98], [97, 98], [98, 98], [99, 98], [100, 98]] },
+  { en: "I'm building a house today!", spot: [96.5, 91], cells: () => { const c = []; for (let y = 0; y < 3; y++) for (let x = 94; x <= 98; x++) for (let z = 84; z <= 88; z++) { if (!(x === 94 || x === 98 || z === 84 || z === 88)) continue; if (x === 96 && z === 88 && y < 2) continue; c.push([x, Y0 + y, z, (y === 1 && (((x === 94 || x === 98) && z === 86) || (z === 84 && x === 96))) ? B.glass : B.wood]); } c.push([96, Y0, 88, 'door']); for (let x = 93; x <= 99; x++) for (let z = 83; z <= 89; z++) c.push([x, Y0 + 3, z, B.brick]); c.push([95, Y0, 85, B.rug], [97, Y0, 85, B.flowerpot]); return c; } },
+  { en: "I'm making a pen for my sheep.", spot: [89.5, 97.5], cells: () => { const c = []; for (let x = 82; x <= 87; x++) for (let z = 95; z <= 99; z++) if (x === 82 || x === 87 || z === 95 || z === 99) c.push([x, Y0, z, x === 87 && z === 97 ? B.gate : B.fence]); return c; }, ani: [['sheep', 83.2, 86.8, 96.2, 98.8], ['sheep', 83.2, 86.8, 96.2, 98.8]] },
+  { en: "I'm planting flowers today!", spot: [96.5, 91.5], cells: () => [[94, Y0, 89, B.flowerpot], [95, Y0, 89, B.flowerpot], [97, Y0, 89, B.flowerpot], [98, Y0, 89, B.flowerpot]], sun: [[95, 97], [96, 97], [97, 97], [98, 97], [99, 97], [100, 97], [95, 99], [96, 99], [97, 99], [98, 99], [99, 99], [100, 99], [83, 91], [85, 91], [87, 91]] },
+  { en: "I'm building a well.", spot: [93.8, 93.8], cells: () => { const c = []; for (let x = 89; x <= 91; x++) for (let z = 89; z <= 91; z++) c.push([x, Y0, z, x === 90 && z === 90 ? B.water : B.cobble]); [[89, 89], [91, 89], [89, 91], [91, 91]].forEach(([x, z]) => c.push([x, Y0 + 1, z, B.fence], [x, Y0 + 2, z, B.fence])); for (let x = 89; x <= 91; x++) for (let z = 89; z <= 91; z++) c.push([x, Y0 + 3, z, B.wood]); return c; } },
+  { en: "I'm making a home for my chickens.", spot: [100.5, 93.5], cells: () => { const c = []; for (let x = 99; x <= 102; x++) for (let z = 88; z <= 91; z++) if (x === 99 || x === 102 || z === 88 || z === 91) c.push([x, Y0, z, x === 100 && z === 91 ? B.gate : B.fence]); return c; }, ani: [['chicken', 100.2, 101.8, 89.2, 90.8], ['chicken', 100.2, 101.8, 89.2, 90.8], ['chicken', 100.2, 101.8, 89.2, 90.8]] },
+  { en: "I'm putting up some lamps.", spot: [92.5, 88.2], cells: () => { const c = []; [[88, 93], [93, 90], [88, 84], [94, 94]].forEach(([x, z]) => c.push([x, Y0, z, B.fence], [x, Y0 + 1, z, B.fence], [x, Y0 + 2, z, B.torch])); return c; } },
+  { en: "Let's have a picnic!", spot: [90.5, 94.2], cells: () => { S.rot = S.rot || {}; S.rot[fkey(89, Y0, 96)] = 1; S.rot[fkey(91, Y0, 96)] = 3; return [[90, Y0, 96, B.dtable], [89, Y0, 96, B.chair], [91, Y0, 96, B.chair]]; } },
+  { en: "I'm building a big gate for our village!", spot: [84.5, 84.5], cells: () => { const xs = [80, 81, 82, 83, 84], top = Math.max(...xs.map(x => height(x, 82))) + 3, c = []; [80, 84].forEach(x => { for (let y = height(x, 82) + 1; y < top; y++) c.push([x, y, 82, B.wool_y]); }); xs.forEach(x => c.push([x, top, 82, x === 82 ? B.wool_r : B.wool_y])); return c; } }
+];
+const JDONE = 'Our village is finished! Thank you, Jio!';
+const HEARTS = [0, 3, 7, 12, 18];
+const jen = () => S.jen;
+const jHearts = () => HEARTS.filter(t => (jen().xp || 0) >= t).length;
+const jPlayDays = () => S.pdays || 0;
+const jReady = () => cnt().help >= R().sunHelp || jPlayDays() > R().sunDays;
+let jenSpeed = 1, jenA = null, jenLab = null, jenHeartLab = null, sunLab = null, jenBuild = null, jenT = 0, jenSayT = 0, jenBub = null, jenStuck = 0, jenOwnSet = new Set(), jenNear = false;
+const sunDecor = [], jenAni = [];
+function stageCells(i) { const out = []; JSTAGE[i].cells().forEach(q => { if (q[3] === 'door') { out.push([q[0], q[1], q[2], B.door], [q[0], q[1] + 1, q[2], B.doort]); } else out.push(q); }); return out.filter((q, k, a) => a.findIndex(o => o[0] === q[0] && o[1] === q[1] && o[2] === q[2]) === k).sort((a, b) => a[1] - b[1]); }
+const jenOwn = (x, y, z) => jenOwnSet.has(x + ',' + y + ',' + z);
+function placeJ(q) {
+  const [x, y, z, id] = q; if (get(x, y, z)) return false;
+  setBlock(x, y, z, id); jenOwnSet.add(x + ',' + y + ',' + z); return true;
+}
+function sunflower(x, z) {
+  const h = height(x, z); if (get(x, h + 1, z)) return;
+  const gp = new THREE.Group(), st = box(.08, .95, .08, lam(0x3F8A2A)); st.position.y = .48;
+  const lf = box(.3, .05, .12, lam(0x4FA03A)); lf.position.set(.1, .4, 0);
+  const hd = box(.5, .5, .08, lam(0xFFD21F)); hd.position.y = 1.05; const ct = box(.24, .24, .1, lam(0x6A4518)); ct.position.set(0, 1.05, .02);
+  gp.add(st, lf, hd, ct); gp.position.set(x + .5, h + 1, z + .5); gp.rotation.y = (Math.random() - .5) * .8; scene.add(gp); sunDecor.push(gp);
+}
+function jenDecor() {
+  sunDecor.forEach(m => scene.remove(m)); sunDecor.length = 0; jenAni.forEach(a => scene.remove(a.m)); jenAni.length = 0;
+  const n = jen().built;
+  for (let i = 0; i < Math.min(n, JSTAGE.length); i++) {
+    (JSTAGE[i].sun || []).forEach(([x, z]) => sunflower(x, z));
+    (JSTAGE[i].ani || []).forEach(([k, x0, x1, z0, z1]) => { const m = animalModel(k); m.position.set(x0 + Math.random() * (x1 - x0), Y0, z0 + Math.random() * (z1 - z0)); scene.add(m); jenAni.push({ m, x0, x1, z0, z1, t: 0, tx: null, tz: null }); });
+  }
+  if (jen().homeSun) for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, x = Math.round(CX + Math.cos(a) * 9), z = Math.round(CZ + 2 + Math.sin(a) * 9); if (pathDist(x, z) > 1.6) sunflower(x, z); }
+}
+function makeJenny() {
+  const root = new THREE.Group(), skin = lam(0xF6D2B0), hair = lam(0xC07A2A), dress = lam(0xFFD21F);
+  const face = faceTexture(P => { P('#F6D2B0', 0, 0, 16, 16); P('#C07A2A', 0, 0, 16, 4); P('#fff', 3, 7, 3, 3); P('#3A7AC0', 4, 8, 2, 2); P('#fff', 10, 7, 3, 3); P('#3A7AC0', 10, 8, 2, 2); P('#FF9AB0', 2, 11, 2, 1); P('#FF9AB0', 12, 11, 2, 1); P('#C0504A', 6, 12, 4, 1); P('#C0504A', 7, 13, 2, 1); });
+  const head = box(.5, .5, .5, [hair, hair, hair, skin, new THREE.MeshLambertMaterial({ map: face }), hair]); head.position.y = 1.5;
+  const pl = box(.16, .4, .16, hair); pl.position.set(-.33, 1.38, -.05); const pr = pl.clone(); pr.position.x = .33;
+  const bow = box(.22, .1, .1, lam(0xFF6FA0)); bow.position.set(0, 1.8, -.1);
+  const body = box(.46, .55, .3, dress); body.position.y = .98; const skirt = box(.6, .32, .42, dress); skirt.position.y = .6;
+  const al = box(.14, .5, .14, skin); al.geometry.translate(0, -.22, 0); al.position.set(-.31, 1.22, 0); const ar = al.clone(); ar.position.x = .31; root.userData.arm = ar;
+  const legs = box(.36, .44, .2, skin); legs.position.y = .22; const shoes = box(.4, .1, .26, lam(0xE5533D)); shoes.position.y = .05;
+  root.add(head, pl, pr, bow, body, skirt, al, ar, legs, shoes);
+  const mark = makeLabel('💬'); mark.position.set(0, 2.75, 0); mark.visible = false; root.add(mark); root.userData.mark = mark;
+  return root;
+}
+function jenLabels() {
+  if (jenLab) jenA.m.remove(jenLab); if (jenHeartLab) jenA.m.remove(jenHeartLab);
+  jenLab = makeLabel('친구 제니 Jenny'); jenLab.position.set(0, 2.15, 0); jenA.m.add(jenLab);
+  const h = jHearts(); jenHeartLab = makeLabel('💛'.repeat(h) + '🤍'.repeat(5 - h)); jenHeartLab.position.set(0, 2.5, 0); jenHeartLab.scale.multiplyScalar(.8); jenA.m.add(jenHeartLab);
+}
+function spawnJenny() {
+  if (jenA) return;
+  const m = makeJenny(); scene.add(m); m.traverse(o => o.userData.vill = 'jenny');
+  jenA = { v: JV, m, b: { pos: new THREE.Vector3(JV.x, Y0 + .01, JV.z), vel: new THREE.Vector3(), w: .28, h: 1.8, ground: false }, tgt: null, tt: 0 };
+  villagers.push(jenA); jenLabels();
+}
+function sunLabel() { if (sunLab) scene.remove(sunLab); sunLab = makeLabel(jen() ? '🌻 해바라기 마을' : '🌻 해바라기 마을 🔒'); sunLab.position.set(JC.x + .5, BASE + 7, JC.z + .5); scene.add(sunLab); }
+function initJenny() {
+  if (jen()) {
+    // 그동안 못 본 단계는 바로 지어 두고, 오늘 단계만 제니가 눈앞에서 지어요
+    jenDays();
+    for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => jenOwnSet.add(q[0] + ',' + q[1] + ',' + q[2]));
+    spawnJenny(); jenCatchUp(); jenDecor();
+  }
+  sunLabel();
+}
+function jenTarget() { return Math.min(JSTAGE.length - 1, (jen().pd || 1) - 1); }
+function jenDays() { const t = today(); if (jen().last !== t) { jen().last = t; jen().pd = (jen().pd || 0) + 1; g.save(); } }
+function jenCatchUp() {
+  const tg = jenTarget(); let ch = false;
+  while (jen().built < tg) { stageCells(jen().built).forEach(placeJ); jen().built++; jen().prog = 0; ch = true; }
+  if (ch) { g.save(); jenDecor(); }
+  jenBuild = jen().built <= tg && jen().built < JSTAGE.length ? stageCells(jen().built) : null;
+}
+function jenUnlock() {
+  if (jen()) return;
+  S.jen = { open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
+  stageCells(0).forEach(placeJ); S.jen.built = 1; g.save();
+  spawnJenny(); jenDecor(); sunLabel(); jenBuild = null;
+  S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
+  dogSay('누가 해바라기 마을로 이사 왔대! 따라와! 멍!');
+  setTimeout(() => giftReveal('🌻 해바라기 마을이 열렸어요!', [{ t: '새 친구가 이사 왔대요 👧' }, { t: `${S.dogName}가 길을 안내해요 🐶` }]), 600);
+}
+function jenWorld(dt) {
+  if (!worldOpen()) return;
+  const t = today(); if (S.pdLast !== t) { S.pdLast = t; S.pdays = (S.pdays || 0) + 1; g.save(); }
+  if (!jen()) { if (jReady()) jenUnlock(); return; }
+  if (jen().last !== t) { jenDays(); jenCatchUp(); }
+  for (const a of jenAni) {   // 제니네 동물: 우리 안에서 어슬렁
+    a.t -= dt; if (a.t <= 0) { a.t = 2 + Math.random() * 4; a.tx = a.x0 + Math.random() * (a.x1 - a.x0); a.tz = a.z0 + Math.random() * (a.z1 - a.z0); }
+    const dx = a.tx - a.m.position.x, dz = a.tz - a.m.position.z, d = Math.hypot(dx, dz);
+    if (d > .1) { a.m.position.x += dx / d * Math.min(d, .5 * dt); a.m.position.z += dz / d * Math.min(d, .5 * dt); a.m.rotation.y = Math.atan2(dx, dz); }
+  }
+  if (jenA && !jenNear && jenA.b.pos.distanceTo(P_.pos) < 10) { jenNear = true; if (!jen().met) dogSay('저기 새 친구가 있어! 톡 눌러 봐 👧'); }
+}
+function jenBubble(text) { if (jenBub) jenA.m.remove(jenBub); jenBub = makeLabel(text); jenBub.position.set(0, 2.95, 0); jenA.m.add(jenBub); jenSayT = 4.5; }
+function tickJenny(a, dt) {
+  const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
+  if (jenSayT > 0 && (jenSayT -= dt) <= 0 && jenBub) { a.m.remove(jenBub); jenBub = null; }
+  const arm = a.m.userData.arm; arm.rotation.x *= .85;
+  if (jenBuild && dp < 30 && !g.paused) {   // 🔨 짓는 중: 작업 자리로 가서 한 칸씩
+    const st = JSTAGE[jen().built], sp = st.spot, dx = sp[0] - a.b.pos.x, dz = sp[1] - a.b.pos.z, d = Math.hypot(dx, dz);
+    if (jen().said !== jen().built && dp < 16 && st.en) { jen().said = jen().built; g.save(); jspeak(st.en); jenBubble(st.en); }
+    if (d > .5) { a.b.vel.x = dx / d * 1.6; a.b.vel.z = dz / d * 1.6; a.m.rotation.y = Math.atan2(dx, dz); jenStuck += dt; if (jenStuck > 5) { a.b.pos.set(sp[0], height(Math.floor(sp[0]), Math.floor(sp[1])) + 1.01, sp[1]); jenStuck = 0; } }
+    else {
+      a.b.vel.x = a.b.vel.z = 0; jenStuck = 0; jenT -= dt;
+      if (jenT <= 0) {
+        jenT = .45 / jenSpeed; let q;
+        while ((q = jenBuild[jen().prog])) {
+          const [x, y, z] = q, pb = (b, w, h) => x + 1 > b.x - w && x < b.x + w && z + 1 > b.z - w && z < b.z + w && y + 1 > b.y && y < b.y + h;
+          if (pb(P_.pos, P_.w, P_.h)) { jenT = .6; break; }   // 지오가 서 있으면 기다려요
+          jen().prog++;
+          if (placeJ(q)) { a.m.rotation.y = Math.atan2(x + .5 - a.b.pos.x, z + .5 - a.b.pos.z); arm.rotation.x = -1.6; burst({ x, y, z }, q[3]); sfx('pop'); break; }
+        }
+        if (jen().prog >= jenBuild.length) {
+          jen().built++; jen().prog = 0; jenBuild = null; g.save(); jenDecor(); hearts(a, 6);
+          if (jen().built >= JSTAGE.length) setTimeout(() => { jspeak(JDONE); jenBubble(JDONE); }, 800);
+        } else g.save();
+      }
+    }
+  } else if (dp < 3.5 || g.paused) { a.b.vel.x = a.b.vel.z = 0; if (dp < 3.5) a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
+  else {
+    a.tt -= dt; if (a.tt <= 0) { a.tt = 3 + Math.random() * 4; const bx = JV.box; a.tgt = Math.random() < .4 ? null : [bx[0] + Math.random() * (bx[1] - bx[0]), bx[2] + Math.random() * (bx[3] - bx[2])]; }
+    if (a.tgt) { const dx = a.tgt[0] - a.b.pos.x, dz = a.tgt[1] - a.b.pos.z, d = Math.hypot(dx, dz); if (d > .3) { a.b.vel.x = dx / d * .9; a.b.vel.z = dz / d * .9; a.m.rotation.y = Math.atan2(dx, dz); } else { a.b.vel.x = a.b.vel.z = 0; a.tgt = null; } } else a.b.vel.x = a.b.vel.z = 0;
+  }
+  moveBody(a.b, dt); if (a.b.hitWall) { a.tgt = null; a.tt = 0; }
+  if (a.b.pos.y < -5 || collides(a.b.pos, a.b.w, a.b.h)) a.b.pos.set(JV.x, Y0 + .01, JV.z);
+  a.m.position.copy(a.b.pos);
+  a.m.userData.mark.visible = jen().talk !== today();
+}
+// 🗣 대화: 제니가 말하면 → 대답 카드 고르기 → 소리 내어 말하기 → 제니가 대답
+const J_GREET = ['Hi Jio! How are you doing?', 'Good to see you, Jio! How are you today?', "Hey Jio! How's it going?"];
+const C_GREET = [{ en: "I'm good, thanks!", r: "That's great!" }, { en: "I'm great! How about you?", r: "I'm great too, thanks for asking!" }, { en: "I'm a little tired.", r: "Oh no! Let's take it easy today." }];
+const J_TOPIC = [
+  { lv: 1, j: "What's your favorite food?", c: ['I like bread.', 'I like apples.', 'I like cake.'], r: 'Yum! I like that too!' },
+  { lv: 1, j: "What's your favorite color?", c: ['I like pink.', 'I like blue.', 'I like purple.'], r: 'My favorite color is yellow, like sunflowers!' },
+  { lv: 1, j: 'Do you like animals?', c: ['Yes, I love dogs!', 'Yes, I like cats.', 'I like pigs.'], r: 'Me too! I have two sheep.' },
+  { lv: 2, j: 'What did you do today?', c: ['I went to school.', 'I studied English.', 'I played with my dog.'], r: 'Sounds fun!' },
+  { lv: 2, j: 'What are you building these days?', c: ["I'm building a house.", "I'm building a fence.", "I'm making a farm."], r: "Wow, that's so cool!" },
+  { lv: 3, j: 'What do you want to do tomorrow?', c: ['I want to plant flowers.', 'I want to build a house.', 'I want to play with you.'], r: "Let's do it together!" },
+  { lv: 3, j: 'Do you like winter?', c: ['Yes, I love snow!', "No, it's too cold.", 'I like summer more.'], r: 'I like spring. Flowers bloom in spring!' },
+  { lv: 4, j: 'Can you help me with my garden?', c: ['Sure, I can help!', 'Of course!'], r: "Thank you! You're so kind." }
+];
+const J_BYE = { j: 'See you tomorrow, Jio!', cards: [{ en: 'See you tomorrow!' }, { en: 'Bye, Jenny!' }] };
+const J_INTRO = [
+  { j: "Hi! I'm Jenny. I just moved here. What's your name?", cards: [{ en: "I'm Jio. Nice to meet you!", r: 'Nice to meet you too, Jio!' }, { en: 'Hi Jenny! My name is Jio.', r: 'Nice to meet you too, Jio!' }] },
+  { j: 'I love flowers and animals. Do you want to be friends?', cards: [{ en: 'Yes! Let\'s be friends!', r: 'Yay! We are friends now!' }, { en: 'Sure! I love animals too.', r: 'Yay! We are friends now!' }] }
+];
+const J_EVENT = {
+  2: { j: "I'm so happy we're friends!", cards: [{ en: 'Me too!' }], gift: () => { g.give('cookie', 4); return [{ t: '쿠키 4', img: g.img('cookie') }]; } },
+  3: { j: "This is for you. It's my favorite flowerpot!", cards: [{ en: 'Thank you so much!' }], gift: () => { g.give('flowerpot', 2); return [{ t: '화분 2', img: g.img('flowerpot') }]; } },
+  4: { j: "Let's plant flowers together!", cards: [{ en: "Okay, let's go!" }, { en: 'Sounds great!' }], gift: () => { jen().homeSun = 1; jenDecor(); return [{ t: '🌻 지오 집터에 해바라기가 피었어요!' }]; } },
+  5: { j: "You're my best friend, Jio!", cards: [{ en: "You're my best friend too!" }], gift: () => { g.give('diamond', 3); g.give('emerald', 5); const w = g.giveWear && g.giveWear(); return [{ t: '💛 단짝 친구 배지!' }, { t: '다이아 3', img: g.img('diamond') }, { t: '에메랄드 5', img: g.img('emerald') }].concat(w ? [{ t: `${S.dogName} 옷: ${w}` }] : []); } }
+};
+const jTop = () => `<div class="h2">👧 Jenny <span style="font-size:18px">${'💛'.repeat(jHearts())}${'🤍'.repeat(5 - jHearts())}</span></div>`;
+function jenConvo(turns, done) {
+  let i = 0, passes = 0;
+  const choose = () => {
+    const t = turns[i]; if (!t) return done(passes);
+    jspeak(t.j); jenBubble(t.j);
+    g.openModal(`<button class="bk close" data-c="1">✕</button>${jTop()}
+      <div class="en" style="font-size:26px">"${g.esc(t.j)}"</div>
+      <div class="row"><button class="bk" id="jHear">🔊 다시 듣기</button></div>
+      <p class="note">🗣 대답을 하나 골라서 소리 내어 말해요</p>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${t.cards.map((c, k) => `<button class="bk" data-jc="${k}" style="font:700 22px 'Gowun Dodum',sans-serif;min-width:260px">${g.esc(c.en)}</button>`).join('')}</div>`);
+    document.querySelector('#box [data-c]').onclick = () => { g.closeModal(); done(passes); };
+    $('#jHear').onclick = () => jspeak(t.j);
+    document.querySelectorAll('#box [data-jc]').forEach(b => b.onclick = () => speakCard(t.cards[+b.dataset.jc]));
+  };
+  const speakCard = c => {
+    g.openModal(`${jTop()}<div id="jcBox"></div>`);
+    g.sayBox($('#jcBox'), { en: c.en, ko: '', pron: '', id: 'jenny' }, {
+      free: true, nextLabel: '◀ 다른 대답', skip: choose,
+      pass: () => {
+        passes++; const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); hud();
+        if (!c.r) { i++; return choose(); }
+        jspeak(c.r); jenBubble(c.r); hearts(jenA, 3);
+        g.openModal(`${jTop()}<div class="en" style="font-size:26px">"${g.esc(c.r)}"</div>
+          <div class="row"><button class="bk" id="jHear">🔊 다시 듣기</button></div>
+          <div class="nav"><button class="bk" id="jPrev">◀ 이전</button><button class="bk g" id="jNext">다음 ▶</button></div>`);
+        $('#jHear').onclick = () => jspeak(c.r); $('#jPrev').onclick = choose; $('#jNext').onclick = () => { i++; choose(); };
+      }
+    });
+  };
+  choose();
+}
+function jenXP(kind) {
+  const t = today(), J = jen(); if (J[kind] === t) return; J[kind] = t;
+  const h0 = jHearts(); J.xp = (J.xp || 0) + 1; g.save(); jenLabels(); hearts(jenA, 6);
+  if (jHearts() > h0) g.toast(`💛 제니와 더 친해졌어요! 하트 ${jHearts()}개`);
+}
+function talkJenny(a) {
+  const J = jen(), t = today();
+  if (!J.met) return jenConvo(J_INTRO, p => { if (p) { J.met = 1; J.lv = 1; jenXP('talk'); g.toast('👧 제니와 친구가 됐어요! 💛'); } jenMenu(a); });
+  if ((J.lv || 1) < jHearts()) { const lv = (J.lv || 1) + 1, ev = J_EVENT[lv]; return jenConvo([ev], p => { if (!p) return; J.lv = lv; g.save(); jenLabels(); giftReveal(`💛 제니 하트 ${lv}개!`, ev.gift(), () => jenMenu(a)); paintHot(); }); }
+  if (J.talk !== t) {
+    const tops = J_TOPIC.filter(q => q.lv <= jHearts()), tp = tops[(J.ti || 0) % tops.length];
+    const turns = [{ j: J_GREET[Math.floor(Math.random() * J_GREET.length)], cards: C_GREET }, { j: tp.j, cards: tp.c.map(en => ({ en, r: tp.r })) }, J_BYE];
+    return jenConvo(turns, p => { if (p) { J.ti = (J.ti || 0) + 1; jenXP('talk'); } jenMenu(a); });
+  }
+  jenMenu(a);
+}
+function jenMenu(a) {
+  const nx = HEARTS[jHearts()], foods = Object.keys(FOOD).filter(k => S.inv[k] > 0);
+  g.openModal(`<button class="bk close" data-c="1">✕</button>${jTop()}
+    <p class="note">${nx != null ? `다음 하트까지 💛 ${nx - (jen().xp || 0)} · 하루에 대화·부탁·선물 한 번씩 하트가 차요` : '제니와 단짝 친구예요! 💛'}</p>
+    <div class="row"><button class="bk g" id="jTalk">🗣 이야기하기</button><button class="bk y" id="jHelp">🤝 제니 부탁</button><button class="bk" id="jGift">🎁 선물하기</button></div>
+    <div id="jGifts"></div><div class="row"><button class="bk" id="jBye">👋 안녕</button></div>`);
+  const close = () => g.closeModal();
+  document.querySelector('#box [data-c]').onclick = close; $('#jBye').onclick = close;
+  $('#jTalk').onclick = () => { if (jen().talk === today()) { const tops = J_TOPIC.filter(q => q.lv <= jHearts()), tp = g.shuf(tops)[0]; jenConvo([{ j: tp.j, cards: tp.c.map(en => ({ en, r: tp.r })) }], () => jenMenu(a)); } else talkJenny(a); };
+  $('#jHelp').onclick = () => talkVillager(a);
+  $('#jGift').onclick = () => {
+    $('#jGifts').innerHTML = foods.length ? `<p class="note">제니에게 줄 음식을 골라요</p><div class="row">${foods.map(k => `<button class="bk" data-jg="${k}" style="min-height:56px"><img src="${g.img(k)}" style="width:36px;height:36px;image-rendering:pixelated;vertical-align:middle"> ${S.inv[k]}</button>`).join('')}</div>` : '<p class="note">가방에 음식이 없어요 🍎</p>';
+    document.querySelectorAll('#box [data-jg]').forEach(b => b.onclick = () => { const k = b.dataset.jg; S.inv[k]--; g.save(); paintHot(); close(); jspeak('Wow, thank you so much!'); jenBubble('Wow, thank you so much! 💕'); jenXP('gift'); });
   };
 }
 
@@ -1658,18 +1893,18 @@ function mapMenu() {
   const txt = (t, x, z) => { x2.strokeText(t, x * P, z * P); x2.fillStyle = '#2B2118'; x2.fillText(t, x * P, z * P); };
   ZONES.forEach(zn => txt(zn.name, zn.x, zn.z - 2));
   if (CAVE.entrance) txt('⛏ 동굴', CAVE.entrance[0], CAVE.entrance[2] - 2);
-  villagers.forEach(a => txt('🧑', a.b.pos.x, a.b.pos.z + 1));
+  villagers.forEach(a => txt(a.v.id === 'jenny' ? '👧' : '🧑', a.b.pos.x, a.b.pos.z + 1));
   x2.fillStyle = '#E5533D'; x2.beginPath(); x2.arc(P_.pos.x * P, P_.pos.z * P, 7, 0, 7); x2.fill(); x2.strokeStyle = '#111'; x2.lineWidth = 2; x2.stroke();
   x2.beginPath(); x2.moveTo(P_.pos.x * P, P_.pos.z * P); x2.lineTo((P_.pos.x - Math.sin(yaw) * 5) * P, (P_.pos.z - Math.cos(yaw) * 5) * P); x2.strokeStyle = '#E5533D'; x2.lineWidth = 3; x2.stroke();
   x2.font = 'bold 13px Jua, sans-serif'; x2.lineWidth = 4; x2.strokeStyle = '#fff'; x2.strokeText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11); x2.fillStyle = '#E5533D'; x2.fillText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11);
-  const dests = ZONES.map(zn => ({ name: zn.name, x: zn.x, z: zn.z })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
+  const dests = ZONES.map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗺 지오월드 지도</div>
     <img src="${cv.toDataURL()}" style="width:100%;max-width:420px;border:4px solid #111;image-rendering:pixelated;display:block;margin:0 auto">
     <p class="note">빨간 점이 지오예요. 가고 싶은 곳을 누르면 ${g.esc(S.dogName)}가 앞장서서 길을 안내해요 🐶</p>
     <div class="row">${dests.map((d, i) => `<button class="bk ${S.guide && S.guide.name === d.name ? 'y' : ''}" data-gd="${i}" style="font-size:16px;min-height:44px;padding:4px 10px">${d.name}</button>`).join('')}</div>
     ${S.guide ? '<div class="row"><button class="bk r" id="gdX">길 안내 그만</button></div>' : ''}`);
   document.querySelector('#box [data-c]').onclick = () => g.closeModal();
-  document.querySelectorAll('#box [data-gd]').forEach(b => b.onclick = () => { const d = dests[+b.dataset.gd]; S.guide = d; g.save(); g.closeModal(); hud(); dogSay(`${d.name}? 따라와! 멍!`); });
+  document.querySelectorAll('#box [data-gd]').forEach(b => b.onclick = () => { const d = dests[+b.dataset.gd]; if (d.lock) { const n = Math.max(0, R().sunHelp - cnt().help); return g.toast(`🔒 마을 사람 부탁을 ${n}번 더 들어주면 열려요!`); } S.guide = d; g.save(); g.closeModal(); hud(); dogSay(`${d.name}? 따라와! 멍!`); });
   if ($('#gdX')) $('#gdX').onclick = () => { S.guide = null; g.save(); g.closeModal(); hud(); };
 }
 function guideText() { if (!S.guide) return ''; const d = Math.round(Math.hypot(S.guide.x - P_.pos.x, S.guide.z - P_.pos.z)); return `🐶 ${S.dogName}를 따라가요 → ${S.guide.name} (${d}걸음)`; }
@@ -1845,7 +2080,7 @@ function loop() {
   if (dd > 12 || D_.pos.y < P_.pos.y - 4) { D_.pos.set(P_.pos.x - 1, P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -1884,5 +2119,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
