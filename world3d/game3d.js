@@ -4,10 +4,11 @@ const g = window.G, E = g.E, $ = s => document.querySelector(s);
 
 // ───────── 블록 ─────────
 const SX = 56, SZ = 56, SY = 26, CH = 14;
-const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25 };
+const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25, gate: 26, gateo: 27 };
 const BN = Object.fromEntries(Object.entries(B).map(([k, v]) => [v, k]));
-const NAMEKO = { grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대', fence: '울타리', farmland: '밭', pot: '요리 냄비' };
-const TRANS = new Set([B.glass, B.leaves, B.fence, B.water]);
+const NAMEKO = { grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대', fence: '울타리', farmland: '밭', pot: '요리 냄비', gate: '울타리 문', gateo: '울타리 문' };
+const TRANS = new Set([B.glass, B.leaves, B.fence, B.water, B.gate, B.gateo]);
+const FENCEY = new Set([B.fence, B.gate, B.gateo]);   // 울타리·문은 블록 대신 기둥·가로대 모델로 그려요
 // 아틀라스: 텍스처 목록
 const TEXK = ['grasstop', 'grass', 'dirt', 'stone', 'bedrock', 'log', 'logtop', 'leaves', 'wood', 'cobble', 'brick', 'glass', 'furnace', 'tabletop', 'ore_diamond', 'sand', 'copper', 'iron', 'gold', 'diamond', 'emerald', 'train', 'wool', 'fence', 'fencetop', 'farmland', 'water', 'pottop', 'potside'];
 const TX = Object.fromEntries(TEXK.map((k, i) => [k, i]));
@@ -15,7 +16,7 @@ const TX = Object.fromEntries(TEXK.map((k, i) => [k, i]));
 const FACES = {
   [B.grass]: ['grasstop', 'grass', 'dirt'], [B.dirt]: ['dirt'], [B.stone]: ['stone'], [B.bedrock]: ['bedrock'], [B.log]: ['logtop', 'log', 'logtop'], [B.leaves]: ['leaves'],
   [B.wood]: ['wood'], [B.cobble]: ['cobble'], [B.brick]: ['brick'], [B.glass]: ['glass'], [B.furnace]: ['cobble', 'furnace', 'cobble'], [B.table]: ['tabletop', 'wood', 'wood'],
-  [B.ore]: ['ore_diamond'], [B.sand]: ['sand'], [B.copper]: ['copper'], [B.iron]: ['iron'], [B.gold]: ['gold'], [B.diamond]: ['diamond'], [B.emerald]: ['emerald'], [B.train]: ['train', 'brick', 'brick'], [B.wool]: ['wool'], [B.fence]: ['fencetop', 'fence', 'fencetop'], [B.farmland]: ['farmland', 'dirt', 'dirt'], [B.water]: ['water'], [B.pot]: ['pottop', 'potside', 'potside']
+  [B.ore]: ['ore_diamond'], [B.sand]: ['sand'], [B.copper]: ['copper'], [B.iron]: ['iron'], [B.gold]: ['gold'], [B.diamond]: ['diamond'], [B.emerald]: ['emerald'], [B.train]: ['train', 'brick', 'brick'], [B.wool]: ['wool'], [B.fence]: ['fencetop', 'fence', 'fencetop'], [B.gate]: ['fence'], [B.gateo]: ['fence'], [B.farmland]: ['farmland', 'dirt', 'dirt'], [B.water]: ['water'], [B.pot]: ['pottop', 'potside', 'potside']
 };
 const faceTex = (id, f) => { const a = FACES[id]; return TX[a.length === 1 ? a[0] : f === 'top' ? a[0] : f === 'bottom' ? a[2] : a[1]]; };
 function extraCanvas(k) {
@@ -72,7 +73,7 @@ function generate() {
   // 저장된 변경 적용
   Object.entries(g.S.vox3d || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
-function setBlock(x, y, z, v) { setRaw(x, y, z, v); if (!g.S.vox3d) g.S.vox3d = {}; g.S.vox3d[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
+function setBlock(x, y, z, v) { if (FENCEY.has(get(x, y, z)) || FENCEY.has(v)) fenceDirty = true; setRaw(x, y, z, v); if (!g.S.vox3d) g.S.vox3d = {}; g.S.vox3d[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
 
 // ───────── 메쉬 (보이는 면만) ─────────
 const DIRS = [
@@ -86,7 +87,7 @@ function buildChunk(cx, cz) {
   const key = cx + ',' + cz; if (chunks[key]) { chunks[key].forEach(m => { scene.remove(m); m.geometry.dispose(); }); }
   const geo = [[], []].map(() => ({ p: [], u: [], c: [], i: [] }));
   for (let y = 0; y < SY; y++) for (let z = cz * CH; z < Math.min(SZ, cz * CH + CH); z++) for (let x = cx * CH; x < Math.min(SX, cx * CH + CH); x++) {
-    const id = get(x, y, z); if (!id) continue;
+    const id = get(x, y, z); if (!id || FENCEY.has(id)) continue;
     const tr = (id === B.glass || id === B.water) ? 1 : 0, G_ = geo[tr];
     for (const d of DIRS) {
       const nb = get(x + d.n[0], y + d.n[1], z + d.n[2]);
@@ -105,6 +106,7 @@ function buildChunk(cx, cz) {
   });
 }
 const dirtySet = new Set();
+let fenceDirty = true;
 function dirty(x, z) { const a = Math.floor(x / CH), b = Math.floor(z / CH); dirtySet.add(a + ',' + b); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { const c = Math.floor((x + dx) / CH), d = Math.floor((z + dz) / CH); if (c >= 0 && d >= 0) dirtySet.add(c + ',' + d); }); }
 
 // ───────── 캐릭터 (지오 · 룽지 · 코치) ─────────
@@ -155,8 +157,10 @@ function makeLabel(text) {
 }
 
 // ───────── 물리 ─────────
-const solid = id => !!id && id !== B.water;
-function collides(p, w, h) { const x0 = Math.floor(p.x - w), x1 = Math.floor(p.x + w), y0 = Math.floor(p.y), y1 = Math.floor(p.y + h), z0 = Math.floor(p.z - w), z1 = Math.floor(p.z + w); for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (solid(get(x, y, z))) return true; return false; }
+const solid = id => !!id && id !== B.water && id !== B.gateo;
+function collides(p, w, h) { const x0 = Math.floor(p.x - w), x1 = Math.floor(p.x + w), y0 = Math.floor(p.y), y1 = Math.floor(p.y + h), z0 = Math.floor(p.z - w), z1 = Math.floor(p.z + w); for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (solid(get(x, y, z)) || (fenceHi(get(x, y - 1, z)) && p.y < y + .5)) return true; return false; }
+// 울타리·닫힌 문은 1.5칸 높이라 동물도 지오도 못 넘어요
+const fenceHi = id => id === B.fence || id === B.gate;
 function moveBody(b, dt) {
   b.vel.y -= 25 * dt; if (b.vel.y < -30) b.vel.y = -30;
   b.ground = false; b.hitWall = false;
@@ -171,6 +175,7 @@ const S = g.S, R = () => g.R(), FOOD = g.FOOD;
 if (!S.energy && S.energy !== 0) S.energy = 60;
 if (S.hunger == null) S.hunger = 10;
 if (!S.starter3d) { S.starter3d = 1; g.give('wheat', 6); g.give('carrot', 3); g.give('seeds', 6); g.give('apple', 3); g.give('fence', 8); g.save(); }
+if (!S.starter3d3) { S.starter3d3 = 1; g.give('gate', 1); g.save(); }
 if (!S.starter3d2) { S.starter3d2 = 1; g.give('beet_seeds', 3); g.give('pumpkin_seeds', 2); g.give('melon_seeds', 2); g.give('potato', 2); g.save(); }
 const today = () => g.dkey();
 let renderer, camera, girl, dog, coach, sun, clock = new THREE.Clock();
@@ -198,7 +203,7 @@ function init() {
   applyWear();
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
-  initAnimals(); initCrops();
+  initAnimals(); initCrops(); scene.add(fenceGroup); rebuildFences();
   controls(); hud(); paintHot();
   g.onEarn = () => {
     S.energy = Math.min(R().energyCap, (S.energy || 0) + R().energyPer);
@@ -326,6 +331,7 @@ function pillar(k, rescue) {
   const x = Math.floor(P_.pos.x), y = Math.floor(P_.pos.y + .05), z = Math.floor(P_.pos.z);
   if (S.energy <= 0 && !rescue) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
   if (get(x, y, z) || solid(get(x, y + 2, z))) return say('위가 막혀 있어!');
+  if (animalIn(x, y, z)) return say('동물이 밑에 있어!');
   P_.pos.set(x + .5, y + 1.01, z + .5); P_.vel.set(0, 0, 0);
   S.inv[k]--; if (!rescue) S.energy--; setBlock(x, y, z, B[k]); swing(); hud(); paintHot(); say(rescue ? `${g.ITEMS[k] || k} 쌓고 올라왔어! ⬆ 한 번 더!` : '한 칸 올라왔어! ⬆');
 }
@@ -373,6 +379,7 @@ function action(sx, sy, hold) {
   if (h.id === B.train) return openTraining();
   if (h.dist > 6.5) return say('조금 더 가까이 가자!');
   if (h.id === B.pot) return potMenu();
+  if ((h.id === B.gate || h.id === B.gateo) && !hold) return toggleGate(h);
   if (h.id === B.furnace) return furnaceMenu(h);
   if (h.id === B.table) return tableMenu();
   if (h.id === B.ore) return missionThen('💎 광석 캐기', pct => reward(h, g.shuf(['gold', 'diamond', 'emerald', 'iron', 'copper'])[0], pct));
@@ -384,7 +391,7 @@ function action(sx, sy, hold) {
     const hard = [B.stone, B.cobble, B.brick, B.copper, B.iron, B.gold, B.diamond, B.emerald].includes(h.id);
     if (hard && !(S.tools && S.tools.pick)) return say('돌은 곡괭이가 있어야 캘 수 있어! 제작대에서 만들어요');
     setBlock(h.x, h.y, h.z, B.air); S.energy--;
-    const item = (h.id === B.grass || h.id === B.farmland) ? 'dirt' : h.id === B.stone ? 'cobble' : BN[h.id]; g.give(item);
+    const item = (h.id === B.gate || h.id === B.gateo) ? 'gate' : (h.id === B.grass || h.id === B.farmland) ? 'dirt' : h.id === B.stone ? 'cobble' : BN[h.id]; g.give(item);
     if (h.id === B.grass || h.id === B.dirt) { const r = Math.random(), f = [[.3, 'seeds'], [.37, 'carrot'], [.44, 'potato'], [.49, 'beet_seeds'], [.52, 'pumpkin_seeds'], [.55, 'melon_seeds']].find(([p]) => r < p); if (f) { g.give(f[1]); say(`${g.ITEMS[f[1]]} 발견!`); } }
     if (h.id === B.leaves && Math.random() < .2) { g.give('apple'); say('사과 발견! 🍎'); }
     g.save(); swing(); burst(h, h.id); hud(); paintHot();
@@ -393,6 +400,7 @@ function action(sx, sy, hold) {
     if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
     const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
     if (get(x, y, z)) return;
+    if (animalIn(x, y, z)) return say('동물이 있는 곳엔 놓을 수 없어요!');
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
     if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
     S.inv[held]--; S.energy--; setBlock(x, y, z, B[held]); swing(); hud(); paintHot();
@@ -478,6 +486,7 @@ function tableMenu() {
   const tools = Object.keys(g.TOOLS).filter(t => T_[t] < 5).map(t => { const n = T_[t] + 1, need = { [MAT[n]]: HEAD[t] }; if (n > 1) need.wood = (need.wood || 0) + 2; return { name: `${g.TIERN[n]} ${g.TOOLS[t]}`, img: g.toolImg(t, n), need, give: () => { T_[t] = n; } }; });
   const items = [
     { id: 'fence', name: '울타리 ×4', need: { wood: 2 }, give: () => g.give('fence', 4) },
+    { id: 'gate', name: '울타리 문', need: { wood: 4 }, give: () => g.give('gate', 1) },
     { id: 'bread', name: '빵', need: { wheat: 3 }, give: () => g.give('bread', 1) },
     { id: 'cookie', name: '쿠키 ×4', need: { wheat: 2, egg: 1 }, give: () => g.give('cookie', 4) },
     { id: 'cake', name: '케이크', need: { milk: 2, wheat: 3, egg: 1 }, give: () => g.give('cake', 1) },
@@ -570,7 +579,7 @@ function penOf(a) {
   while (q.length) {
     const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k)) continue;
     if (x < 0 || z < 0 || x >= SX || z >= SZ) return null;
-    const id = get(x, y, z); if (solid(id)) { if (id === B.fence) fence = true; continue; }
+    const id = get(x, y, z); if (solid(id)) { if (!seen.size) return null; if (id === B.fence || id === B.gate) fence = true; continue; }
     seen.add(k); if (seen.size > 120) return null;
     if (!minK || k < minK) minK = k;
     q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
@@ -666,6 +675,7 @@ function tickAnimals(dt) {
     a.m.userData.legs.forEach((l, i) => l.rotation.x = (i === 0 || i === 3) ? sw : -sw);
     if (d.k === 'chicken' && mv < .2) a.m.userData.head.rotation.x = Math.sin(performance.now() / 300 + a.walk) > .7 ? .4 : 0;
     // 야생 동물이 울타리 우리에 들어오면 지오 동물!
+    if (checkPen) unstick(a);
     if (checkPen && !d.mine) {
       const pen = penOf(a);
       if (pen) {
@@ -676,6 +686,51 @@ function tickAnimals(dt) {
       }
     }
     if (!d.mine && dp < 6 && !S.seen.wild && worldOpen()) { S.seen.wild = 1; dogSay(`${sp.ko}다! ${g.ITEMS[sp.food[0]]}을 들고 가면 따라와!`); }
+  }
+}
+
+
+// ───────── 울타리 · 울타리 문 (마인크래프트처럼 기둥 + 가로대, 옆과 자동 연결) ─────────
+const fenceGroup = new THREE.Group();
+const woodM = new THREE.MeshLambertMaterial({ color: 0xB08048 }), woodD = new THREE.MeshLambertMaterial({ color: 0x8A6234 });
+const connects = id => FENCEY.has(id) || (solid(id) && !TRANS.has(id) && id !== B.pot && id !== B.train);
+function addBox(w, h, d, x, y, z, m) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); fenceGroup.add(b); }
+function rebuildFences() {
+  fenceDirty = false;
+  fenceGroup.children.slice().forEach(c => { fenceGroup.remove(c); c.geometry.dispose(); });
+  for (let y = 0; y < SY; y++) for (let z = 0; z < SZ; z++) for (let x = 0; x < SX; x++) {
+    const id = get(x, y, z); if (!FENCEY.has(id)) continue;
+    const cx = x + .5, cz = z + .5, nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => connects(get(x + a, y, z + b)));
+    if (id === B.fence) {
+      addBox(.25, 1, .25, cx, y + .5, cz, woodM);
+      nb.forEach((on, i) => { if (!on) return; const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]][i];
+        [.4, .78].forEach(h => addBox(a ? .5 : .12, .16, b ? .5 : .12, cx + a * .25, y + h, cz + b * .25, woodD)); });
+    } else {
+      const alongX = nb[0] || nb[1] || !(nb[2] || nb[3]);   // 문이 놓인 방향 (옆 울타리 쪽)
+      const end = (o, h) => alongX ? addBox(.12, h, .12, cx + o, y + h / 2 + .2, cz, woodM) : addBox(.12, h, .12, cx, y + h / 2 + .2, cz + o, woodM);
+      end(-.44, .8); end(.44, .8);
+      if (id === B.gate) {
+        [.42, .78].forEach(h => alongX ? addBox(.8, .14, .1, cx, y + h, cz, woodD) : addBox(.1, .14, .8, cx, y + h, cz, woodD));
+        alongX ? addBox(.1, .5, .1, cx, y + .6, cz, woodD) : addBox(.1, .5, .1, cx, y + .6, cz, woodD);
+      } else {   // 열린 문: 양쪽으로 접혀 있어요
+        [-1, 1].forEach(sd => [.42, .78].forEach(h => alongX ? addBox(.1, .14, .4, cx + sd * .44, y + h, cz + .22, woodD) : addBox(.4, .14, .1, cx + .22, y + h, cz + sd * .44, woodD)));
+      }
+    }
+  }
+}
+function toggleGate(h) {
+  const open = h.id === B.gate; setBlock(h.x, h.y, h.z, open ? B.gateo : B.gate); swing();
+  say(open ? '문을 열었어! 🚪' : '문을 닫았어!');
+  if (open && !S.seen.gate) { S.seen.gate = 1; dogSay('동물을 데리고 들어간 다음 문을 꼭 닫아 줘!'); }
+}
+const animalIn = (x, y, z) => animals.some(a => { const p = a.b.pos, w = a.b.w; return p.x + w > x && p.x - w < x + 1 && p.z + w > z && p.z - w < z + 1 && p.y + a.b.h > y && p.y < y + 1; });
+// 블록 안에 끼인 동물은 옆 빈칸으로 빼 줘요
+function unstick(a) {
+  if (!collides(a.b.pos, a.b.w, a.b.h)) return;
+  const x0 = Math.floor(a.b.pos.x), y0 = Math.floor(a.b.pos.y + .05), z0 = Math.floor(a.b.pos.z);
+  for (let r = 1; r <= 3; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) for (const dy of [0, 1, -1]) {
+    const x = x0 + dx, y = y0 + dy, z = z0 + dz;
+    if (!solid(get(x, y, z)) && !solid(get(x, y + 1, z)) && !fenceHi(get(x, y - 1, z)) && solid(get(x, y - 1, z))) { a.b.pos.set(x + .5, y + .01, z + .5); a.b.vel.set(0, 0, 0); return; }
   }
 }
 
@@ -950,7 +1005,8 @@ function paintHot() {
   if (!ks.includes(sel)) sel = ks[0] || null;
   $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(); $('#kJ').textContent = hb && B[hb] ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = hb && B[hb] ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
   $('#hot').innerHTML = ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)})"><b>${k === 'hoe' ? '' : S.inv[k]}</b></button>`).join('') : '<span style="color:#fff;font:400 14px Jua;padding:6px">가방이 비었어요</span>';
-  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k === 'hoe') say('괭이: 잔디나 흙을 눌러 밭을 갈아요'); else if (mode === 'place' && SEED2CROP[k] && !FOOD[k]) say(`${g.ITEMS[k]}: 밭을 눌러서 심어요`); else if (mode === 'place' && (k === 'bucket' || k === 'water_bucket')) say(k === 'bucket' ? '양동이: 연못 물을 눌러 떠요' : '물 양동이: 붓고 싶은 곳을 눌러요'); else if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.ITEMS[k]}을 들었어요! 동물에게 가 봐요`); });
+  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k === 'fence' && !S.seen.fenceTip) { S.seen.fenceTip = 1; dogSay('울타리로 빙 둘러 막고, 울타리 문을 하나 달아 줘!'); }
+    if (mode === 'place' && k === 'hoe') say('괭이: 잔디나 흙을 눌러 밭을 갈아요'); else if (mode === 'place' && SEED2CROP[k] && !FOOD[k]) say(`${g.ITEMS[k]}: 밭을 눌러서 심어요`); else if (mode === 'place' && (k === 'bucket' || k === 'water_bucket')) say(k === 'bucket' ? '양동이: 연못 물을 눌러 떠요' : '물 양동이: 붓고 싶은 곳을 눌러요'); else if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.ITEMS[k]}을 들었어요! 동물에게 가 봐요`); });
 }
 
 // ── 매 프레임 ──
@@ -981,7 +1037,7 @@ function loop() {
   if (dd > 12 || D_.pos.y < P_.pos.y - 4) { D_.pos.set(P_.pos.x - 1, P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt);
+  tickAnimals(dt); tickCrops(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb]) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb]))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -1003,5 +1059,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
