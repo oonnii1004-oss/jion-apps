@@ -54,6 +54,11 @@ function canvas16(kind) {
     case 'egg': g.fillStyle = '#F4EEDC'; g.fillRect(5, 3, 6, 11); g.fillRect(4, 5, 8, 8); g.fillStyle = '#E2D8C0'; g.fillRect(9, 9, 2, 4); break;
     case 'milk': g.fillStyle = '#9A9A9A'; g.fillRect(3, 4, 10, 11); g.fillStyle = '#FFFFFF'; g.fillRect(4, 5, 8, 4); g.fillStyle = '#6A6A6A'; g.fillRect(2, 3, 12, 2); break;
     case 'wool': noise(['#FFFFFF', '#F2F2F2', '#E6E6E6']); break;
+    case 'wool_r': noise(['#D9302A', '#C42520', '#E5453D']); break;
+    case 'wool_o': noise(['#F28A1E', '#E07A10', '#FF9F3A']); break;
+    case 'wool_y': noise(['#F2D230', '#E8C41A', '#FFE14D']); break;
+    case 'wool_g': noise(['#5A9A3A', '#4A8A2A', '#6CB04A']); break;
+    case 'wool_b': noise(['#2E7BB0', '#2468A0', '#3F8FD0']); break;
     case 'bread': g.fillStyle = '#B8742A'; g.fillRect(2, 6, 12, 7); g.fillRect(3, 5, 10, 1); g.fillStyle = '#E0A060'; g.fillRect(4, 7, 2, 1); g.fillRect(8, 7, 2, 1); g.fillRect(11, 8, 1, 1); break;
     case 'heart': g.fillStyle = '#FF4D6D'; g.fillRect(2, 4, 5, 5); g.fillRect(9, 4, 5, 5); g.fillRect(3, 8, 10, 3); g.fillRect(5, 11, 6, 2); g.fillRect(7, 13, 2, 1); break;
     case 'chest': noise(['#A9793F', '#9A6634']); g.fillStyle = '#5E3B1A'; g.fillRect(0, 6, 16, 1); g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillStyle = '#9A9A9A'; g.fillRect(7, 5, 2, 4); break;
@@ -114,7 +119,7 @@ const TOOLS = { pick: '곡괭이', axe: '도끼', shovel: '삽', hoe: '괭이', 
 const TIERN = [null, '나무', '돌', '철', '금', '다이아'];
 
 
-const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', gate: '울타리 문', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프' };
+const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', gate: '울타리 문', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프' };
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
