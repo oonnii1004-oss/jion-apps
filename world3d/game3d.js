@@ -51,6 +51,7 @@ const setRaw = (x, y, z, v) => { if (x >= 0 && y >= 0 && z >= 0 && x < SX && y <
 const CX = 28, CZ = 30, BASE = 8;
 const height = (x, z) => { const d = Math.hypot(x - CX, z - CZ); if (d < 15) return BASE; const k = Math.min(1, (d - 15) / 8); return BASE + Math.round(k * (2.2 * Math.sin(x / 7) + 1.8 * Math.cos(z / 6) + 1.5)); };
 function tree(x, z) { const h = height(x, z); for (let y = 1; y <= 4; y++) setRaw(x, h + y, z, B.log); for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = 3; dy <= 4; dy++) if (Math.abs(dx) + Math.abs(dz) < 4 && get(x + dx, h + dy, z + dz) === B.air) setRaw(x + dx, h + dy, z + dz, B.leaves); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) setRaw(x + dx, h + 5, z + dz, B.leaves); }
+const CAVE = { entrance: null, ends: [] };
 function generate() {
   vox.fill(0); let s = 20261201; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
@@ -83,10 +84,40 @@ function generate() {
   house(23, 16, B.wood, B.brick); house(30, 16, B.cobble, B.wood);
   for (let x = 27; x <= 29; x++) for (let z = 17; z <= 19; z++) setRaw(x, BASE + 1, z, (x === 28 && z === 18) ? B.air : B.cobble);
   setRaw(28, BASE, 18, B.water);
+  // ⛏ 동굴: 동쪽 언덕 입구 → 땅속 굴 (광석이 많고 끝에 보물상자)
+  CAVE.ends = [];
+  let cs = 777; const cr = () => (cs = (cs * 16807) % 2147483647) / 2147483647;
+  const ORES = [B.iron, B.iron, B.iron, B.copper, B.copper, B.copper, B.gold, B.gold, B.diamond, B.emerald];
+  const carve = (px, py, pz, r) => {
+    for (let x = Math.floor(px - r - 1); x <= px + r + 1; x++) for (let y = Math.floor(py - r - 1); y <= py + r + 1; y++) for (let z = Math.floor(pz - r - 1); z <= pz + r + 1; z++) {
+      if (y < 1 || x < 1 || z < 1 || x >= SX - 1 || z >= SZ - 1) continue;
+      if (Math.hypot(x - CX, z - CZ) < 17 && y >= BASE - 1) continue;   // 마을 땅(맨 위 2층)은 건드리지 않아요
+      const dd = Math.hypot(x + .5 - px, y + .5 - py, z + .5 - pz), id = get(x, y, z);
+      if (dd <= r) { if (id !== B.bedrock) setRaw(x, y, z, B.air); }
+      else if (dd <= r + 1 && id === B.stone && cr() < .06) setRaw(x, y, z, ORES[Math.floor(cr() * ORES.length)]);
+    }
+  };
+  const walk = (x, y, z, ang, steps, out) => {
+    for (let i = 0; i < steps; i++) {
+      carve(x, y, z, 1.45);
+      const stp = y > 5.5 ? .6 : .8; ang += (cr() - .5) * (y > 5.5 ? .15 : .5); x += Math.cos(ang) * stp; z += Math.sin(ang) * stp;
+      if (y > 5.5) y -= .9; else if (y > 3.5) y -= .35; else y += (cr() - .5) * .3; y = Math.max(2.5, y);
+      if (x < 6 || x > 50 || z < 6 || z > 50) ang += Math.PI * .6;
+      x = Math.max(4, Math.min(51, x)); z = Math.max(4, Math.min(51, z));
+      if (out && i === Math.floor(steps / 2)) out.push([x, y, z, ang]);
+    }
+    return [x, y, z];
+  };
+  const ex = 51, ez = 31, eh = height(ex, ez); CAVE.entrance = [ex, eh, ez];
+  const mids = [], e1 = walk(ex + .5, eh + .5, ez + .5, Math.PI, 70, mids);
+  const e2 = walk(mids[0][0], mids[0][1], mids[0][2], mids[0][3] + Math.PI / 2, 32, null);
+  const e3 = walk(mids[0][0], mids[0][1], mids[0][2], mids[0][3] - Math.PI / 2, 26, null);
+  [e1, e2, e3].forEach(([x, y, z]) => { x = Math.floor(x); z = Math.floor(z); let fy = Math.floor(y); while (fy > 1 && !solid(get(x, fy - 1, z))) fy--; if (!get(x, fy, z)) { setRaw(x, fy, z, B.chest); CAVE.ends.push([x, fy, z]); } });
   // 저장된 변경 적용
   Object.entries(g.S.vox3d || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
-function setBlock(x, y, z, v) { if (MODELED.has(get(x, y, z)) || MODELED.has(v)) fenceDirty = true; setRaw(x, y, z, v); if (!g.S.vox3d) g.S.vox3d = {}; g.S.vox3d[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
+function setBlock(x, y, z, v) { setBlock0(x, y, z, v); relight(); }
+function setBlock0(x, y, z, v) { if (MODELED.has(get(x, y, z)) || MODELED.has(v)) fenceDirty = true; setRaw(x, y, z, v); if (!g.S.vox3d) g.S.vox3d = {}; g.S.vox3d[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
 
 // ───────── 메쉬 (보이는 면만) ─────────
 const DIRS = [
@@ -108,7 +139,7 @@ function buildChunk(cx, cz) {
       const t = faceTex(id, d.f), u0 = t / NT, u1 = (t + 1) / NT, base = G_.p.length / 3;
       d.c.forEach(([a, b, cc]) => G_.p.push(x + a, y + b, z + cc));
       const uv = d.f === 'side' ? [[u0, 0], [u0, 1], [u1, 1], [u1, 0]] : [[u0, 0], [u1, 0], [u1, 1], [u0, 1]];
-      uv.forEach(q => G_.u.push(...q)); for (let k = 0; k < 4; k++) G_.c.push(d.l, d.l, d.l);
+      uv.forEach(q => G_.u.push(...q)); { const f = d.l * shade(lightAt(x + d.n[0], y + d.n[1], z + d.n[2])); for (let k = 0; k < 4; k++) G_.c.push(f, f, f); }
       G_.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
@@ -119,6 +150,30 @@ function buildChunk(cx, cz) {
   });
 }
 const dirtySet = new Set();
+// ───────── 빛: 하늘빛 + 횃불빛 (동굴 안은 어둡고, 횃불 주변은 밝아요) ─────────
+let light = new Uint8Array(SX * SY * SZ).fill(15);
+const passL = id => !id || TRANS.has(id);
+function computeLight() {
+  const L = new Uint8Array(SX * SY * SZ), q = [];
+  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) for (let y = SY - 1; y >= 0; y--) { const id = get(x, y, z); if (!passL(id)) break; const i = idx(x, y, z); L[i] = 15; q.push(i); }
+  for (let i = 0; i < vox.length; i++) if (vox[i] === B.torch && L[i] < 14) { L[i] = 14; q.push(i); }
+  const SXZ = SX * SZ;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], v = L[i]; if (v <= 1) continue;
+    const x = i % SX, z = Math.floor(i / SX) % SZ, y = Math.floor(i / SXZ);
+    for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const nx = x + a, ny = y + b, nz = z + c; if (nx < 0 || ny < 0 || nz < 0 || nx >= SX || ny >= SY || nz >= SZ) continue;
+      const j = idx(nx, ny, nz); if (L[j] >= v - 1 || !passL(vox[j])) continue; L[j] = v - 1; q.push(j);
+    }
+  }
+  return L;
+}
+function relight() {
+  const old = light; light = computeLight();
+  for (let i = 0; i < light.length; i++) if (old[i] !== light[i]) { const x = i % SX, z = Math.floor(i / SX) % SZ; dirty(x, z); }
+}
+const lightAt = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= SX || y >= SY || z >= SZ) ? 15 : light[idx(x, y, z)];
+const shade = lv => .16 + .84 * Math.pow(lv / 15, 1.6);
 let fenceDirty = true;
 function dirty(x, z) { const a = Math.floor(x / CH), b = Math.floor(z / CH); dirtySet.add(a + ',' + b); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { const c = Math.floor((x + dx) / CH), d = Math.floor((z + dz) / CH); if (c >= 0 && d >= 0) dirtySet.add(c + ',' + d); }); }
 
@@ -207,7 +262,7 @@ function init() {
   const atlas = makeAtlas();
   matO = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: .5 });
   matT = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: .9, depthWrite: false });
-  generate();
+  generate(); light = computeLight();
   for (let cx = 0; cx < Math.ceil(SX / CH); cx++) for (let cz = 0; cz < Math.ceil(SZ / CH); cz++) buildChunk(cx, cz);
   girl = makeGirl(); dog = makeDog(); coach = makeCoach(); scene.add(girl, dog, coach);
   coach.position.set(26.6, BASE + 1, 31.6); coach.rotation.y = Math.PI / 2;
@@ -218,7 +273,11 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); scene.add(fenceGroup); rebuildFences();
+  initAnimals(); initCrops(); initVillage(); initBuild();
+  // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
+  if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
+  if (!S.caveLoot) { S.caveLoot = 1; S.chests = S.chests || {}; const loot = [{ diamond: 3, emerald: 4, gold: 3, cake: 1 }, { diamond: 2, emerald: 3, iron: 4, torch: 6 }, { emerald: 5, gold: 2, cookie: 6, diamond: 1 }]; CAVE.ends.forEach((p, i) => { S.chests[p.join(',')] = loot[i % 3]; }); g.save(); }
+  if (!S.starter3d4) { S.starter3d4 = 1; g.give('torch', 6); g.save(); } scene.add(fenceGroup); rebuildFences();
   controls(); hud(); paintHot();
   g.onEarn = () => {
     S.energy = Math.min(R().energyCap, (S.energy || 0) + R().energyPer);
@@ -475,7 +534,7 @@ function chopTree(h, pct) {
   while (q.length && n < 40) { const [x, y, z] = q.pop(), k = x + ',' + y + ',' + z; if (seen.has(k)) continue; seen.add(k); const id = get(x, y, z); if (id !== B.log && id !== B.leaves) continue; if (id === B.log) n++; else leaves++; setRaw(x, y, z, B.air); if (!S.vox3d) S.vox3d = {}; S.vox3d[k] = 0; dirty(x, z); [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].forEach(([a, b, c]) => q.push([x + a, y + b, z + c])); }
   const wood = n * 2 + (pct >= 98 ? 2 : 0), apples = leaves ? 1 + Math.floor(Math.random() * 2) : 0;
   g.give('wood', wood); if (apples) g.give('apple', apples); if (Math.random() < .6) g.give('seeds', 1 + Math.floor(Math.random() * 2));
-  g.save(); swing(); burst(h, B.log); say(`나무 +${wood}${apples ? ` · 사과 +${apples} 🍎` : ''}`); hud(); paintHot();
+  relight(); g.save(); swing(); burst(h, B.log); say(`나무 +${wood}${apples ? ` · 사과 +${apples} 🍎` : ''}`); hud(); paintHot();
 }
 function openTraining() { if (g.checkin.need()) { gateCheck(); return; } if (g.train.isDone()) { g.toast(locked && R().rechargeOn ? '훈련장에서 말하면 게임 시간이 충전돼요!' : '오늘 훈련은 끝났어요! 한 번 더 하면 곡괭이가 충전돼요'); } g.day().train = Object.assign(g.train.state(), g.train.isDone() ? { step: 0, done: true } : {}); $('#gate').classList.remove('on'); g.train.run(() => { recheck(); }); waitClose(); }
 
@@ -1200,7 +1259,11 @@ function shopMenu(a) {
 
 // ───────── 🏠 상자 · 침대 ─────────
 function chestMenu(h) {
-  const key = h.x + ',' + h.y + ',' + h.z; if (!S.chests) S.chests = {}; const box_ = S.chests[key] || (S.chests[key] = {});
+  const key = h.x + ',' + h.y + ',' + h.z;
+  if (CAVE.ends.some(p => p.join(',') === key) && !(S.caveOpened || (S.caveOpened = {}))[key]) {   // 동굴 보물상자를 처음 열었을 때
+    S.caveOpened[key] = 1; g.save(); sfx('ding'); for (let i = 0; i < 24; i++) setTimeout(() => puff(new THREE.Vector3(h.x + .5, h.y + 1, h.z + .5), 'spark'), i * 40);
+    dogSay('보물이다!! 💎'); setTimeout(() => g.speak('You found a treasure!'), 300);
+  } if (!S.chests) S.chests = {}; const box_ = S.chests[key] || (S.chests[key] = {});
   const cell = (k, n, side) => `<div><img src="${g.img(k)}">${g.ITEMS[k]}<br><b>${n}</b><br><button class="bk" data-mv="${side}:${k}:1" style="min-height:32px;padding:2px 6px;font-size:14px">1개</button><button class="bk y" data-mv="${side}:${k}:all" style="min-height:32px;padding:2px 6px;font-size:14px">모두</button></div>`;
   const bagKs = Object.keys(g.ITEMS).filter(k => S.inv[k] > 0), boxKs = Object.keys(box_).filter(k => box_[k] > 0);
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">📦 상자</div>
@@ -1450,7 +1513,7 @@ function paintHot() {
 }
 
 // ── 매 프레임 ──
-let stuckChk = 0, walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
+let camDist = 5, stuckChk = 0, walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
 function loop() {
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
@@ -1483,7 +1546,8 @@ function loop() {
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
     nearT = .7; const near = (x, z) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < 4;
-    if (!S.seen.furnace && near(CX + 3.5, CZ - 3.5)) { S.seen.furnace = 1; dogSay('화로에서 감자랑 달걀을 구울 수 있어!'); }
+    if (CAVE.entrance && !S.seen.cave && near(CAVE.entrance[0] + .5, CAVE.entrance[2] + .5)) { S.seen.cave = 1; dogSay('동굴이야! 안은 어두우니까 횃불을 세우면서 가자 🔥'); }
+    else if (!S.seen.furnace && near(CX + 3.5, CZ - 3.5)) { S.seen.furnace = 1; dogSay('화로에서 감자랑 달걀을 구울 수 있어!'); }
     else if (!S.seen.farm && near(39.5, 30.5)) { S.seen.farm = 1; dogSay('밭이다! 씨앗을 들고 밭을 눌러 심어 봐. 연못 옆이라 2배 빨리 자라!'); }
     else if (!S.seen.pot && near(CX + 1.5, CZ - 3.5)) { S.seen.pot = 1; dogSay('요리 냄비야! 재료를 섞으면 새 요리를 발견해!'); }
     else if (!S.seen.table && near(CX + 5.5, CZ - 3.5)) { S.seen.table = 1; dogSay('제작대에서 울타리랑 빵, 케이크를 만들 수 있어!'); }
@@ -1491,7 +1555,21 @@ function loop() {
   // 카메라
   const head = new THREE.Vector3(P_.pos.x, P_.pos.y + 1.55, P_.pos.z);
   if (firstPerson) { camera.position.copy(head); camera.lookAt(head.x - Math.sin(yaw) * Math.cos(pitch), head.y + Math.sin(pitch), head.z - Math.cos(yaw) * Math.cos(pitch)); }
-  else { const dist = 5; const cp = new THREE.Vector3(head.x + Math.sin(yaw) * Math.cos(pitch) * dist, head.y - Math.sin(pitch) * dist + .5, head.z + Math.cos(yaw) * Math.cos(pitch) * dist); camera.position.lerp(cp, .25); camera.lookAt(head); }
+  else {
+    // 카메라 뒤에 벽이 있으면 지오 쪽으로 당겨요 (동굴·집 안에서 벽 밖으로 나가지 않게)
+    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch) + .1, Math.cos(yaw) * Math.cos(pitch)).normalize();
+    let dist = 5; for (let t = .3; t <= 5; t += .15) { const px = head.x + dir.x * t, py = head.y + dir.y * t, pz = head.z + dir.z * t; const id = get(Math.floor(px), Math.floor(py), Math.floor(pz)); if (solid(id) && !FENCEY.has(id) && id !== B.leaves) { dist = Math.max(.35, t - .35); break; } }
+    const cp = new THREE.Vector3(head.x + dir.x * dist, head.y + dir.y * dist, head.z + dir.z * dist);
+    if (dist < 1.3) {   // 너무 좁은 곳에서는 잠깐 1인칭으로 (지오 눈으로 봐요)
+      camera.position.copy(head); camera.lookAt(head.x - Math.sin(yaw) * Math.cos(pitch), head.y + Math.sin(pitch), head.z - Math.cos(yaw) * Math.cos(pitch)); girl.visible = false;
+    } else {
+      if (cp.distanceTo(camera.position) > 1.5 || dist < camDist) camera.position.copy(cp); else camera.position.lerp(cp, .25);
+      girl.visible = true; camera.lookAt(head);
+    }
+    camDist = dist;
+  }
+  { dog.visible = dog.position.distanceTo(camera.position) > 1.3;   // 카메라 바로 앞의 룽지는 잠깐 숨겨요
+  }
   // 파편 · 하트 · 말풍선
   for (let i = parts.length - 1; i >= 0; i--) { const m = parts[i]; m.userData.v.y -= 15 * dt; m.position.addScaledVector(m.userData.v, dt); m.userData.life -= dt; if (m.userData.life <= 0) { scene.remove(m); m.geometry.dispose(); parts.splice(i, 1); } }
   for (let i = hearts_.length - 1; i >= 0; i--) { const s = hearts_[i]; s.position.y += dt * .8; s.userData.life -= dt; s.material.opacity = Math.min(1, s.userData.life); if (s.userData.life <= 0) { scene.remove(s); s.material.dispose(); hearts_.splice(i, 1); } }
@@ -1501,5 +1579,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
