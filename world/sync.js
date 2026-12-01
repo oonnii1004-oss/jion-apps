@@ -17,7 +17,7 @@
       t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), bonusMax: g.bonusMax(), ext: d.ext || 0,
       said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
       ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
-      forceEnd: !!d.forceEnd, ended: !!d.ended, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
+      forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
       next: nx ? `${nx.u} LESSON ${nx.n}` : '', rules: Object.fromEntries(RKEYS.map(k => [k, R[k]]))
     };
   }
@@ -46,8 +46,29 @@
       if (c.forceEnd) { d.forceEnd = true; msg = '📱 엄마가 오늘 모험을 마무리했어요'; }
       if (c.unlock) { d.forceEnd = false; d.ended = false; msg = '📱 엄마가 오늘 잠금을 풀었어요!'; }
     }
+    if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터 (말한 문장 기록은 남겨요)
+      ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5'].forEach(k => delete d[k]); d.newStages = [];
+      g.save(); g.toast('📱 엄마가 오늘을 처음부터 다시 시작하게 했어요'); push().then(() => setTimeout(() => location.reload(), 1500)); return;
+    }
+    if (c.resetAll) { resetAllRemote(); return; }
+    if (c.restore) { restoreRemote(); return; }
     if (c.rules) { const clean = {}; Object.keys(c.rules).filter(k => RKEYS.includes(k)).forEach(k => clean[k] = c.rules[k]); s.rules = Object.assign({}, s.rules, clean); if (!msg) msg = '📱 게임 시간 설정이 바뀌었어요'; }
     g.save(); if (msg) g.toast(msg); api.onCmd && api.onCmd(c); push();
+  }
+  // 전체 초기화: 먼저 인터넷 저장소에 자동 백업 → 지우기
+  async function resetAllRemote() {
+    const snap = JSON.parse(JSON.stringify(S())); delete snap.fam;
+    try { const r = await fetch(DB + code() + '/backup.json', { method: 'PUT', body: JSON.stringify({ t: Date.now(), data: snap }) }); if (!r.ok) throw 0; }
+    catch (e) { g.toast('⚠ 백업을 못 해서 초기화를 멈췄어요 (인터넷 확인)'); return; }
+    const seq = S().cmdSeq; g.resetAll(); S().cmdSeq = seq; S().backupT = Date.now(); g.save();
+    g.toast('📱 엄마가 지오월드를 처음부터 시작하게 했어요'); await push(); setTimeout(() => location.reload(), 1500);
+  }
+  async function restoreRemote() {
+    try {
+      const r = await fetch(DB + code() + '/backup.json'); const b = await r.json(); if (!b || !b.data) return g.toast('되돌릴 백업이 없어요');
+      const seq = S().cmdSeq; g.loadState(b.data); S().cmdSeq = seq; S().backupT = 0; g.save();
+      g.toast('↩ 초기화 전으로 되돌렸어요'); await push(); setTimeout(() => location.reload(), 1500);
+    } catch (e) { g.toast('⚠ 되돌리지 못했어요 (인터넷 확인)'); }
   }
   const tick = () => { if (code()) { pull().then(push); } };
   setInterval(tick, 20000);

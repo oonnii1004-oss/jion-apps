@@ -484,7 +484,7 @@ function parent(tab) {
   if ($('#reset')) $('#reset').onclick = () => {
     openModal(`<div class="h2">정말 처음부터 다시 할까요?</div><p>블록, 건물, 동물, 가방, 기록이 모두 지워지고 되돌릴 수 없어요.<br>책 진도와 비밀번호, 설정은 그대로 남아요.</p><div class="row"><button class="bk r" id="yes">네, 초기화</button><button class="bk" id="no">아니요</button></div>`);
     $('#no').onclick = () => parent('data');
-    $('#yes').onclick = () => { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules }; S = Object.assign(fresh(), keep); save(); location.reload(); };
+    $('#yes').onclick = () => { resetAll(); location.reload(); };
   };
 }
 // 오늘 번 보너스 시간(분): 월드 영어 미션 N개마다 + 시간이 끝난 뒤 훈련장에서 말한 문장
@@ -501,6 +501,11 @@ function gameLimit() {
 }
 
 const api = { bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+// 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
+function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }
+// 백업에서 되돌리기 (리모컨 연결은 지금 것을 유지)
+function loadState(o) { const keep = { fam: S.fam, cmdSeq: S.cmdSeq }; S = Object.assign(fresh(), o, keep); save(); }
+api.resetAll = resetAll; api.loadState = loadState;
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();

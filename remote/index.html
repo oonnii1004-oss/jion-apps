@@ -47,7 +47,7 @@ async function send(cmd, msg) {
   try { const r = await fetch(DB + code + '/cmd.json', { method: 'POST', body: JSON.stringify(cmd) }); if (!r.ok) throw 0; toast(msg + ' (태블릿 앱이 열려 있으면 20초 안에 적용)'); } catch (e) { toast('보내지 못했어요. 인터넷을 확인해 주세요'); }
 }
 const KIND = { wk: '🏫 학기 중 평일', we: '🏫 학기 중 주말', vac: '🏖 방학 평일', vacwe: '🏖 방학 주말' };
-const PAGES = ['오늘', '시간 조절', '시간 설정'];
+const PAGES = ['오늘', '시간 조절', '시간 설정', '초기화'];
 function render() {
   $('#dots').innerHTML = PAGES.map((p, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('');
   $('#prev').disabled = page === 0; $('#next').disabled = page === PAGES.length - 1;
@@ -86,6 +86,17 @@ function render() {
       <div class="card"><div class="h2">⭐ 보너스</div>${n('bonusN', '월드 영어 미션', '개마다 +5분')}<p class="note">0분 = 무제한</p></div>
       <div class="row"><button class="bk g" id="save" style="font-size:22px">💾 태블릿에 저장</button></div>`;
     $('#save').onclick = () => { const rules = {}; document.querySelectorAll('[data-k]').forEach(e => { const k = e.dataset.k; if (e.type === 'date') rules[k] = e.value || ''; else { const v = Math.round(+e.value); if (!isNaN(v) && v >= 0) rules[k] = v; } }); send({ rules }, '설정을 보냈어요'); };
+  }
+  if (page === 3) {
+    const canUndo = st.backupT && Date.now() - st.backupT < 7 * 864e5;
+    $('#page').innerHTML = `<div class="card"><div class="h2">🔄 오늘만 초기화</div><p class="note">오늘의 수업 체크인, 훈련, 게임 시간, 보너스를 처음 상태로 돌려요. 기록·동물·건물은 그대로예요.</p>
+      <div class="row"><button class="bk y" id="rt">오늘만 처음부터</button></div></div>
+      <div class="card"><div class="h2">⚠ 전체 초기화</div><p class="note">블록, 건물, 동물, 가방, 기록이 모두 지워져요. 책 진도·비밀번호·설정·리모컨 연결은 남아요.<br>지우기 직전에 <b>자동 백업</b>하고, 7일 동안 아래에서 되돌릴 수 있어요.</p>
+      <div class="row"><button class="bk r" id="ra">전체 초기화</button></div></div>
+      ${canUndo ? `<div class="card"><div class="h2">↩ 되돌리기</div><p class="note">${new Date(st.backupT).toLocaleString('ko-KR')}에 한 전체 초기화 전으로 되돌려요.</p><div class="row"><button class="bk g" id="ru">↩ 초기화 전으로 되돌리기</button></div></div>` : ''}`;
+    $('#rt').onclick = () => { if (confirm('오늘을 처음부터 다시 시작할까요?') && confirm('정말요? 오늘 체크인·훈련·게임 시간이 처음으로 돌아가요')) send({ resetToday: 1 }, '오늘 초기화를 보냈어요'); };
+    $('#ra').onclick = () => { if (confirm('지오월드를 전체 초기화할까요?') && confirm('정말요? 블록·건물·동물·기록이 지워져요 (7일 안에 되돌리기 가능)')) send({ resetAll: 1 }, '전체 초기화를 보냈어요'); };
+    if ($('#ru')) $('#ru').onclick = () => { if (confirm('초기화 전으로 되돌릴까요?')) send({ restore: 1 }, '되돌리기를 보냈어요'); };
   }
 }
 $('#prev').onclick = () => { if (page > 0) { page--; render(); scrollTo(0, 0); } };
