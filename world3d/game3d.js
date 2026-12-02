@@ -88,6 +88,7 @@ const CAVE = { entrance: null, ends: [] }, FIELD_CHESTS = [], SIGNS = [];
 const zoneOf = id => ZONES.find(z => z.id === id);
 const nearZone = (x, z, pad) => ZONES.some(zn => Math.hypot(x - zn.x, z - zn.z) < zn.r + pad);
 function generate() {
+  if (!MEADOW) { try { genRegion(REGION); } catch (e) { console.error(e); g.S.region = null; g.save(); location.reload(); } return; }
   vox.fill(0); let s = 20261201; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
     const h = height(x, z);
@@ -307,7 +308,7 @@ function makeDog() {
   const tail = box(.08, .08, .26, fur); tail.position.set(0, .6, -.36); tail.rotation.x = .7;
   const legs = [[-.12, .22], [.12, .22], [-.12, -.22], [.12, -.22]].map(([x, z]) => { const l = box(.1, .26, .1, dark); l.geometry.translate(0, -.13, 0); l.position.set(x, .27, z); return l; });
   root.add(body, belly, head, earL, earR, tail, ...legs);
-  root.userData = { legs, tail }; return root;
+  root.userData = { legs, tail, body, belly, head, ears: [earL, earR] }; return root;
 }
 function makeCoach() {
   const root = new THREE.Group(), skin = lam(0xF2C9A0);
@@ -384,17 +385,19 @@ function init() {
   generate(); light = computeLight();
   for (let cx = 0; cx < Math.ceil(SX / CH); cx++) for (let cz = 0; cz < Math.ceil(SZ / CH); cz++) buildChunk(cx, cz);
   girl = makeGirl(); dog = makeDog(); coach = makeCoach(); scene.add(girl, dog, coach);
-  coach.position.set(26.6 + OX, BASE + 1, 31.6 + OZ); coach.rotation.y = Math.PI / 2;
-  const cl = makeLabel('🏋 훈련장 코치'); cl.position.set(26.6 + OX, BASE + 3.2, 31.6 + OZ); scene.add(cl);
-  const hl = makeLabel('훈련장'); hl.position.set(23 + OX, BASE + 6.8, 33.5 + OZ); scene.add(hl);
+  coach.position.set(26.6 + OX, MEADOW ? BASE + 1 : -100, 31.6 + OZ); coach.rotation.y = Math.PI / 2;
+  if (MEADOW) { const cl = makeLabel('🏋 훈련장 코치'); cl.position.set(26.6 + OX, BASE + 3.2, 31.6 + OZ); scene.add(cl);
+  const hl = makeLabel('훈련장'); hl.position.set(23 + OX, BASE + 6.8, 33.5 + OZ); scene.add(hl); }
   nameTag();
   applyWear();
-  if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
+  { const PX = MEADOW ? S.px3d : (S.rpx || {})[REGION]; if (PX) P_.pos.set(PX[0], PX[1], PX[2]); }
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
-  if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); initStation(); initCoats(); drawSnowmen(); initMart(); testBanner();
+  if (MEADOW && !S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
+  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); drawSnowmen(); initMart(); } else regionInit();
+  initEnv(); initStation(); initCoats(); testBanner();
+  if (S.arrive) { const ar = regionOf(S.arrive); delete S.arrive; g.save(); setTimeout(() => { g.toast(`🚉 ${ar.icon} ${ar.ko}에 도착했어요!`); dogSay(MEADOW ? '집에 왔다! 🏡' : `${ar.ko}다! 신기한 게 가득해 ✨`); }, 1200); }
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
-  if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
+  if (MEADOW && CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
   if (S.migMsg != null) { const n = S.migMsg; delete S.migMsg; g.save(); setTimeout(() => g.toast(`🗺 초원이 4배 넓어졌어요!${n ? ` 예전에 놓은 블록 ${n}개는 가방에 돌려놨어요` : ''}`), 2500); }
   if (!S.caveLoot) { S.caveLoot = 1; S.chests = S.chests || {}; const loot = [{ diamond: 3, emerald: 4, gold: 3, cake: 1 }, { diamond: 2, emerald: 3, iron: 4, torch: 6 }, { emerald: 5, gold: 2, cookie: 6, diamond: 1 }]; CAVE.ends.forEach((p, i) => { S.chests[p.join(',')] = loot[i % 3]; }); g.save(); }
@@ -408,7 +411,7 @@ function init() {
   g.onChange = () => { hud(); paintHot(); };
   g.reload = () => location.reload();
   if (g.sync) g.sync.onCmd = () => { recheck(); hud(); };
-  setInterval(() => { S.px3d = [P_.pos.x, P_.pos.y, P_.pos.z]; saveAnimals(); g.save(); }, 2000);
+  setInterval(() => { const pp = [P_.pos.x, P_.pos.y, P_.pos.z]; if (MEADOW) S.px3d = pp; else (S.rpx = S.rpx || {})[REGION] = pp; saveAnimals(); g.save(); }, 2000);
   setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';
   locked = overLimit();
@@ -592,6 +595,7 @@ function action(sx, sy, hold) {
   const dp = hitDrop(); if (dp) return pickDrop(dp);
   if (holding() === 'snowball' || smParts.length || (mode === 'mine' && snowOn())) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy)) return; }
   { const mk = hitMart(); if (mk) return martTap(mk); }
+  if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
   const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
@@ -1093,6 +1097,7 @@ function drawCrop(key) {
 function initCrops() { if (!S.crops3d) S.crops3d = {}; scene.add(cropGroup); Object.keys(S.crops3d).forEach(drawCrop); }
 let cropT = 0;
 function tickCrops(dt) {
+  if (!MEADOW) return;
   if ((cropT -= dt) > 0) return; cropT = 1;
   const rainy = env().w === 'rain';   // 🌧 비 오면 2배 빨리
   for (const key of Object.keys(S.crops3d)) {
@@ -1118,7 +1123,7 @@ function tapCrop(key) {
   say(`수확! ${got.map(([it, n]) => `${g.ITEMS[it]} +${n}`).join(' · ')}`); g.wordSay(ENN[got[0][0]] || got[0][0]); did('harvest'); luckTry();
   const [x, y, z] = key.split(',').map(Number); burst({ x, y: y - .5, z }, B.leaves);
 }
-function hitCrop() { const hs = ray.intersectObject(cropGroup, true); if (!hs.length) return null; const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; return hs[0].object.userData.cropKey; }
+function hitCrop() { if (!MEADOW) return null; const hs = ray.intersectObject(cropGroup, true); if (!hs.length) return null; const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; return hs[0].object.userData.cropKey; }
 
 // ───────── 요리 레시피북 ─────────
 const RECIPES = [
@@ -1510,16 +1515,19 @@ function blockJio() {
   for (let i = 0; i < 6; i++) puff(new THREE.Vector3(D_.pos.x, D_.pos.y + .3, D_.pos.z), 'spark');
   const L = LIFE[lifeCur]; dogSay(`멍멍! 💬 ${L.d}  👆 톡!`, { life: true, stay: true }); dspeak(L.d); sfx('pop');
 }
-// ✨ 룽지의 마법 공간: 대답을 안 하면 반짝! 투명한 결계 안에 지오와 룽지만. 대화를 마치면 펑!
-function startMagic() {
-  if (flying) setFly(false);
-  const c = new THREE.Vector3(P_.pos.x, P_.pos.y, P_.pos.z), R_ = 3.2, gp = new THREE.Group();
+function buildDome(c) {
+  const R_ = 3.2, gp = new THREE.Group();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(R_, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xBFE6FF, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
   const ring = new THREE.Mesh(new THREE.RingGeometry(R_ - .2, R_, 56), new THREE.MeshBasicMaterial({ color: 0xFFE14D, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06;
   const rune = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.22, 6), new THREE.MeshBasicMaterial({ color: 0xFFF3A0, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); rune.rotation.x = -Math.PI / 2; rune.position.y = .07;
   gp.add(dome, ring, rune);
   for (let i = 0; i < 10; i++) { const st = box(.12, .12, .12, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xFFE14D : 0xFFFFFF })); const a_ = i / 10 * Math.PI * 2; st.position.set(Math.cos(a_) * (R_ - .1), .6 + (i % 3) * .6, Math.sin(a_) * (R_ - .1)); gp.add(st); }
-  gp.position.copy(c); scene.add(gp); magic = { c, R: R_, g: gp, t: 0 };
+  gp.position.copy(c); scene.add(gp); return { c, R: R_, g: gp, t: 0 };
+}
+// ✨ 룽지의 마법 공간: 대답을 안 하면 반짝! 투명한 결계 안에 지오와 룽지만. 대화를 마치면 펑!
+function startMagic() {
+  if (flying) setFly(false);
+  const c = new THREE.Vector3(P_.pos.x, P_.pos.y, P_.pos.z), R_ = 3.2; magic = buildDome(c);
   D_.pos.set(P_.pos.x + 1.1, P_.pos.y + .3, P_.pos.z); D_.vel.set(0, 0, 0);
   const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,1),rgba(255,225,77,.85) 45%,rgba(120,180,255,.6));opacity:0;transition:opacity .25s'; document.body.appendChild(f);
   requestAnimationFrame(() => { f.style.opacity = '1'; setTimeout(() => { f.style.transition = 'opacity .7s'; f.style.opacity = '0'; }, 280); setTimeout(() => f.remove(), 1100); });
@@ -1830,25 +1838,36 @@ function tickDogAct(dt) {   // 룽지 속도 정하기 (moveBody 전에)
   if (A.k === 'come' || A.k === 'shake') { const dx = A.to[0] - D_.pos.x, dz = A.to[1] - D_.pos.z, d = Math.hypot(dx, dz); if (d > .4 && A.t < 4) { D_.vel.x = dx / d * 7; D_.vel.z = dz / d * 7; } else { stop(); if (A.k === 'come' && !A.arr) { A.arr = 1; A.t = 0; dAct = { k: 'sit', t: 0 }; } else if (A.k === 'shake' && !A.arr) { A.arr = 1; A.t = 0; } } }
   if (A.k === 'sit' && A.t > 5) dAct = null; if ((A.k === 'spin' || A.k === 'jump') && A.t > 1.2) dAct = null; if (A.k === 'roll' && A.t > 1.4) dAct = null; if (A.k === 'good' && A.t > 2) dAct = null; if (A.k === 'shake' && A.arr && A.t > 2.5) dAct = null;
 }
+// 🐕 앉아 자세: 엉덩이를 바닥에 붙이고 앞다리는 쭉, 뒷다리는 접고, 고개는 들어요
+let sitK = 0;
+function sitPose(on) {
+  const ud = dog.userData; if (!ud.body) return;
+  sitK += ((on ? 1 : 0) - sitK) * .25; if (sitK < .002 && !on) { sitK = 0; }
+  const k = sitK, L = (a, b) => a + (b - a) * k;
+  ud.body.rotation.x = L(0, -.85); ud.body.position.set(0, L(.42, .40), L(0, -.08));
+  ud.belly.rotation.x = L(0, -.85); ud.belly.position.set(0, L(.27, .30), L(0, .03));
+  ud.head.position.set(0, L(.66, .92), L(.36, .22));
+  ud.ears.forEach((e, i) => e.position.set(i ? .13 : -.13, L(.86, 1.12), L(.32, .18)));
+  if (dogLabel) dogLabel.position.set(0, L(0, .26), L(0, -.14));
+  ud.legs.forEach((l, i) => {
+    if (i < 2) { l.position.set(l.position.x, L(.27, .5), L(.22, .14)); l.scale.y = L(1, 1.9); if (k > .01) l.rotation.x = 0; }
+    else { l.position.set(l.position.x, L(.27, .09), L(-.22, -.24)); l.rotation.x = L(0, -Math.PI / 2); }
+  });
+  if (k > .01) { ud.tail.position.set(0, L(.6, .06), L(-.36, -.46)); ud.tail.rotation.x = L(.7, 0); }
+  else { ud.tail.position.set(0, .6, -.36); ud.tail.rotation.x = .7; }
+}
 function postDogAct() {   // 룽지 자세 (위치를 옮긴 뒤)
   const ud = dog.userData;
   if (lifeCur) { dog.rotation.y = Math.atan2(P_.pos.x - D_.pos.x, P_.pos.z - D_.pos.z); ud.tail.rotation.y = Math.sin(performance.now() / 70) * .7; if (Math.hypot(P_.vel.x, P_.vel.z) < .2) girl.rotation.y = Math.atan2(D_.pos.x - P_.pos.x, D_.pos.z - P_.pos.z); }
-  dog.rotation.x = dAct && dAct.k === 'sit' ? -.45 : 0;
+  dog.rotation.x = 0; sitPose(dAct && dAct.k === 'sit');
   if (dAct && dAct.k === 'spin') dog.rotation.y += dAct.t * .9;
   if (dAct && (dAct.k === 'sit' || dAct.k === 'shake' || dAct.k === 'good')) dog.rotation.y = Math.atan2(P_.pos.x - D_.pos.x, P_.pos.z - D_.pos.z);
   if (dAct && dAct.k === 'shake' && dAct.arr) ud.legs[0].rotation.x = -1.3 + Math.sin(dAct.t * 10) * .2;
   if (dAct && dAct.k === 'good') ud.tail.rotation.y = Math.sin(performance.now() / 40) * .9;
+  if (window.__dogYaw != null) dog.rotation.y = window.__dogYaw;   // 테스트용
 }
 
 // ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
-const REGIONS = [
-  { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null },
-  { id: 'sea', icon: '🌊', ko: '바다 섬', en: 'Sea Island', need: 'B-2' },
-  { id: 'forest', icon: '🌲', ko: '깊은 숲', en: 'Deep Forest', need: 'B-4' },
-  { id: 'snow', icon: '❄️', ko: '눈 산', en: 'Snowy Mountain', need: 'B-6' },
-  { id: 'desert', icon: '🏜', ko: '사막', en: 'Desert', need: 'B-8' },
-  { id: 'castle', icon: '🏰', ko: '성 마을', en: 'Castle Town', need: 'B-10' }
-];
 const trainParts = [], smoke = []; let trainG = null, smokeT = 0, whistled = false;
 function initStation() {
   trainG = new THREE.Group(); const Y = BASE + 1, RZ = 92.5;
@@ -1866,8 +1885,8 @@ function initStation() {
   const loco = car(15.6, 3.2, 0xE5533D, true); trainG.userData.chimney = loco.userData.chimney;
   car(19.3, 3, 0x3A8FD8); car(22.8, 3, 0xF2C21B);
   scene.add(trainG);
-  const l1 = makeLabel('🚂 지오역 · Jio Station'); l1.position.set(20.5, Y + 4.6, 94.5); scene.add(l1);
-  const l2 = makeLabel('Coming soon! 🌊🌲❄️🏜🏰'); l2.position.set(20.5, Y + 3.4, 95.5); l2.scale.multiplyScalar(.8); scene.add(l2);
+  const l1 = makeLabel(MEADOW ? '🚂 지오역 · Jio Station' : '🚂 마법역 · Magic Station'); l1.position.set(20.5, Y + 4.6, 94.5); scene.add(l1);
+  const l2 = makeLabel(MEADOW ? '🌍 World Map 🌊✨❄️🏜🏰' : '🌾 To the Meadow'); l2.position.set(20.5, Y + 3.4, 95.5); l2.scale.multiplyScalar(.8); scene.add(l2);
 }
 function tickStation(dt) {
   if (!trainG) return; const near = Math.hypot(P_.pos.x - 20, P_.pos.z - 93) < 24;
@@ -1877,24 +1896,288 @@ function tickStation(dt) {
   for (let i = smoke.length - 1; i >= 0; i--) { const m = smoke[i]; m.position.addScaledVector(m.userData.v, dt); m.scale.multiplyScalar(1 + dt * .6); m.material.opacity = Math.max(0, m.userData.life / 2.2 * .8); if ((m.userData.life -= dt) <= 0) { scene.remove(m); m.geometry.dispose(); smoke.splice(i, 1); } }
 }
 function hitTrain() { return ray.intersectObjects(trainParts, false).length > 0; }
+
+// ───────── 🌍 지역 이동 · 🚂 시제 기차 · ✨ 마법 마을 ─────────
+const REGIONS = [
+  { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null, built: true },
+  { id: 'magic', icon: '✨', ko: '마법 마을', en: 'Magic Village', need: 'B-2', built: true },
+  { id: 'sea', icon: '🌊', ko: '바다 섬', en: 'Sea Island', need: 'B-4' },
+  { id: 'forest', icon: '🌲', ko: '깊은 숲', en: 'Deep Forest', need: 'B-6' },
+  { id: 'snow', icon: '❄️', ko: '눈 산', en: 'Snowy Mountain', need: 'B-8' },
+  { id: 'desert', icon: '🏜', ko: '사막', en: 'Desert', need: 'B-10' },
+  { id: 'castle', icon: '🏰', ko: '성 마을', en: 'Castle Town', need: 'B-12' }
+];
+const regionOf = id => REGIONS.find(r => r.id === id) || REGIONS[0];
+const regionOpen = r => !r.need || g.TEST || (E.CI[r.need] != null && S.cur > E.CI[r.need]);
+const STATION_SPAWN = [20.5, BASE + 2.01, 94.5];
+function travel(dest) {
+  S.region = dest === 'meadow' ? null : dest; S.rpx = S.rpx || {};
+  if (dest === 'meadow') S.px3d = STATION_SPAWN.slice(); else S.rpx[dest] = STATION_SPAWN.slice();
+  S.arrive = dest; g.save();
+  const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:20;background:#2B2118;color:#fff;display:flex;align-items:center;justify-content:center;font:400 34px Jua,sans-serif;opacity:0;transition:opacity .4s';
+  f.textContent = `🚂 칙칙폭폭… ${regionOf(dest).icon} ${regionOf(dest).ko}`; document.body.appendChild(f); requestAnimationFrame(() => f.style.opacity = '1');
+  setTimeout(() => location.reload(), 700);
+}
+// ✨ 마법 마을 땅
+function hMagic(x, z) {
+  const k1 = Math.max(0, Math.min(1, (Math.hypot(x - 56, z - 58) - 30) / 12));
+  const k2 = Math.max(0, Math.min(1, (segDist(x, z, [20, 92, 56, 62]) - 2) / 5));
+  const k3 = Math.max(0, Math.min(1, (Math.hypot(x - 20, z - 93) - 11) / 6));
+  const k = Math.min(k1, k2, k3), edge = Math.max(0, 10 - Math.min(x, z, SX - 1 - x, SZ - 1 - z)) / 10;
+  return Math.min(SY - 6, BASE + Math.round(Math.max(0, k * (2 * Math.sin(x / 6) + 2 * Math.cos(z / 7) + 2.5) + edge * edge * 7)));
+}
+const MAGIC_CHEST = [66, BASE + 1, 50];
+function genRegion(r) {
+  vox.fill(0);
+  const hf = hMagic, Y = BASE + 1, PATH = [[20, 92, 56, 62], [56, 62, 56, 47]];
+  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
+    const h = hf(x, z);
+    for (let y = 0; y <= h; y++) setRaw(x, y, z, y === 0 ? B.bedrock : y === h ? B.grass : y > h - 3 ? B.dirt : B.stone);
+    if (Math.min(...PATH.map(p => segDist(x, z, p))) < 1.3) setRaw(x, h, z, B.dirt);
+    if (Math.hypot(x - 56, z - 62) < 9) setRaw(x, h, z, B.cobble);   // 광장
+  }
+  // ⛲ 마법 분수
+  for (let x = 53; x <= 59; x++) for (let z = 59; z <= 65; z++) { const rim = x === 53 || x === 59 || z === 59 || z === 65; if (rim) setRaw(x, Y, z, B.cobble); else setRaw(x, BASE, z, B.water); }
+  for (let y = BASE; y <= BASE + 2; y++) setRaw(56, y, 62, B.gold); setRaw(56, BASE + 3, 62, B.glass);
+  // 🏰 루나의 마법 학교 (탑)
+  for (let x = 51; x <= 61; x++) for (let z = 36; z <= 46; z++) {
+    setRaw(x, BASE, z, B.wood);
+    for (let y = Y; y <= Y + 8; y++) { setRaw(x, y, z, 0); if (x === 51 || x === 61 || z === 36 || z === 46) { const corner = (x === 51 || x === 61) && (z === 36 || z === 46); setRaw(x, y, z, corner ? B.brick : (y - Y) % 3 === 2 ? B.wool : B.wool_b); } }
+  }
+  for (let x = 55; x <= 57; x++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, 46, 0);   // 큰 문
+  [[51, 41], [61, 41], [56, 36]].forEach(([x, z]) => { setRaw(x, Y + 4, z, B.glass); setRaw(x, Y + 5, z, B.glass); });
+  for (let i = 0; i <= 5; i++) for (let x = 51 + i; x <= 61 - i; x++) for (let z = 36 + i; z <= 46 - i; z++) setRaw(x, Y + 9 + i, z, i % 2 ? B.wool_r : B.wool_b);
+  setRaw(56, Y + 15, 41, B.gold); setRaw(56, Y + 16, 41, B.glass);
+  for (let x = 52; x <= 60; x += 2) setRaw(x, Y, 37, B.bookshelf);
+  setRaw(53, Y, 44, B.lamp); setRaw(59, Y, 44, B.lamp);
+  // 🏠 마을 집들
+  const hut = (x0, z0, wall, roof) => { for (let x = x0; x <= x0 + 4; x++) for (let z = z0; z <= z0 + 4; z++) { const hh = hf(x, z); for (let y = hh + 1; y <= hh + 3; y++) if (x === x0 || x === x0 + 4 || z === z0 || z === z0 + 4) setRaw(x, y, z, (x === x0 + 2 && z === z0 + 4 && y <= hh + 2) ? 0 : wall); setRaw(x, hh + 4, z, roof); } };
+  hut(34, 56, B.wool_y, B.wool_r); hut(74, 58, B.wool_g, B.wool_b); hut(38, 74, B.wool_b, B.wool_r); hut(70, 74, B.wool, B.wool_b);
+  // 🌳 마법 나무 · 💎 수정
+  [[30, 44], [42, 34], [72, 36], [82, 48], [84, 70], [64, 84], [44, 88], [28, 66], [80, 88], [36, 50], [90, 58], [48, 28]].forEach(([x, z], i) => {
+    const hh = hf(x, z); for (let y = hh + 1; y <= hh + 4; y++) setRaw(x, y, z, B.log);
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = 0; dy < 2; dy++) if (Math.abs(dx) + Math.abs(dz) < 4 && !get(x + dx, hh + 4 + dy, z + dz)) setRaw(x + dx, hh + 4 + dy, z + dz, (dx + dz + i) % 4 === 0 ? B.wool : i % 2 ? B.wool_b : B.wool_r);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) setRaw(x + dx, hh + 6, z + dz, i % 2 ? B.wool_b : B.wool_r);
+  });
+  [[46, 52], [66, 54], [62, 70], [48, 70], [26, 84], [74, 46], [86, 80], [40, 40]].forEach(([x, z], i) => { const hh = hf(x, z); setRaw(x, hh, z, B.diamond); for (let y = hh + 1; y <= hh + 1 + (i % 3); y++) setRaw(x, y, z, B.glass); });
+  // 🔒 마법 상자 (Open sesame!)
+  setRaw(MAGIC_CHEST[0], MAGIC_CHEST[1], MAGIC_CHEST[2], B.chest);
+  // 🔥 길가 횃불
+  for (let t = .1; t < 1; t += .15) { const x = Math.round(20 + 36 * t) + 2, z = Math.round(92 - 30 * t) + 2; const hh = hf(x, z); if (!get(x, hh + 1, z)) setRaw(x, hh + 1, z, B.torch); }
+  genStation(hf);
+  Object.entries(VS()).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
+}
+// 🔮 마법사 루나 · 마법 레벨 · 마나 · 주문
+const lspeak = t => g.speak(t, false, 'luna_');
+const MG_LV = [0, 3, 7, 12, 18];
+const mg = () => { S.mg = S.mg || { xp: 0, sp: {}, mana: 0, md: '', prac: '' }; const M = S.mg; if (M.md !== today()) { M.md = today(); M.mana = manaMax(); } return M; };
+const mgLevel = () => MG_LV.filter(t => (S.mg ? S.mg.xp : 0) >= t).length;
+const manaMax = () => 2 + mgLevel();
+const SPELLS = [
+  { id: 'light', en: 'Light up!', ko: '환하게 밝히기', ic: '💡', lv: 1, cost: 1, lesson: [{ j: "It's so dark at night. What do we need?", cards: [{ en: 'We need some light.', r: 'Yes! Light makes us brave.' }, { en: 'We need a lamp.', r: 'Yes! Light makes us brave.' }] }] },
+  { id: 'grow', en: 'Grow, grow, grow!', ko: '작물 쑥쑥 자라기', ic: '🌱', lv: 2, cost: 2, lesson: [{ j: 'Plants need water and sunlight. What do you grow?', cards: [{ en: 'I grow carrots.', r: 'Wonderful! Plants love kind farmers.' }, { en: 'I grow wheat.', r: 'Wonderful! Plants love kind farmers.' }] }] },
+  { id: 'snow', en: 'Let it snow!', ko: '눈 내리기', ic: '❄️', lv: 3, cost: 2, lesson: [{ j: 'Do you like snow?', cards: [{ en: 'Yes, I love snow!', r: 'Then this spell is for you!' }, { en: 'I like to make snowmen.', r: 'Then this spell is for you!' }] }] },
+  { id: 'home', en: 'Take me home!', ko: '집으로 순간이동', ic: '🏠', lv: 4, cost: 1, lesson: [{ j: 'Where is your home?', cards: [{ en: 'My home is in the meadow.', r: 'Home is the warmest place.' }, { en: 'My home is near the lake.', r: 'Home is the warmest place.' }] }] },
+  { id: 'open', en: 'Open sesame!', ko: '마법 상자 열기', ic: '🗝', lv: 5, cost: 1, lesson: [{ j: 'This chest is locked. How can we open it?', cards: [{ en: 'We need a magic word.', r: 'Clever! Here is the secret word.' }, { en: "Let's try a spell!", r: 'Clever! Here is the secret word.' }] }] }
+];
+function mgXP(n, why) {
+  const before = mgLevel(); mg().xp += n; g.save(); hud();
+  if (mgLevel() > before) { mg().mana = manaMax(); setTimeout(() => giftReveal(`⭐ 마법 레벨 ${mgLevel()}!`, [{ t: `🔮 마나 ${manaMax()}개로 늘었어요` }, { t: '루나에게 새 주문을 배울 수 있는지 봐요' }]), 400); }
+  else g.toast(`✨ 마법 경험치 +${n} (${why})`);
+}
+const lunaTop = () => { const lv = mgLevel(), nx = MG_LV[lv]; return `<div class="h2">🔮 Luna · 마법 레벨 ${'⭐'.repeat(lv)}</div><p class="note">경험치 ${mg().xp}${nx != null ? ` / ${nx} (다음 레벨)` : ' · 최고 레벨!'} · 🔮 마나 ${mg().mana}/${manaMax()}</p>`; };
+function lunaConvo(turns, done) {   // 루나가 말하고 → 대답 카드 고르기 → 소리 내어 말하기 → 루나 대답
+  let i = 0, passes = 0;
+  const choose = () => {
+    const t = turns[i]; if (!t) return done(passes);
+    lspeak(t.j);
+    g.openModal(`<button class="bk close" data-c="1">✕</button>${lunaTop()}<div class="en" style="font-size:24px">"${g.esc(t.j)}"</div>
+      <div class="row"><button class="bk" id="lnHear">🔊 다시 듣기</button></div><p class="note">🗣 대답을 골라 소리 내어 말해요</p>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${t.cards.map((c, k) => `<button class="bk ${c.spell ? 'y' : ''}" data-lnc="${k}" style="font:700 22px 'Gowun Dodum',sans-serif;min-width:260px">${c.spell ? '🪄 ' : ''}${g.esc(c.en)}</button>`).join('')}</div>`);
+    document.querySelector('#box [data-c]').onclick = () => { g.closeModal(); done(-1); }; $('#lnHear').onclick = () => lspeak(t.j);
+    document.querySelectorAll('#box [data-lnc]').forEach(b => b.onclick = () => say_(t.cards[+b.dataset.lnc]));
+  };
+  const say_ = c => {
+    g.openModal(`${lunaTop()}<div id="lnBox"></div>`);
+    g.sayBox($('#lnBox'), { en: c.en, ko: '', pron: '', id: 'luna' }, { free: true, nextLabel: '◀ 다른 대답', skip: choose, pass: () => {
+      passes++; const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); hud();
+      if (c.act) c.act();
+      if (!c.r) { i++; return choose(); }
+      lspeak(c.r);
+      g.openModal(`${lunaTop()}<div class="en" style="font-size:24px">"${g.esc(c.r)}"</div><div class="nav"><button class="bk" id="lnPrev">◀ 이전</button><button class="bk g" id="lnNext">다음 ▶</button></div>`);
+      $('#lnPrev').onclick = choose; $('#lnNext').onclick = () => { i++; choose(); };
+    } });
+  };
+  choose();
+}
+let lunaParts = [], lunaG = null;
+function lunaMenu() {
+  const M = mg(), lv = mgLevel(), pracDone = M.prac === today();
+  lspeak('Welcome to my magic school!');
+  g.openModal(`<button class="bk close" data-c="1">✕</button>${lunaTop()}
+    <p style="font:400 18px Jua">Luna: "Welcome to my magic school!"</p>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;max-width:420px;margin:0 auto">
+      ${S.rungjiMagic ? `<button class="bk" disabled>🎓 ${g.esc(S.dogName)} 마법 배지 ✅</button>` : `<button class="bk y" id="lnTest">🎓 ${g.esc(S.dogName)}의 결계 마법 시험</button>`}
+      <button class="bk b" id="lnLearn">📖 주문 배우기</button>
+      <button class="bk ${pracDone ? '' : 'g'}" id="lnPrac" ${pracDone ? 'disabled' : ''}>${pracDone ? '✔ 오늘의 마법 연습 완료' : '✨ 오늘의 마법 연습 (경험치 +1)'}</button>
+    </div>
+    <div class="nav"><button class="bk" id="lnBye">◀ 닫기</button></div>`);
+  const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#lnBye').onclick = close;
+  if ($('#lnTest')) $('#lnTest').onclick = rungjiTest;
+  $('#lnLearn').onclick = learnMenu;
+  if (!pracDone) $('#lnPrac').onclick = () => {
+    const known = SPELLS.filter(s_ => M.sp[s_.id]);
+    const turns = [{ j: "Let's practice your spells!", cards: (known.length ? known : [{ en: 'Abracadabra!' }]).map(s_ => ({ en: s_.en, spell: 1 })) }];
+    lunaConvo(turns, p => { if (p > 0) { M.prac = today(); mgXP(1, '오늘의 마법 연습'); lspeak('Great job!'); } lunaMenu(); });
+  };
+}
+function learnMenu() {
+  const M = mg(), lv = mgLevel();
+  g.openModal(`<button class="bk close" data-c="1">✕</button>${lunaTop()}<div class="h2" style="font-size:20px">📖 주문 배우기</div>
+    <div style="display:flex;flex-direction:column;gap:6px;text-align:left">${SPELLS.map(s_ => { const has = M.sp[s_.id], can = lv >= s_.lv; return `<div style="border:3px solid #111;background:${has ? '#D8F5C8' : can ? '#FFF8E0' : '#E6E6E6'};padding:6px 10px;display:flex;align-items:center;gap:8px"><span style="font-size:28px">${s_.ic}</span><span style="flex:1"><b style="font-family:'Gowun Dodum'">${g.esc(s_.en)}</b><br><span class="note">${s_.ko} · 🔮 ${s_.cost} · 레벨 ${s_.lv}</span></span>${has ? '✅' : can ? `<button class="bk g" data-ls="${s_.id}">배우기</button>` : '🔒'}</div>`; }).join('')}</div>
+    <div class="nav"><button class="bk" id="lnBack">◀ 루나</button></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#lnBack').onclick = lunaMenu;
+  document.querySelectorAll('#box [data-ls]').forEach(b => b.onclick = () => {
+    const s_ = SPELLS.find(x => x.id === b.dataset.ls);
+    const turns = s_.lesson.concat([{ j: 'Now say the magic words!', cards: [{ en: s_.en, spell: 1, r: 'Excellent! You learned a new spell!' }] }]);
+    lunaConvo(turns, p => { if (p >= turns.length) { M.sp[s_.id] = 1; g.save(); mgXP(2, `${s_.ic} ${s_.en} 배움`); hud(); setTimeout(() => giftReveal(`🪄 새 주문: ${s_.en}`, [{ t: `${s_.ic} ${s_.ko} · 🔮 마나 ${s_.cost}` }, { t: '위쪽 🪄 버튼으로 언제든 써요' }]), 300); } else learnMenu(); });
+  });
+}
+// 🎓 룽지의 결계 마법 시험: ① 팀워크(영어 명령 3개) ② "Shield up!" 3번 ③ 진짜 결계 안에서 최종 질문
+function miniShield() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xBFE6FF, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false }));
+  m.position.copy(D_.pos); scene.add(m); sfx('magic'); for (let i = 0; i < 8; i++) puff(new THREE.Vector3(D_.pos.x, D_.pos.y + .6, D_.pos.z), 'spark');
+  setTimeout(() => scene.remove(m), 1000);
+}
+function rungjiTest() {
+  const dn = S.dogName;
+  const step1 = [{ j: 'Show me your teamwork!', cards: [{ en: 'Sit!', act: () => dogDo('sit') }] }, { j: 'Good! Next one.', cards: [{ en: 'Stay!', act: () => dogDo('stay') }] }, { j: 'Now call your dog.', cards: [{ en: 'Come here!', act: () => dogDo('come') }] }];
+  const step2 = [1, 2, 3].map(n => ({ j: n === 1 ? 'Now, the shield spell. Say: Shield up!' : n === 2 ? 'Again!' : 'One more time!', cards: [{ en: 'Shield up!', spell: 1, act: miniShield }] }));
+  g.openModal(`<div class="h2">🎓 ${g.esc(dn)}의 결계 마법 시험</div><p>① 팀워크: ${g.esc(dn)}에게 영어로 명령하기<br>② 주문 연습: "Shield up!" 3번<br>③ 최종 시험: 결계 안에서 루나의 질문에 대답</p><div class="nav"><button class="bk" id="tsNo">◀ 나중에</button><button class="bk g" id="tsGo">▶ 시험 시작!</button></div>`);
+  $('#tsNo').onclick = lunaMenu;
+  $('#tsGo').onclick = () => lunaConvo(step1, p1 => {
+    if (p1 < step1.length) return lunaMenu();
+    lunaConvo(step2, p2 => {
+      if (p2 < step2.length) return lunaMenu();
+      const c = new THREE.Vector3(P_.pos.x, P_.pos.y, P_.pos.z); magic = buildDome(c); sfx('magic');
+      lunaConvo([{ j: 'Are you ready to be a magic team?', cards: [{ en: 'Yes, we are ready!' }, { en: 'Of course! We are a team!' }] }], p3 => {
+        endMagic(p3 > 0); if (p3 <= 0) return lunaMenu();
+        S.rungjiMagic = 1; g.save(); lspeak('You are a magic team now!'); mgXP(2, '결계 시험 통과');
+        setTimeout(() => giftReveal(`🎓 ${dn} 마법 배지!`, [{ t: `✨ 이제 ${dn}가 마법 공간을 쓸 수 있어요` }, { t: `${dn}가 말을 걸 때 대답을 안 하면 결계가 생겨요` }]), 900);
+      });
+    });
+  });
+}
+// 🪄 주문책: 배운 주문을 소리 내어 말하면 써져요 (마나 소모)
+let lightT = 0;
+function spellBook() {
+  const M = mg(), known = SPELLS.filter(s_ => M.sp[s_.id]);
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🪄 지오의 주문책</div><p class="note">마법 레벨 ${'⭐'.repeat(mgLevel())} · 🔮 마나 ${M.mana}/${manaMax()} (매일 다시 차요)</p>
+    ${known.length ? `<div style="display:flex;flex-direction:column;gap:6px">${known.map(s_ => `<button class="bk ${M.mana >= s_.cost ? 'y' : ''}" data-cs="${s_.id}" style="font:700 20px 'Gowun Dodum',sans-serif">${s_.ic} ${g.esc(s_.en)} <span style="font:400 14px Jua">· ${s_.ko} · 🔮${s_.cost}</span></button>`).join('')}</div>` : '<p>아직 배운 주문이 없어요. ✨ 마법 마을의 루나에게 배워요!</p>'}
+    <div class="nav"><button class="bk g" id="sbOk">닫기 ▶</button></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#sbOk').onclick = () => g.closeModal();
+  document.querySelectorAll('#box [data-cs]').forEach(b => b.onclick = () => {
+    const s_ = SPELLS.find(x => x.id === b.dataset.cs);
+    if (M.mana < s_.cost) return g.toast(`🔮 마나가 부족해요 (${s_.cost}개 필요). 내일 다시 차요!`);
+    g.openModal(`<div class="h2">🪄 ${s_.ic} ${s_.ko}</div><div id="csBox"></div>`);
+    g.sayBox($('#csBox'), { en: s_.en, ko: '', pron: '', id: 'spell' }, { free: true, nextLabel: '◀ 주문책', skip: spellBook, pass: () => { const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); g.closeModal(); castSpell(s_); } });
+  });
+}
+function castFx(text) {
+  sfx('magic'); for (let i = 0; i < 20; i++) { const a_ = i / 20 * Math.PI * 2; puff(new THREE.Vector3(P_.pos.x + Math.cos(a_) * 1.2, P_.pos.y + .3 + (i % 4) * .4, P_.pos.z + Math.sin(a_) * 1.2), 'spark'); }
+  const el = $('#bonusFx'); el.innerHTML = `✨ ${text}`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+}
+function castSpell(s_) {
+  const M = mg(), use = () => { M.mana -= s_.cost; g.save(); hud(); castFx(s_.en); };
+  if (s_.id === 'light') { use(); lightT = 60; dogSay('우와! 주변이 환해졌어 💡'); }
+  if (s_.id === 'grow') {
+    if (!MEADOW) return say('여기엔 작물이 없어요. 초원 밭에서 써 봐요 🌱');
+    const near = Object.keys(S.crops3d || {}).filter(k => { const [x, , z] = k.split(',').map(Number); return Math.hypot(x + .5 - P_.pos.x, z + .5 - P_.pos.z) < 10 && cropStage(k) < 3; });
+    if (!near.length) return say('근처에 자라는 중인 작물이 없어요 🌱');
+    use(); near.forEach(k => { const [x, y, z] = k.split(',').map(Number), per = Math.max(.1, R().cropMin) * 60 * (nearWater(x, y - 1, z) ? .5 : 1); S.crops3d[k].t -= per * 1000; drawCrop(k); for (let i = 0; i < 3; i++) puff(new THREE.Vector3(x + .5, y + .5, z + .5), 'spark'); }); g.save(); say(`작물 ${near.length}개가 쑥쑥! 🌱`);
+  }
+  if (s_.id === 'snow') { use(); env().w = 'snow'; env().snow = Math.max(env().snow, .5); lastPhase = null; hud(); dogSay('눈이다! ❄️'); }
+  if (s_.id === 'home') { use(); if (MEADOW) setTimeout(goHome, 600); else setTimeout(() => travel('meadow'), 700); }
+  if (s_.id === 'open') {
+    if (REGION !== 'magic' || Math.hypot(P_.pos.x - MAGIC_CHEST[0] - .5, P_.pos.z - MAGIC_CHEST[2] - .5) > 4) return say('🗝 마법 마을의 잠긴 상자 앞에서 써요!');
+    if (S.mchest === today()) return say('오늘은 이미 열었어요. 내일 또 열려요 🗝');
+    use(); S.mchest = today(); const loot = g.shuf([['diamond', 2], ['emerald', 4], ['gold', 3], ['cake', 1], ['cookie', 4], ['wool_b', 6]]).slice(0, 3);
+    loot.forEach(([k, n]) => g.give(k, n)); g.save(); paintHot(); g.wordSay('Wow!');
+    giftReveal('🗝 마법 상자가 열렸어요!', loot.map(([k, n]) => ({ t: `${g.ITEMS[k]} ×${n}`, img: g.img(k) })));
+  }
+}
+// 🚂 시제 기차: 오늘의 동사로 역마다 한 문장. 하루 첫 탑승은 17역(수동 노선은 엄마가 고른 시제), 그다음부턴 3역
+function trainRide(dest) {
+  const v = E.VBY[g.train.state().v] || g.train.curVerb(), d = g.day(), first = !(d.rides > 0), R_ = regionOf(dest);
+  const pasT = (() => { const t = String(R().pasT || '1'); return t === 'all' ? Array.from({ length: 17 }, (_, i) => i + 1) : t.split(',').map(Number).filter(n => n >= 1 && n <= 17); })();
+  const lines = { a: Array.from({ length: 17 }, (_, i) => i + 1), p: v.N ? pasT : [] };
+  const stopsOf = k => { const L = lines[k]; return first ? L : g.shuf(L).slice(0, Math.min(3, L.length)).sort((a, b) => a - b); };
+  sfx('whistle');
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🚂 시제 기차 → ${R_.icon} ${R_.ko}</div>
+    <p style="font:400 20px Jua">오늘의 동사: <b style="font-family:'Gowun Dodum';font-size:26px">${g.esc(v.base)}</b></p>
+    <p class="note">${first ? '오늘 첫 탑승은 모든 역에 서요!' : '오늘 두 번째 탑승부터는 3역만 서요'} · 역마다 문장을 말하면 다음 역으로 출발!</p>
+    <div style="display:flex;flex-direction:column;gap:8px;max-width:380px;margin:0 auto">
+      <button class="bk b" data-ln="a" style="font-size:20px">🟦 능동 노선 · ${stopsOf('a').length}역</button>
+      ${lines.p.length ? `<button class="bk" data-ln="p" style="font-size:20px;background:#C9B6F2">🟪 수동 노선 · ${stopsOf('p').length}역</button>` : ''}
+      ${g.TEST ? '<button class="bk" id="trSkip">⏩ 체험판: 바로 도착</button>' : ''}
+    </div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+  if ($('#trSkip')) $('#trSkip').onclick = () => travel(dest);
+  document.querySelectorAll('#box [data-ln]').forEach(b => b.onclick = () => runLine(b.dataset.ln, stopsOf(b.dataset.ln)));
+  function runLine(ln, stops) {
+    let i = 0, stars = 0; const t0 = performance.now();
+    const stop = () => {
+      if (i >= stops.length) return finish();
+      const t = stops[i], x = E.make(v, ln, 's', t);
+      const track = stops.map((_, k) => `<span style="display:inline-block;width:${Math.max(10, 300 / stops.length)}px;height:10px;margin:0 1px;background:${k < i ? '#6CC04A' : k === i ? '#FFE14D' : '#CCC'};border:2px solid #111"></span>`).join('');
+      g.openModal(`<div class="h2">🚂 ${ln === 'a' ? '🟦 능동' : '🟪 수동'} 노선 · ${i + 1}/${stops.length}역</div>
+        <div style="margin:4px 0 8px">${track}</div>
+        <p style="font:400 22px Jua">🚉 ${t}번 역 · ${g.TENSES17[t - 1]}</p><div id="trBox"></div>`);
+      g.sayBox($('#trBox'), x, { nextLabel: '다음 역 ▶', skip: () => { i++; stop(); }, pass: () => { stars++; i++; sfx('ding'); stop(); } });
+    };
+    const finish = () => {
+      const sec = Math.round((performance.now() - t0) / 1000); d.rides = (d.rides || 0) + 1; S.trainBest = S.trainBest || {};
+      const key = `${ln}${stops.length}`, best = S.trainBest[key], nb = stars === stops.length && (!best || sec < best); if (nb) S.trainBest[key] = sec; g.save();
+      const mm = s_ => `${Math.floor(s_ / 60)}:${String(s_ % 60).padStart(2, '0')}`;
+      g.openModal(`<div class="h2">🚉 ${R_.icon} ${R_.ko} 도착!</div><p style="font:400 26px Jua">⭐ ${stars}/${stops.length} · ⏱ ${mm(sec)}</p>${nb ? '<p style="font:400 20px Jua;color:#E0A800">🏆 새 최고 기록!</p>' : best ? `<p class="note">최고 기록 ${mm(best)}</p>` : ''}<div class="nav"><button class="bk g" id="trOff" style="font-size:22px">▶ 내리기</button></div>`);
+      $('#trOff').onclick = () => travel(dest);
+    };
+    stop();
+  }
+}
 function worldMap() {
   did('station');
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🌍 세계 지도 · World Map</div>
-    <p class="note">🚂 지오역에서 기차를 타고 새 지역으로 떠나요. 지금은 구름에 가려져 있어요!</p>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0">${REGIONS.map(r => {
-      const now = !r.need;
-      return `<div style="position:relative;border:4px solid #111;background:${now ? '#D8F5C8' : '#D9E4EE'};padding:8px 4px;text-align:center;min-height:120px">
-        <div style="font-size:42px;${now ? '' : 'filter:blur(3px) grayscale(.4);opacity:.75'}">${r.icon}</div>
-        <div style="font:400 18px Jua">${now ? r.ko : '❓❓'}</div>
-        <div style="font-size:14px;color:#555">${now ? '📍 지금 여기' : `☁️ ${r.need} 끝내면 열려요`}</div>
-        ${now ? '' : '<div style="position:absolute;top:2px;right:4px;font-size:22px">☁️</div>'}
-        ${now ? `<button class="bk" data-wm="${r.id}" style="min-height:30px;font-size:14px;padding:2px 8px">🔊 ${r.en}</button>` : ''}</div>`; }).join('')}</div>
+    <p class="note">🚂 기차역의 기차를 타고 다른 지역으로 떠나요!</p>
+    <div style="display:grid;grid-template-columns:repeat(${innerWidth < 560 ? 2 : 4},1fr);gap:8px;margin:8px 0">${REGIONS.map(r => {
+      const here = r.id === REGION, open = regionOpen(r), ready = open && r.built;
+      return `<div style="position:relative;border:4px solid #111;background:${here ? '#D8F5C8' : ready ? '#FFF8E0' : '#D9E4EE'};padding:8px 4px;text-align:center;min-height:128px">
+        <div style="font-size:40px;${open ? '' : 'filter:blur(3px) grayscale(.4);opacity:.75'}">${r.icon}</div>
+        <div style="font:400 18px Jua">${open ? r.ko : '❓❓'}</div>
+        <div style="font-size:13px;color:#555">${here ? '📍 지금 여기' : !open ? `☁️ ${r.need} 끝내면 열려요` : !r.built ? '🚧 곧 만들어져요' : ''}</div>
+        ${ready && !here ? `<button class="bk g" data-go="${r.id}" style="min-height:34px;font-size:15px;padding:2px 8px">🚂 출발!</button>` : ''}
+        ${open ? `<button class="bk" data-wm="${r.id}" style="min-height:28px;font-size:13px;padding:1px 6px;margin-top:3px">🔊 ${r.en}</button>` : ''}</div>`; }).join('')}</div>
     <p class="note">새 지역마다 새 친구가 기다리고 있어요 ❓</p>
-    <div class="nav"><button class="bk" id="wmMap">◀ 초원 지도</button><button class="bk g" id="wmOk">확인 ▶</button></div>`);
-  const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#wmOk').onclick = close; $('#wmMap').onclick = () => mapMenu();
-  document.querySelectorAll('#box [data-wm]').forEach(b => b.onclick = () => g.speak(REGIONS.find(r => r.id === b.dataset.wm).en));
-  g.speak('Coming soon!');
+    <div class="nav">${MEADOW ? '<button class="bk" id="wmMap">◀ 초원 지도</button>' : ''}<button class="bk g" id="wmOk">확인 ▶</button></div>`);
+  const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#wmOk').onclick = close; if ($('#wmMap')) $('#wmMap').onclick = () => mapMenu();
+  document.querySelectorAll('#box [data-wm]').forEach(b => b.onclick = () => g.speak(regionOf(b.dataset.wm).en));
+  document.querySelectorAll('#box [data-go]').forEach(b => b.onclick = () => { if (Math.hypot(P_.pos.x - 20, P_.pos.z - 93) > 10) { close(); return say('🚂 기차역으로 가서 기차를 눌러요!'); } trainRide(b.dataset.go); });
 }
+// 지역 꾸미기 (초원이 아닐 때)
+function regionInit() {
+  lunaG = makeVillager({ robe: 0x7A4FC8, hat: 0x4A2A8A, ko: '🔮 마법사', name: 'Luna' });
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(.34, .7, 8), lam(0x4A2A8A)); hat.position.y = 2.15; const brim = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .05, 12), lam(0x4A2A8A)); brim.position.y = 1.86;
+  const star = box(.12, .12, .04, lam(0xFFE14D)); star.position.set(0, 2.15, .2); lunaG.add(hat, brim, star);
+  lunaG.position.set(56.5, BASE + 1, 49.5); scene.add(lunaG); lunaG.traverse(o => { if (o.isMesh) lunaParts.push(o); });
+  [['✨ 루나의 마법 학교 · Magic School', 56.5, BASE + 18, 41.5], ['✨ 마법 마을 · Magic Village', 56.5, BASE + 6, 62.5], ['🔒 마법 상자 · Open sesame!', MAGIC_CHEST[0] + .5, BASE + 2.6, MAGIC_CHEST[2] + .5]].forEach(([t, x, y, z]) => { const l = makeLabel(t); l.position.set(x, y, z); scene.add(l); });
+}
+let sparkT = 0;
+function tickRegion(dt) {
+  if (MEADOW) return;
+  if (lunaG) { lunaG.rotation.y = Math.atan2(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z); if (lunaG.userData.mark) lunaG.userData.mark.visible = !S.rungjiMagic || mg().prac !== today(); }
+  if ((sparkT -= dt) <= 0) { sparkT = .25; puff(new THREE.Vector3(P_.pos.x + (Math.random() - .5) * 14, P_.pos.y + 1 + Math.random() * 3, P_.pos.z + (Math.random() - .5) * 14), 'spark'); }
+}
+function hitLuna() { return lunaParts.length && ray.intersectObjects(lunaParts, false).length > 0; }
 
 // ───────── 🧪 부모 체험판 도구 ─────────
 function testBanner() {
@@ -1912,6 +2195,7 @@ function testPanel() {
     ${row('🌦 날씨', bt('w_sunny', '☀️ 맑음') + bt('w_cloudy', '☁️ 흐림') + bt('w_rain', '🌧 비') + bt('w_snow', '❄️ 눈') + bt('w_rainbow', '🌈 무지개') + bt('w_pile', '❄️ 눈 쌓기'))}
     ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
     ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
+    ${row('🌍 지역 · 🔮 마법', bt('r_magic', '✨ 마법 마을로 바로 가기') + bt('r_home', '🌾 초원으로 바로 가기') + bt('r_lv', '🔮 마법 레벨 +1') + bt('r_spells', '📖 주문 모두 배우기') + bt('r_mana', '🔮 마나 채우기'))}
     ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
     ${row('✨ 룽지의 마법', bt('m_learn', S.rungjiMagic ? '✔ 룽지가 마법을 배웠어요 (끄기)' : '✨ 룽지 마법 배우기 (미리 보기)') + bt('m_now', '💬 지금 룽지가 말 걸기'))}
     ${row('🗂 체험판', bt('x_reset', '🔄 체험판 처음부터', 'r') + bt('x_exit', '↩ 지오 화면으로'))}
@@ -1930,6 +2214,7 @@ function testPanel() {
     b_surprise: () => { setTimeout(() => { g.openModal(`<div class="h2" style="font-size:32px">🎉 깜짝 보너스 게임!</div><div style="font:400 60px Jua">🍀</div><p style="font:400 22px Jua">오늘 정말 잘해서 행운이 찾아왔어요!<br><b style="color:#E0A800;font-size:34px">+5분</b></p><p class="note">(체험판 미리 보기: 지오 게임이 끝난 뒤 리모컨으로 행운을 보내면 이 화면이 떠요)</p><div class="nav"><button class="bk g" id="lkGo">▶ 더 놀기!</button></div>`); $('#lkGo').onclick = () => g.closeModal(); }, 50); return true; },
     m_learn: () => { S.rungjiMagic = S.rungjiMagic ? 0 : 1; g.save(); g.toast(S.rungjiMagic ? '✨ 이제 룽지를 안 누르면 마법 공간이 생겨요' : '마법 배우기 전 상태 (가로막기)'); },
     m_now: () => { const d = g.day(); d.life = {}; lifeMoment('eat'); },
+    r_magic: () => { travel('magic'); return true; }, r_home: () => { travel('meadow'); return true; }, r_lv: () => { const nx = MG_LV[mgLevel()]; if (nx != null) mgXP(nx - mg().xp, '체험판'); }, r_spells: () => { SPELLS.forEach(s_ => mg().sp[s_.id] = 1); g.save(); }, r_mana: () => { mg().mana = manaMax(); g.save(); },
     h_reset: () => { S.tipN = {}; S.did = {}; g.save(); g.toast('💡 팁을 처음부터 다시 보여줘요'); },
     x_reset: () => { if (!confirm('체험판만 처음부터 다시 할까요? (지오 기록은 그대로예요)')) return true; g.resetAllTest(); location.reload(); return true; },
     x_exit: () => { location.href = location.pathname; return true; }
@@ -1982,6 +2267,7 @@ function hideTip(good) {
   if (good) { el.innerHTML = '✅ <b>잘했어!</b> 하나 배웠어요 🎉'; el.style.background = '#D8F5C8'; sfx('ding'); setTimeout(() => { if (!tipCur) el.style.display = 'none'; }, 1800); } else el.style.display = 'none';
 }
 function tickTips(dt) {
+  if (!MEADOW) return;
   if ((tipT -= dt) > 0) return; tipT = 1;
   if (!R().tipsOn || !worldOpen() || lifeCur || magic) { if (tipCur) hideTip(); tipCool = Math.max(tipCool, 10); return; }
   if (tipCur) { if (tipCur.done()) return hideTip(true); if ((tipShown += 1) >= Math.max(2, R().tipSec || 8)) return hideTip(); if (!tipCur.when()) { if ((tipAway += 1) > 12) hideTip(); } else tipAway = 0; return; }
@@ -2167,11 +2453,11 @@ function tickEnv(dt) {
   if (worldOpen() && !g.paused) { E_.t += dt / CYCLE; if (E_.t >= 1) { E_.t -= 1; newMorning(); } }
   const t = E_.t, w = WX[E_.w] || WX.sunny, dl = daylight(t), day = dl * (isNight() ? 1 : w.dim);
   const ph = phaseOf(t); if (ph !== lastPhase) { if (lastPhase) { g.save(); hud(); if (ph === 'night') { dogSay('밤이 됐어! 🌙 횃불이 반짝반짝'); setTimeout(() => lifeMoment('bed'), 4000); } if (ph === 'dawn') { say('☀️ Good morning!'); lifeMoment('morning'); } } lastPhase = ph; }
-  U.uDay.value = Math.pow(day, 2.2);   // 화면 색 보정(sRGB) 때문에 눈에 보이는 밝기에 맞춰요
+  U.uDay.value = Math.pow(day, 2.2); if (lightT > 0) { lightT -= dt; U.uDay.value = Math.max(U.uDay.value, .5); }   // 화면 색 보정(sRGB) 때문에 눈에 보이는 밝기에 맞춰요
   E_.snow = Math.max(0, Math.min(.85, E_.snow + (E_.w === 'snow' ? 1 : -1) * dt / 45)); U.uSnow.value = E_.snow;
   if (!locked) {
     const nightU = t >= .80 ? 1 : t >= .70 ? (t - .70) / .10 : t < .05 ? 1 - t / .05 : 0, duskU = t >= .66 && t < .80 ? 1 - Math.abs(t - .74) / .07 : 0;
-    const col = lerpC(lerpC(w.sky, 0xF0915A, duskU * .8), 0x0E1630, nightU * .92);
+    const col = lerpC(lerpC(REGION === 'magic' && E_.w === 'sunny' ? 0xC9B6F2 : w.sky, 0xF0915A, duskU * .8), REGION === 'magic' ? 0x2A1850 : 0x0E1630, nightU * .92);
     scene.background.copy(col); scene.fog.color.copy(col);
     stars.material.opacity = nightU * (E_.w === 'sunny' ? 1 : .35);
   }
@@ -2187,7 +2473,7 @@ function tickEnv(dt) {
   snowP.visible = E_.w === 'snow' && !covered; if (snowP.visible) precip(snowP, dt, 2.2, true);
   rainbow.visible = !!E_.rainbow && t < .35 && E_.w === 'sunny';
   if (rainbow.visible) rainbow.position.set(cp.x, cp.y - 30, cp.z - 75);
-  const fOn = isNight() && E_.w !== 'rain' && E_.w !== 'snow' && !covered; flies.visible = fOn;
+  const fOn = (isNight() || lightT > 0) && E_.w !== 'rain' && E_.w !== 'snow' && !covered; flies.visible = fOn;
   if (fOn) { const pos = flies.geometry.attributes.position.array, now = performance.now() / 1000; flies.userData.d.forEach((d, i) => { pos[i * 3] = P_.pos.x + d[0] + Math.sin(now * .7 + d[3]) * 1.2; pos[i * 3 + 1] = height(Math.floor(P_.pos.x + d[0]), Math.floor(P_.pos.z + d[2])) + d[1] + Math.sin(now * 1.3 + d[3]) * .3; pos[i * 3 + 2] = P_.pos.z + d[2] + Math.cos(now * .6 + d[3]) * 1.2; }); flies.geometry.attributes.position.needsUpdate = true; flies.material.opacity = .55 + .45 * Math.sin(now * 3); }
   const oy = isNight() ? owlSpot() : null; owl.visible = oy != null;
   if (owl.visible) { owl.position.set(50.5, oy + .25, 50.5); owl.rotation.y = Math.atan2(P_.pos.x - 50.5, P_.pos.z - 50.5); if ((owlT -= dt) <= 0) { owlT = 20 + Math.random() * 15; if (Math.hypot(P_.pos.x - 50.5, P_.pos.z - 50.5) < 30) sfx('owl'); } }
@@ -2306,6 +2592,7 @@ function jenUnlock() {
   setTimeout(() => giftReveal('🌻 해바라기 마을이 열렸어요!', [{ t: '새 친구가 이사 왔대요 👧' }, { t: `${S.dogName}가 길을 안내해요 🐶` }]), 600);
 }
 function jenWorld(dt) {
+  if (!MEADOW) return;
   if (!worldOpen()) return;
   const t = today(); if (S.pdLast !== t) { S.pdLast = t; S.pdays = (S.pdays || 0) + 1; g.save(); }
   if (!jen()) { if (jReady()) jenUnlock(); return; }
@@ -2582,6 +2869,7 @@ function hitDisplay() { const hs = ray.intersectObjects(displays, false); if (!h
 
 // ───────── 🏠 상자 · 침대 ─────────
 function chestMenu(h) {
+  if (REGION === 'magic' && h.x === MAGIC_CHEST[0] && h.y === MAGIC_CHEST[1] && h.z === MAGIC_CHEST[2]) return say('🔒 잠긴 마법 상자예요. 주문 "Open sesame!"으로만 열려요 🗝');
   const key = h.x + ',' + h.y + ',' + h.z;
   if (CAVE.ends.concat(FIELD_CHESTS).some(p => p.join(',') === key) && !(S.caveOpened || (S.caveOpened = {}))[key]) {   // 동굴 보물상자를 처음 열었을 때
     S.caveOpened[key] = 1; g.save(); sfx('ding'); for (let i = 0; i < 24; i++) setTimeout(() => puff(new THREE.Vector3(h.x + .5, h.y + 1, h.z + .5), 'spark'), i * 40);
@@ -2653,6 +2941,7 @@ const GCOL = { w: 0x8FD3FF, r: 0xFFB04A, g: 0x9FFFFF, d: 0xFFE14D, f: 0xC9873E, 
 const fits = (t, id) => t === 'w' || t === 'r' ? BUILD_OK.has(id) : t === 'g' ? id === B.glass : t === 'd' ? DOORS.has(id) : t === 'f' ? id === B.fence : t === 'u' ? (id === B.gate || id === B.gateo) : t === 't' ? id === B.torch : t === 'b' ? id === B.bed : false;
 function bpCells() { const bp = S.bp; if (!bp) return []; const d = DESIGNS.find(x => x.id === bp.id); return d.cells().map(([x, y, z, t]) => ({ x: bp.ox + x, y: bp.oy + y, z: bp.oz + z, t })); }
 function drawGhosts() {
+  if (!MEADOW) return;
   ghosts.forEach(m => { ghostGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }); ghosts = [];
   if (!S.bp) return;
   for (const c of bpCells()) {
@@ -2664,6 +2953,7 @@ function drawGhosts() {
 }
 function bpProgress() { const cs = bpCells(); return [cs.filter(c => fits(c.t, get(c.x, c.y, c.z))).length, cs.length]; }
 function bpCheck() {
+  if (!MEADOW) return;
   if (!S.bp || S.bp.done) return; drawGhosts();
   const [a, b] = bpProgress(); const e = document.getElementById('qBp'); if (e) e.textContent = bpText();
   if (a >= b) {
@@ -2724,6 +3014,7 @@ function initBuild() { scene.add(ghostGroup); drawGhosts(); (S.built || []).forE
 // ───────── 🗺 지도 + 🐶 룽지 길 안내 ─────────
 const TOPC = { [B.grass]: '#6CB04A', [B.dirt]: '#A07A4A', [B.water]: '#3F7FE0', [B.sand]: '#E8D8A0', [B.stone]: '#9A9A9A', [B.cobble]: '#8A8A8A', [B.wood]: '#B08048', [B.log]: '#7A5230', [B.leaves]: '#3F8A2A', [B.brick]: '#B0503A', [B.farmland]: '#7A5230', [B.glass]: '#BFE6FF' };
 function mapMenu() {
+  if (!MEADOW) return worldMap();
   const P = 3, cv = document.createElement('canvas'); cv.width = SX * P; cv.height = SZ * P; const x2 = cv.getContext('2d');
   for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) { let y = SY - 1; while (y > 0 && !get(x, y, z)) y--; const id = get(x, y, z); x2.fillStyle = TOPC[id] || '#C9A15E'; x2.fillRect(x * P, z * P, P, P); }
   x2.font = 'bold 15px Jua, sans-serif'; x2.textAlign = 'center'; x2.lineWidth = 4; x2.strokeStyle = '#fff';
@@ -2747,6 +3038,7 @@ function mapMenu() {
 }
 function guideText() { if (!S.guide) return ''; const d = Math.round(Math.hypot(S.guide.x - P_.pos.x, S.guide.z - P_.pos.z)); return `🐶 ${S.dogName}를 따라가요 → ${S.guide.name} (${d}걸음)`; }
 function tickGuide() {
+  if (!MEADOW) return null;
   if (!S.guide) return null;
   const dx = S.guide.x - P_.pos.x, dz = S.guide.z - P_.pos.z, d = Math.hypot(dx, dz);
   if (d < 7) { const n = S.guide.name; S.guide = null; g.save(); dogSay(`도착! ${n}이야! 🎉`); hud(); return null; }
@@ -2868,16 +3160,16 @@ function updateHeld() {
   girl.userData.armR.add(heldMesh);
 }
 
-function goHome() { if (S.home3d && get(S.home3d[0], S.home3d[1], S.home3d[2]) === B.bed) { P_.pos.set(S.home3d[0] + .5, S.home3d[1] + 1.01, S.home3d[2] + 1.5); if (collides(P_.pos, P_.w, P_.h)) P_.pos.set(S.home3d[0] + .5, S.home3d[1] + 1.01, S.home3d[2] + .5); P_.vel.set(0, 0, 0); D_.pos.copy(P_.pos); return say('내 침대로 돌아왔어! 🛏'); }
+function goHome() { if (!MEADOW) { say('🏠 초원 집으로 가려면 🚂 기차를 타요!'); return worldMap(); } if (S.home3d && get(S.home3d[0], S.home3d[1], S.home3d[2]) === B.bed) { P_.pos.set(S.home3d[0] + .5, S.home3d[1] + 1.01, S.home3d[2] + 1.5); if (collides(P_.pos, P_.w, P_.h)) P_.pos.set(S.home3d[0] + .5, S.home3d[1] + 1.01, S.home3d[2] + .5); P_.vel.set(0, 0, 0); D_.pos.copy(P_.pos); return say('내 침대로 돌아왔어! 🛏'); }
   P_.pos.set(CX + .5, BASE + 1.01, CZ + 6.5); P_.vel.set(0, 0, 0); D_.pos.set(CX - .5, BASE + 1.01, CZ + 7); yaw = 0; say('집으로 돌아왔어! 🏠'); }
 // ── HUD ──
 function hud() {
   const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
-  $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${martList() ? `<div style="font-size:14px;color:#B0302A">${g.esc(martText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `🌍 지오월드 · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
+  $('#hud').innerHTML = `<div id="quest">${worldOpen() && !MEADOW ? `<div style="font-size:14px;color:#6A3FB0">${S.rungjiMagic ? '🔮 루나에게 주문을 배우고 마법 연습을 해요' : `🎓 루나에게 가서 ${g.esc(S.dogName)}의 결계 마법 시험을 봐요`}</div>` : ''}${worldOpen() && MEADOW ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${martList() ? `<div style="font-size:14px;color:#B0302A">${g.esc(martText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `${MEADOW ? '🌍 지오월드' : regionOf(REGION).icon + ' ' + regionOf(REGION).ko} · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() && !MEADOW ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 🔒 마법 상자는 주문으로 열려요 · 🚂 기차역에서 초원으로 돌아가요` : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span><span class="chip" id="cJar" style="display:none;transition:transform .2s"></span>
     <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
-    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button>${g.TEST ? '<button class="bk b" data-m="test">🧪</button>' : ''}<button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, test: testPanel, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
+    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button>${Object.keys((S.mg || {}).sp || {}).length ? '<button class="bk y" data-m="spell">🪄</button>' : ''}${g.TEST ? '<button class="bk b" data-m="test">🧪</button>' : ''}<button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, test: testPanel, spell: spellBook, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
   chips();
 }
 function chips() {
@@ -2940,10 +3232,10 @@ function loop() {
   if ((dd > 12 && !(dAct && dAct.k === 'stay')) || (!flying && D_.pos.y < P_.pos.y - 4 && !(dAct && dAct.k === 'stay'))) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   magicClamp(D_); dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 && !dAct ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5; postDogAct();
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickRegion(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
-  if ((nearT -= dt) <= 0 && worldOpen()) {
+  if ((nearT -= dt) <= 0 && worldOpen() && MEADOW) {
     nearT = .7; const near = (x, z) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < 4;
     if (CAVE.entrance && !S.seen.cave && near(CAVE.entrance[0] + .5, CAVE.entrance[2] + .5)) { S.seen.cave = 1; dogSay('동굴이야! 안은 어두우니까 횃불을 세우면서 가자 🔥'); }
     else if (!S.seen.furnace && near(CX + 3.5, CZ - 3.5)) { S.seen.furnace = 1; dogSay('화로에서 감자랑 달걀을 구울 수 있어!'); }
@@ -2979,5 +3271,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
