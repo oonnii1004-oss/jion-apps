@@ -347,6 +347,7 @@ let yaw = 0, pitch = -.35, firstPerson = false, mode = 'mine', sel = null, locke
 const move = { x: 0, z: 0 }, keys = {};
 
 function init() {
+  if (g.TEST) { const d = g.day(); d.train = Object.assign(d.train || {}, { step: 99, done: true }); if (!d.train.v) d.train.v = g.train.curVerb().base; d.ck = Object.assign(d.ck || {}, { done: true, skip: true }); g.save(); }
   renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
   $('#game').appendChild(renderer.domElement);
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x87CEEB); scene.fog = new THREE.Fog(0x87CEEB, 34, 78);
@@ -367,7 +368,7 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv();
+  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); testBanner();
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
@@ -1421,6 +1422,45 @@ function talkVillager(a, again) {
   };
 }
 
+
+// ───────── 🧪 부모 체험판 도구 ─────────
+function testBanner() {
+  if (!g.TEST || $('#testBan')) return;
+  const b = document.createElement('div'); b.id = 'testBan'; b.textContent = '🧪 부모 체험판 · 지오 기록과 따로 저장돼요';
+  b.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:6;background:#3A8FD8;color:#fff;border:3px solid #111;padding:2px 12px;font:400 15px Jua,sans-serif;pointer-events:none;opacity:.9';
+  document.body.appendChild(b);
+}
+function testPanel() {
+  const J = jen(), row = (t, btns) => `<div style="margin:8px 0"><b>${t}</b><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">${btns}</div></div>`, bt = (id, l, c = '') => `<button class="bk ${c}" data-t="${id}" style="min-height:40px;font-size:16px;padding:4px 10px">${l}</button>`;
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🧪 체험판 도구</div>
+    <p class="note">재료·에메랄드는 없어도 있는 것처럼(99개) 진행돼요. 도구는 다이아, 시간 제한·체크인·훈련장 없음.</p>
+    <div style="text-align:left;max-height:58vh;overflow:auto">
+    ${row('🌙 시간', bt('t_dawn', '🌅 아침') + bt('t_day', '🌤 낮') + bt('t_dusk', '🌇 노을') + bt('t_night', '🌙 밤'))}
+    ${row('🌦 날씨', bt('w_sunny', '☀️ 맑음') + bt('w_cloudy', '☁️ 흐림') + bt('w_rain', '🌧 비') + bt('w_snow', '❄️ 눈') + bt('w_rainbow', '🌈 무지개'))}
+    ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
+    ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
+    ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
+    ${row('🗂 체험판', bt('x_reset', '🔄 체험판 처음부터', 'r') + bt('x_exit', '↩ 지오 화면으로'))}
+    </div><div class="nav"><button class="bk g" id="tsOk">닫기 ▶</button></div>`);
+  const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#tsOk').onclick = close;
+  const A = {
+    t_dawn: () => window.__w.setEnv(.03), t_day: () => window.__w.setEnv(.3), t_dusk: () => window.__w.setEnv(.73), t_night: () => window.__w.setEnv(.88),
+    w_sunny: () => { env().rainbow = 0; window.__w.setEnv(env().t, 'sunny'); }, w_cloudy: () => window.__w.setEnv(env().t, 'cloudy'), w_rain: () => window.__w.setEnv(env().t, 'rain'), w_snow: () => window.__w.setEnv(env().t, 'snow'), w_rainbow: () => { env().rainbow = 1; window.__w.setEnv(.1, 'sunny'); },
+    j_go: () => { jenUnlock(); P_.pos.set(JC.x + .5, groundY(JC.x, JC.z + 5) + .01, JC.z + 5.5); D_.pos.set(JC.x + 1.5, P_.pos.y, JC.z + 5.5); yaw = 0; },
+    j_next: () => { jenUnlock(); jen().pd = Math.min(JSTAGE.length, (jen().pd || 1) + 1); jen().last = today(); jenCatchUp(); g.toast('제니가 다음 단계를 지어요. 마을에 가면 눈앞에서 지어요'); },
+    j_all: () => { jenUnlock(); jen().pd = JSTAGE.length; jenCatchUp(); if (jenBuild) { jenBuild.slice(jen().prog).forEach(placeJ); jen().built++; jen().prog = 0; jenBuild = null; } jenDecor(); g.save(); },
+    j_heart: () => { jenUnlock(); const nx = HEARTS[jHearts()]; if (nx != null) jen().xp = nx; jen().met = 1; g.save(); jenLabels(); g.toast(`💛 하트 ${jHearts()}개 · 제니를 누르면 이벤트가 나와요`); },
+    j_talk: () => { jenUnlock(); jen().talk = ''; jen().gift = ''; jen().help = ''; g.save(); },
+    b_rev: () => { const d = g.day(); d.wMis = Math.max(d.wMis || 0, 10); g.save(); setTimeout(bonusReveal, 50); return true; },
+    b_clover: () => { g.day().luckPend = 5; luckAge = 181; luckArm = false; },
+    b_surprise: () => { setTimeout(() => { g.openModal(`<div class="h2" style="font-size:32px">🎉 깜짝 보너스 게임!</div><div style="font:400 60px Jua">🍀</div><p style="font:400 22px Jua">오늘 정말 잘해서 행운이 찾아왔어요!<br><b style="color:#E0A800;font-size:34px">+5분</b></p><p class="note">(체험판 미리 보기: 지오 게임이 끝난 뒤 리모컨으로 행운을 보내면 이 화면이 떠요)</p><div class="nav"><button class="bk g" id="lkGo">▶ 더 놀기!</button></div>`); $('#lkGo').onclick = () => g.closeModal(); }, 50); return true; },
+    h_reset: () => { S.tipN = {}; S.did = {}; g.save(); g.toast('💡 팁을 처음부터 다시 보여줘요'); },
+    x_reset: () => { if (!confirm('체험판만 처음부터 다시 할까요? (지오 기록은 그대로예요)')) return true; g.resetAllTest(); location.reload(); return true; },
+    x_exit: () => { location.href = location.pathname; return true; }
+  };
+  document.querySelectorAll('#box [data-t]').forEach(b => b.onclick = () => { const keep = A[b.dataset.t](); hud(); if (!keep) close(); });
+}
+
 // ───────── 💡 도움말 말풍선 ─────────
 // 상황에 맞는 팁이 위쪽 카드로 떠요. 해내면 ✅ 하고 다시 안 나와요. 같은 팁은 최대 3번. 부모설정에서 끌 수 있어요.
 const did = k => { S.did = S.did || {}; if (!S.did[k]) { S.did[k] = 1; g.save(); } };
@@ -1705,7 +1745,7 @@ const HEARTS = [0, 3, 7, 12, 18];
 const jen = () => S.jen;
 const jHearts = () => HEARTS.filter(t => (jen().xp || 0) >= t).length;
 const jPlayDays = () => S.pdays || 0;
-const jReady = () => cnt().help >= R().sunHelp || jPlayDays() > R().sunDays;
+const jReady = () => g.TEST || cnt().help >= R().sunHelp || jPlayDays() > R().sunDays;
 let jenSpeed = 1, jenA = null, jenLab = null, jenHeartLab = null, sunLab = null, jenBuild = null, jenT = 0, jenSayT = 0, jenBub = null, jenStuck = 0, jenOwnSet = new Set(), jenNear = false;
 const sunDecor = [], jenAni = [];
 function stageCells(i) { const out = []; JSTAGE[i].cells().forEach(q => { if (q[3] === 'door') { out.push([q[0], q[1], q[2], B.door], [q[0], q[1] + 1, q[2], B.doort]); } else out.push(q); }); return out.filter((q, k, a) => a.findIndex(o => o[0] === q[0] && o[1] === q[1] && o[2] === q[2]) === k).sort((a, b) => a[1] - b[1]); }
@@ -2339,8 +2379,8 @@ function hud() {
   $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `🌍 지오월드 · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span><span class="chip" id="cJar" style="display:none;transition:transform .2s"></span>
     <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
-    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
+    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button>${g.TEST ? '<button class="bk b" data-m="test">🧪</button>' : ''}<button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, test: testPanel, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
   chips();
 }
 function chips() {
@@ -2370,6 +2410,7 @@ let camDist = 5, stuckChk = 0, walkT = 0, nearT = 0, stuckT = 0, stuckOn = null,
 function loop() {
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
+  if (g.TEST) { S.energy = R().energyCap; S.hunger = 10; }
   tickTime(dt); tickHunger(dt);
   let mx = move.x, mz = move.z;
   if (keys.KeyW || keys.ArrowUp) mz = -1; if (keys.KeyS || keys.ArrowDown) mz = 1; if (keys.KeyA || keys.ArrowLeft) mx = -1; if (keys.KeyD || keys.ArrowRight) mx = 1;

@@ -136,15 +136,26 @@ const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, step
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
-const KEY = 'geoworld_v3';
+// 🧪 부모 체험판(?test=1): 저장 공간이 따로라 지오 기록을 건드리지 않아요
+const TEST = /[?&]test=1/.test(location.search);
+const KEY = TEST ? 'geoworld_test' : 'geoworld_v3';
 const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 90, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null, tools: { pick: 0, axe: 0, shovel: 0, hoe: 0, sword: 0 }, animals: null, crops: {}, clock: 0, hunger: 10, rules: {}, ani3d: null, gifts: {}, big: {}, dogWear: [], dogOn: '', seen: {}, ts: {} });
 let S = fresh();
 try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
+// 체험판: 재료·에메랄드가 없어도 있는 것처럼(99개), 도구는 다이아, 체크인·시간 제한 없음
+function testify() {
+  if (!TEST) return;
+  const real = S.inv && S.inv.__real ? S.inv.__real : (S.inv || {});
+  S.inv = new Proxy(real, { get: (t, k) => k === '__real' ? t : (typeof k === 'string' && k in ITEMS ? Math.max(t[k] || 0, 99) : t[k]), set: (t, k, v) => { t[k] = Math.max(0, v); return true; } });
+  S.tools = { pick: 5, axe: 5, shovel: 5, hoe: 5, sword: 5 };
+  S.rules = Object.assign({}, S.rules, { checkinOn: 0, gameWk: 0, gameWe: 0, gameVac: 0, gameVacWe: 0 });
+}
 const R = () => Object.assign({}, RULES, S.rules || {});
 // 평일 30분 · 충전 최대 10분으로 바꾸면서 예전 값 정리 (한 번만)
 if (S && !S.mig1) { S.mig1 = 1; if (S.rules) { delete S.rules.gameWk; delete S.rules.rechargeMax; } }
 // 평일 기본 20분 + 보너스(월드 영어 미션)로 바꾸면서 한 번 정리
 if (S && !S.mig2) { S.mig2 = 1; if (S.rules) delete S.rules.gameWk; }
+testify();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; if (!S.days[k].newStages) S.days[k].newStages = []; return S.days[k]; };
 const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
@@ -393,7 +404,7 @@ function parent(tab) {
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
   const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ...(api.sync ? [['remote', '📱 리모컨']] : []), ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
-  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button>${api.jenTest ? `<button class="bk" id="jenT">${api.jenTest(true) ? '✔ 🌻 제니 마을 열림' : '🌻 제니 마을 바로 열기 (확인용)'}</button>` : ''}</div>` : ''}<div class="set">
+  if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk b" id="testGo">${TEST ? '↩ 지오 화면으로' : '🧪 체험판 열기'}</button><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button>${api.jenTest ? `<button class="bk" id="jenT">${api.jenTest(true) ? '✔ 🌻 제니 마을 열림' : '🌻 제니 마을 바로 열기 (확인용)'}</button>` : ''}</div>` : ''}<div class="set">
     ${api.checkin ? `<div class="h2" style="font-size:19px;text-align:left">📚 수업 체크인</div>
     ${onoff('checkinOn', '훈련 전에 수업 체크인 (적기 미션 + 사진)')}
     <label>수업 있는 요일<span>${['일', '월', '화', '수', '목', '금', '토'].map((n, i) => `<label style="display:inline-flex;align-items:center;gap:2px;margin-left:6px;min-height:0;border:0;padding:0;background:none"><input type="checkbox" data-day="${i}" ${String(R_.classDays).includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</span></label>
@@ -485,6 +496,7 @@ function parent(tab) {
   const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
   if ($('#jenT')) $('#jenT').onclick = () => { if (api.jenTest(true)) return; api.jenTest(); toast('🌻 해바라기 마을을 열었어요. ✕를 누르면 룽지가 길을 안내해요'); parent('set'); };
+  if ($('#testGo')) $('#testGo').onclick = () => { location.href = location.pathname + (TEST ? '' : '?test=1'); };
   if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
   on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
@@ -529,8 +541,9 @@ function gameLimit() {
   return base + (d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
 }
 
-const api = { jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 // 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
+function resetAllTest() { localStorage.removeItem(KEY); }
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }
 // 백업에서 되돌리기 (리모컨 연결은 지금 것을 유지)
 function loadState(o) { const keep = { fam: S.fam, cmdSeq: S.cmdSeq }; S = Object.assign(fresh(), o, keep); save(); }

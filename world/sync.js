@@ -1,6 +1,7 @@
 // 📱 부모 리모컨 연결: 태블릿이 20초마다 오늘 상태를 올리고, 엄마 핸드폰에서 보낸 명령(시간 추가·끝내기·규칙)을 받아 적용해요
 (function () {
   const g = window.G;
+  if (g.TEST) return;   // 🧪 체험판은 리모컨·리포트와 연결하지 않아요
   const DB = 'https://jio-world-4f01a-default-rtdb.asia-southeast1.firebasedatabase.app/jion/';
   const REMOTE = location.origin + location.pathname.replace(/\/(world3d|world)\/.*$/, '/') + 'remote/';
   const RKEYS = ['gameWk', 'gameWe', 'gameVac', 'gameVacWe', 'rechargeMax', 'rechargeMaxWe', 'rechargeMaxVac', 'rechargeMaxVacWe', 'vacStart', 'vacEnd', 'rechargeOn', 'bonusN'];

@@ -5,7 +5,7 @@
   const UNITS = window.CURR.map(c => c.id).filter(u => L[u]);
   const label = u => { const c = window.CURR.find(c => c.id === u); return c ? `${c.label} · ${c.part}` : u; };
   const S = () => g.S;
-  const PKEY = 'geoworld_photos';
+  const PKEY = g.TEST ? 'geoworld_photos_test' : 'geoworld_photos';
   const photos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } };
   function savePhoto(k, rec) {
     const p = photos(); p[k] = rec;
