@@ -2607,11 +2607,11 @@ function tickOwl(dt) {
 function letterText(L) { const m = owlM(L.id); return { en: m.en, ko: m.ko }; }
 function letterOpen(L, back) {
   if (!L) return; const m = owlM(L.id); let kor = false; const prog = Math.min(m.n, m.p()), isToday = L.d === today();
-  const read = () => lspeak(`Dear Geo. ${m.en} Love, Luna.`);
+  const read = () => lspeak(`Dear Jio. ${m.en} Love, Luna.`);
   const paint = () => {
     g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🦉 부엉이 편지 ${isToday ? '· 오늘' : '· ' + L.d.slice(5).replace('-', '/')}</div>
       <div style="background:#FFF8E7;border:4px solid #C9A227;border-radius:8px;padding:14px 16px;text-align:left;max-width:440px;margin:0 auto;box-shadow:4px 4px 0 rgba(0,0,0,.2)">
-        <div style="font:700 22px 'Gowun Dodum'">Dear Geo,</div>
+        <div style="font:700 22px 'Gowun Dodum'">Dear Jio,</div>
         <div style="font:700 26px 'Gowun Dodum';margin:10px 0 10px 12px;line-height:1.35">${g.esc(m.en)}</div>
         <div style="font:700 20px 'Gowun Dodum';text-align:right">Love, Luna 🦉</div>
         ${kor ? `<div style="border-top:2px dashed #C9A227;margin-top:8px;padding-top:6px;font:400 17px Jua;color:#6A4A10">지오에게, ${m.ko} — 루나가</div>` : ''}</div>
@@ -2625,8 +2625,8 @@ function letterOpen(L, back) {
 }
 function owlReward() {
   const L = letterToday(); if (!L || L.paid) return; L.paid = 1; g.give('emerald', 2); g.save(); paintHot(); hud();
-  lspeak('Great job, Geo!');
-  giftReveal('🦉 Great job, Geo!', [{ t: `${owlM(L.id).ko.replace('오늘 ', '').replace(/ 줘\.|봐\.|어\.$/, '')} 미션 완료!` }, { t: '에메랄드 2개 선물', img: g.img('emerald') }]);
+  lspeak('Great job, Jio!');
+  giftReveal('🦉 Great job, Jio!', [{ t: `${owlM(L.id).ko.replace('오늘 ', '').replace(/ 줘\.|봐\.|어\.$/, '')} 미션 완료!` }, { t: '에메랄드 2개 선물', img: g.img('emerald') }]);
 }
 function letterBox() {
   const Ls = (S.letters || []).slice().reverse();
