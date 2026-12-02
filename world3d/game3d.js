@@ -1782,6 +1782,56 @@ LIFE.cookStart = { ko: '🍳 요리 시작', d: 'What are you going to make?', c
 LIFE.jenBuild = { ko: '🔨 제니 집짓기', d: 'Look! Jenny is busy!', c: [["Wow, it's so cool!", "Jenny is working hard!"], ["Wow, it's so cool! I want one too!", "Jenny is working hard! Let's help her!"]], pas: () => ({ phase: 'during', s: JNOUN[Math.min(JNOUN.length - 1, (jen() && jen().built) || 0)], pp: 'built' }) };
 delete LIFE.cook.c[2]; LIFE.cook.c.length = 2; LIFE.snowman.c.length = 2;
 
+
+// ───────── 🐶 룽지에게 영어로 명령하기 ─────────
+const DOGCMD = [
+  { k: 'sit', en: 'Sit!', ic: '🪑', ko: '앉아' }, { k: 'come', en: 'Come here!', ic: '🏃', ko: '이리 와' }, { k: 'stay', en: 'Stay!', ic: '✋', ko: '기다려' }, { k: 'jump', en: 'Jump!', ic: '⬆', ko: '점프' },
+  { k: 'spin', en: 'Spin!', ic: '🌀', ko: '빙글' }, { k: 'roll', en: 'Roll over!', ic: '🔄', ko: '데굴' }, { k: 'shake', en: 'Shake!', ic: '🐾', ko: '손' }, { k: 'good', en: 'Good boy!', ic: '💛', ko: '착하다' }
+];
+let dAct = null;
+function cmdMenu() {
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗣 ${g.esc(S.dogName)}에게 영어로 명령하기</div>
+    <p class="note">카드를 골라 소리 내어 말하면 ${g.esc(S.dogName)}가 그대로 해요!</p>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${DOGCMD.map(c => `<button class="bk" data-dc="${c.k}" style="min-height:74px;font:700 19px 'Gowun Dodum',sans-serif;line-height:1.2">${c.ic}<br>${g.esc(c.en)}<br><span style="font:400 12px Jua;color:#777">${c.ko} · ${(S.cmdN || {})[c.k] || 0}번</span></button>`).join('')}</div>
+    <div class="nav"><button class="bk" id="dcBack">◀ 룽지 메뉴</button><button class="bk g" id="dcOk">닫기 ▶</button></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#dcOk').onclick = () => g.closeModal(); $('#dcBack').onclick = () => dogMenu();
+  document.querySelectorAll('#box [data-dc]').forEach(b => b.onclick = () => {
+    const c = DOGCMD.find(x => x.k === b.dataset.dc);
+    g.openModal(`<div class="h2">🗣 ${c.ic} ${c.ko}</div><div id="dcBox"></div>`);
+    g.sayBox($('#dcBox'), { en: c.en, ko: '', pron: '', id: 'dogcmd' }, { free: true, nextLabel: '◀ 다른 명령', skip: cmdMenu, pass: () => {
+      const d = g.day(); d.wMis = (d.wMis || 0) + 1; S.cmdN = S.cmdN || {}; S.cmdN[c.k] = (S.cmdN[c.k] || 0) + 1; did('dogcmd'); g.save(); checkBonus(); hud(); g.closeModal(); dogDo(c.k);
+    } });
+  });
+}
+function dogDo(k) {
+  const front = () => { const fx = Math.sin(yaw), fz = Math.cos(yaw); return [P_.pos.x - fx * 1.5, P_.pos.z - fz * 1.5]; };
+  dAct = { k, t: 0 }; sfx('pop');
+  if (k === 'sit') dogSay('앉았어! 🐾');
+  if (k === 'come') { dAct.to = front(); dogSay('달려간다! 🏃'); }
+  if (k === 'stay') { dAct.x = D_.pos.x; dAct.z = D_.pos.z; dogSay('여기서 기다릴게! ✋ ("Come here!" 하면 갈게)'); }
+  if (k === 'jump') { D_.vel.y = 9.5; dogSay('점프! ⬆'); }
+  if (k === 'spin') dogSay('빙글빙글~ 🌀');
+  if (k === 'roll') { rollA = 1.2; dogSay('데굴데굴~ 🔄'); }
+  if (k === 'shake') { dAct.to = front(); dogSay('손! 🐾'); }
+  if (k === 'good') { dogSay('Woof! 나 착하지? 💛'); for (let i = 0; i < 3; i++) setTimeout(() => hearts({ b: { pos: D_.pos, h: .9 } }, 5), i * 200); }
+}
+function tickDogAct(dt) {   // 룽지 속도 정하기 (moveBody 전에)
+  if (!dAct) return; const A = dAct; A.t += dt;
+  const stop = () => { D_.vel.x = D_.vel.z = 0; };
+  if (A.k === 'sit' || A.k === 'spin' || A.k === 'good' || A.k === 'roll' || A.k === 'jump') stop();
+  if (A.k === 'stay') { const dx = A.x - D_.pos.x, dz = A.z - D_.pos.z, d = Math.hypot(dx, dz); if (d > .3) { D_.vel.x = dx / d * 3; D_.vel.z = dz / d * 3; } else stop(); if (A.t > 60) dAct = null; }
+  if (A.k === 'come' || A.k === 'shake') { const dx = A.to[0] - D_.pos.x, dz = A.to[1] - D_.pos.z, d = Math.hypot(dx, dz); if (d > .4 && A.t < 4) { D_.vel.x = dx / d * 7; D_.vel.z = dz / d * 7; } else { stop(); if (A.k === 'come' && !A.arr) { A.arr = 1; A.t = 0; dAct = { k: 'sit', t: 0 }; } else if (A.k === 'shake' && !A.arr) { A.arr = 1; A.t = 0; } } }
+  if (A.k === 'sit' && A.t > 5) dAct = null; if ((A.k === 'spin' || A.k === 'jump') && A.t > 1.2) dAct = null; if (A.k === 'roll' && A.t > 1.4) dAct = null; if (A.k === 'good' && A.t > 2) dAct = null; if (A.k === 'shake' && A.arr && A.t > 2.5) dAct = null;
+}
+function postDogAct() {   // 룽지 자세 (위치를 옮긴 뒤)
+  const ud = dog.userData;
+  dog.rotation.x = dAct && dAct.k === 'sit' ? -.45 : 0;
+  if (dAct && dAct.k === 'spin') dog.rotation.y += dAct.t * .9;
+  if (dAct && (dAct.k === 'sit' || dAct.k === 'shake' || dAct.k === 'good')) dog.rotation.y = Math.atan2(P_.pos.x - D_.pos.x, P_.pos.z - D_.pos.z);
+  if (dAct && dAct.k === 'shake' && dAct.arr) ud.legs[0].rotation.x = -1.3 + Math.sin(dAct.t * 10) * .2;
+  if (dAct && dAct.k === 'good') ud.tail.rotation.y = Math.sin(performance.now() / 40) * .9;
+}
+
 // ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
 const REGIONS = [
   { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null },
@@ -1908,6 +1958,7 @@ const TIPS = [
   { id: 'snowman', t: '⛄ 눈사람에 당근을 들고 누르면 코, 나뭇가지(제작대)를 들고 누르면 팔이 생겨요', when: () => (S.snowmen || []).some(s_ => !(s_.nose && s_.arms) && nearP(s_.x + .5, s_.z + .5, 7)), done: () => D_ID('snowman') },
   { id: 'shear', t: '✂ 제작대에서 철 2개로 가위를 만들어 양털을 깎아 봐요! 털은 3분 뒤 다시 자라요', when: () => !!nearAnimal(6, a => a.d.k === 'sheep'), done: () => D_ID('shear') },
   { id: 'mart', t: '🛒 지오 마트! 계산대의 Amy를 누르면 룽지가 영어로 장보기 목록을 말해요. 잘 듣고 선반에서 찾아요', when: () => nearP(62.5, 25, 8), done: () => D_ID('mart') },
+  { id: 'dogcmd', t: '🐶 룽지를 누르고 "🗣 영어로 명령하기"를 골라 봐요! Sit! Jump! 하면 룽지가 그대로 해요', when: () => (g.day().play || 0) > 240 && !lifeCur, done: () => D_ID('dogcmd') },
   { id: 'station', t: '🚂 기차를 톡 누르면 세계 지도를 볼 수 있어요! 곧 새 지역으로 떠나요', when: () => nearP(20, 93, 9), done: () => D_ID('station') },
   { id: 'bp', t: '📐 설계도 버튼으로 집을 지어 봐요! 반투명 모양대로 블록을 쌓으면 돼요', when: () => (S.inv.wood || 0) + (S.inv.cobble || 0) + (S.inv.dirt || 0) >= 30 && !S.bp, done: () => D_ID('bp') || !!S.bp }
 ];
@@ -2747,11 +2798,12 @@ function dogMenu() {
   const owned = S.dogWear || [];
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐶 ${g.esc(S.dogName)}</div>
     ${worldOpen() ? `<p style="font:400 18px Jua">${g.esc(reqText())}</p><p class="note">${todayReq().r.t === 'feed' ? `${g.ITEMS[todayReq().r.k]}을 손에 들고 ${g.esc(S.dogName)}를 톡 누르면 줄 수 있어요` : ''}</p>` : ''}
-    <div class="row"><button class="bk" id="dRen">✏ 이름 바꾸기</button></div>
+    <div class="row"><button class="bk g" id="dCmd" style="font-size:20px">🗣 영어로 명령하기</button><button class="bk" id="dRen">✏ 이름 바꾸기</button></div>
     <div class="h2" style="font-size:19px;margin-top:10px">👗 옷 입히기</div>
     ${owned.length ? `<div class="row">${owned.map(w => `<button class="bk ${S.dogOn === w ? 'y' : ''}" data-w="${w}">${WEAR[w]}</button>`).join('')}<button class="bk" data-w="">벗기</button></div>` : '<p class="note">스테이지를 끝내면 선물 상자에서 옷이 나와요!</p>'}`);
   document.querySelector('#box [data-c]').onclick = () => g.closeModal();
   $('#dRen').onclick = () => { g.renameDog(); waitName(); };
+  $('#dCmd').onclick = () => cmdMenu();
   document.querySelectorAll('#box [data-w]').forEach(b => b.onclick = () => { S.dogOn = b.dataset.w; g.save(); applyWear(); g.closeModal(); dogSay(S.dogOn ? `${WEAR[S.dogOn]} 고마워! 멍!` : '시원하다!'); });
 }
 function waitName() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); dog.remove(dogLabel); dogLabel = makeLabel(S.dogName || '룽지'); dogLabel.position.set(0, 1.15, 0); dog.add(dogLabel); } }, 400); }
@@ -2864,10 +2916,10 @@ function loop() {
   if (dogNap && ((dogNap.t -= dt) <= 0 || Math.hypot(P_.pos.x - dogNap.x, P_.pos.z - dogNap.z) > 14)) dogNap = null;
   const gt = dogNap ? [dogNap.x, dogNap.z] : worldOpen() ? tickGuide() : null, ry = girl.rotation.y + 2.4, tx = gt ? gt[0] : P_.pos.x + Math.sin(ry) * 1.3, tz = gt ? gt[1] : P_.pos.z + Math.cos(ry) * 1.3, dx = tx - D_.pos.x, dz = tz - D_.pos.z, dd = Math.hypot(dx, dz);
   if (dd > .5) { D_.vel.x = dx / dd * Math.min(6, dd * 3); D_.vel.z = dz / dd * Math.min(6, dd * 3); } else { D_.vel.x = D_.vel.z = 0; }
-  moveBody(D_, dt); if (D_.hitWall && D_.ground) D_.vel.y = 8; if (P_.pos.y - D_.pos.y > 1.2 && D_.ground && dd < 3) D_.vel.y = 9;
-  if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
+  tickDogAct(dt); moveBody(D_, dt); if (D_.hitWall && D_.ground) D_.vel.y = 8; if (P_.pos.y - D_.pos.y > 1.2 && D_.ground && dd < 3) D_.vel.y = 9;
+  if ((dd > 12 && !(dAct && dAct.k === 'stay')) || (!flying && D_.pos.y < P_.pos.y - 4 && !(dAct && dAct.k === 'stay'))) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   magicClamp(D_); dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
-  const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
+  const dsw = dd > .5 && !dAct ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5; postDogAct();
   tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
@@ -2907,5 +2959,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
