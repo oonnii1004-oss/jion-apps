@@ -468,7 +468,7 @@ function tickTime(dt) {
     if (g.jarMin() > 0) return bonusReveal();
   }
   const r = remainSec();
-  if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; const h = bonusHint(); dogSay(h ? `5분 남았어! ${h}` : '5분 남았어! ⏰'); g.toast(`⏰ 5분 남았어요${h ? ' · ' + h : ''}`); }
+  if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; lifeMoment('bye'); const h = bonusHint(); dogSay(h ? `5분 남았어! ${h}` : '5분 남았어! ⏰'); g.toast(`⏰ 5분 남았어요${h ? ' · ' + h : ''}`); }
   if (r <= 0) {
     if (!grace) { dogSay('이제 마무리할 시간이야! 1분 남았어'); g.toast(g.jarMin() ? '⏰ 1분 뒤 보너스 타임이 끝나요' : '⏰ 1분 뒤 오늘 모험이 끝나요 · 내일은 영어 미션으로 🐷 저금통을 채워 봐요'); }
     grace += dt;
@@ -686,7 +686,7 @@ function eat(k) {
   if (!(S.inv[k] > 0)) return;
   if (S.hunger >= 9.9) return say('배불러! 나중에 먹자');
   S.inv[k]--; S.hunger = Math.min(10, S.hunger + FOOD[k]); hungryWarned = false; g.save(); eatFx(k);
-  say(`냠냠! ${g.ITEMS[k]} 🍗+${FOOD[k]}`); swing(); paintHot(); chips();
+  say(`냠냠! ${g.ITEMS[k]} 🍗+${FOOD[k]}`); swing(); paintHot(); chips(); lifeMoment('eat');
 }
 let hungryWarned = false;
 function tickHunger(dt) {
@@ -1152,7 +1152,7 @@ function potMenu(h) { potAt = h || potAt;
   paint();
 }
 function cookDone(r, mult) {
-  did('cook');
+  did('cook'); setTimeout(() => lifeMoment('cook'), 2500);
   mult = mult || 1;
   Object.entries(r.need).forEach(([k, n]) => S.inv[k] -= n * mult); const n = (r.n || 1) * mult; g.save();
   swing(); paintHot(); hud();
@@ -1436,6 +1436,70 @@ function talkVillager(a, again) {
 }
 
 
+
+// ───────── 🗣 생활영어 순간 ─────────
+// 일상 장면이 오면 룽지가 말을 걸고 지오 머리 위에 🗣 말풍선이 떠요. 누르면 대답 카드를 골라 말해요 (안 누르면 사라져요).
+// 장면마다 하루 한 번 · 3번 말하면 2단계(조금 긴 문장) · 6번이면 3단계(요리는 수동태 현재형). 말하면 🐷 저금통에 쌓여요.
+const dspeak = t => g.speak(t, false, 'dog_');
+const LIFE = {
+  greet: { ko: '👋 인사', d: 'Hi, Jio! Let\'s play!', c: [["Hi, Rungji!", "Let's go!"], ["Hi, Rungji! How are you today?", "Let's go! What should we do today?"]] },
+  morning: { ko: '🌅 아침', d: 'Good morning, Jio!', c: [["Good morning, Rungji!", "Good morning!"], ["Good morning, Rungji! Did you sleep well?", "Good morning! It's a beautiful day!"]] },
+  hungry: { ko: '🍽 배고파요', d: 'Are you hungry?', c: [["I'm hungry.", "Yes, I'm hungry."], ["I'm so hungry. Let's eat something!", "Yes! Let's have some food."]] },
+  eat: { ko: '😋 냠냠', d: 'Yummy! How is it?', c: [["It's delicious!", "I'm full."], ["It's really delicious!", "I'm full. Thank you!"]] },
+  cook: { ko: '🍳 요리', d: 'Wow! What did you make?', c: [["I made it!", "Let's eat!"], ["I made it myself!", "It smells good! Let's eat!"], ["It is cooked!", "The food is cooked!"]] },
+  bed: { ko: '🌙 잘 시간', d: "It's late. I'm sleepy.", c: [["It's time for bed.", "Good night, Rungji!"], ["It's time for bed. Let's go home!", "Good night, Rungji! See you tomorrow!"]] },
+  bye: { ko: '👋 마무리', d: 'We have to go home soon.', c: [["Okay!", "See you tomorrow!"], ["Okay! I had so much fun today!", "See you tomorrow, Rungji!"]] }
+};
+const lifeLv = k => { const n = (S.life || {})[k] || 0; return n >= 6 && LIFE[k].c[2] ? 3 : n >= 3 ? 2 : 1; };
+let lifeQ = [], lifeCur = null, lifeT = 0, lifeEl = null, greetT = 3;
+function lifeMoment(k) {
+  const d = g.day(); d.life = d.life || {};
+  if (d.life[k] || lifeQ.includes(k) || lifeCur === k || !worldOpen()) return;
+  lifeQ.push(k);
+}
+function lifeBubble() {
+  if (!lifeEl) { lifeEl = document.createElement('button'); lifeEl.id = 'lifeB'; lifeEl.style.cssText = 'position:fixed;z-index:5;transform:translate(-50%,-100%);background:#fff;border:4px solid #111;border-radius:18px;padding:6px 12px;font:400 20px Jua,sans-serif;box-shadow:3px 3px 0 rgba(0,0,0,.35);display:none;animation:lbob 1s ease-in-out infinite alternate'; document.body.appendChild(lifeEl); const st = document.createElement('style'); st.textContent = '@keyframes lbob{from{margin-top:0}to{margin-top:-6px}}'; document.head.appendChild(st); lifeEl.onclick = () => { const k = lifeCur; hideLife(); if (k) lifeConvo(k); }; }
+  return lifeEl;
+}
+function hideLife() { lifeCur = null; if (lifeEl) lifeEl.style.display = 'none'; }
+function tickLife(dt) {
+  if (!worldOpen()) { if (lifeCur) hideLife(); return; }
+  if ((greetT -= dt) <= 0 && greetT > -1) { greetT = -5; lifeMoment('greet'); }
+  if (S.hunger <= 3) lifeMoment('hungry');
+  if (lifeCur) {
+    const el = lifeBubble(), v = new THREE.Vector3(P_.pos.x, P_.pos.y + 2.75, P_.pos.z); v.project(camera);
+    el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; el.style.display = g.paused || v.z > 1 ? 'none' : '';
+    if (!g.paused && (lifeT -= dt) <= 0) hideLife();
+    return;
+  }
+  if (g.paused || !lifeQ.length) return;
+  lifeCur = lifeQ.shift(); lifeT = 25;
+  const L = LIFE[lifeCur]; dogSay(L.d); dspeak(L.d);
+  lifeBubble().innerHTML = `🗣 <b>말해 볼까?</b>`; sfx('pop');
+}
+function lifeConvo(k) {
+  const L = LIFE[k], lv = lifeLv(k), cards = L.c[lv - 1];
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐶 ${g.esc(S.dogName)} · ${L.ko} <span style="font-size:16px">${'⭐'.repeat(lv)}</span></div>
+    <div class="en" style="font-size:26px">"${g.esc(L.d)}"</div>
+    <div class="row"><button class="bk" id="lHear">🔊 다시 듣기</button></div>
+    <p class="note">🗣 대답을 하나 골라서 소리 내어 말해요</p>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${cards.map((c, i) => `<button class="bk" data-lc="${i}" style="font:700 22px 'Gowun Dodum',sans-serif;min-width:260px">${g.esc(c)}</button>`).join('')}</div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+  $('#lHear').onclick = () => dspeak(L.d);
+  document.querySelectorAll('#box [data-lc]').forEach(b => b.onclick = () => {
+    const en = cards[+b.dataset.lc];
+    g.openModal(`<div class="h2">🐶 ${L.ko}</div><div id="lcBox"></div>`);
+    g.sayBox($('#lcBox'), { en, ko: '', pron: '', id: 'life' }, {
+      free: true, nextLabel: '◀ 다른 대답', skip: () => lifeConvo(k),
+      pass: () => {
+        const d = g.day(); d.life = d.life || {}; d.life[k] = 1; d.wMis = (d.wMis || 0) + 1;
+        S.life = S.life || {}; const before = lifeLv(k); S.life[k] = (S.life[k] || 0) + 1; g.save(); checkBonus(); hud();
+        g.closeModal(); hearts({ b: { pos: D_.pos, h: .9 } }, 6); dogSay('멍멍! 잘했어! 🐶');
+        if (lifeLv(k) > before) setTimeout(() => g.toast(`⭐ ${L.ko} 대화가 ${lifeLv(k)}단계로 올라갔어요! 다음엔 조금 더 긴 문장이에요`), 900);
+      }
+    });
+  });
+}
 
 // ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
 const REGIONS = [
@@ -1754,7 +1818,7 @@ function tickEnv(dt) {
   const E_ = env();
   if (worldOpen() && !g.paused) { E_.t += dt / CYCLE; if (E_.t >= 1) { E_.t -= 1; newMorning(); } }
   const t = E_.t, w = WX[E_.w] || WX.sunny, dl = daylight(t), day = dl * (isNight() ? 1 : w.dim);
-  const ph = phaseOf(t); if (ph !== lastPhase) { if (lastPhase) { g.save(); hud(); if (ph === 'night') dogSay('밤이 됐어! 🌙 횃불이 반짝반짝'); if (ph === 'dawn') { if (!g.paused) g.speak('Good morning!'); say('☀️ Good morning!'); } } lastPhase = ph; }
+  const ph = phaseOf(t); if (ph !== lastPhase) { if (lastPhase) { g.save(); hud(); if (ph === 'night') { dogSay('밤이 됐어! 🌙 횃불이 반짝반짝'); setTimeout(() => lifeMoment('bed'), 4000); } if (ph === 'dawn') { say('☀️ Good morning!'); lifeMoment('morning'); } } lastPhase = ph; }
   U.uDay.value = Math.pow(day, 2.2);   // 화면 색 보정(sRGB) 때문에 눈에 보이는 밝기에 맞춰요
   E_.snow = Math.max(0, Math.min(.85, E_.snow + (E_.w === 'snow' ? 1 : -1) * dt / 45)); U.uSnow.value = E_.snow;
   if (!locked) {
@@ -2514,7 +2578,7 @@ function loop() {
   if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickLife(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -2553,5 +2617,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
