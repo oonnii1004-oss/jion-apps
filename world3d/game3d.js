@@ -580,7 +580,7 @@ function action(sx, sy, hold) {
   const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
-  pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false;
+  pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false; window.__lastAct = { h: h && [h.x, h.y, h.z, h.id, h.n.join(''), +h.dist.toFixed(1)], held, mode };
   const ck = hitCrop() || (h && h.id === B.farmland && h.n[1] === 1 && S.crops3d[h.x + ',' + (h.y + 1) + ',' + h.z] ? h.x + ',' + (h.y + 1) + ',' + h.z : null);
   if (ck) { const [cx, cy, cz] = ck.split(',').map(Number); if (Math.hypot(cx + .5 - P_.pos.x, cz + .5 - P_.pos.z) > 6) return say('조금 더 가까이 가자!'); return tapCrop(ck); }
   if (h && h.dist <= 6.5) {
