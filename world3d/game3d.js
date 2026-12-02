@@ -4,10 +4,11 @@ const g = window.G, E = g.E, $ = s => document.querySelector(s);
 
 // ───────── 블록 ─────────
 const SX = 112, SZ = 112, SY = 26, CH = 14;
-const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25, gate: 26, gateo: 27, torch: 28, bed: 29, chest: 30, door: 31, doort: 32, dooro: 33, doorot: 34, wool_r: 35, wool_o: 36, wool_y: 37, wool_g: 38, wool_b: 39, chair: 40, dtable: 41, bookshelf: 42, flowerpot: 43, painting: 44, lamp: 45, rug: 46, dogbed: 47, clock: 48 };
+const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25, gate: 26, gateo: 27, torch: 28, bed: 29, chest: 30, door: 31, doort: 32, dooro: 33, doorot: 34, wool_r: 35, wool_o: 36, wool_y: 37, wool_g: 38, wool_b: 39, chair: 40, dtable: 41, bookshelf: 42, flowerpot: 43, painting: 44, lamp: 45, rug: 46, dogbed: 47, clock: 48, wflow: 49 };
+const isWater = id => id === B.water || id === B.wflow;   // 💧 wflow = 흘러온 물
 const BN = Object.fromEntries(Object.entries(B).map(([k, v]) => [v, k]));
 const NAMEKO = { grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대', fence: '울타리', farmland: '밭', pot: '요리 냄비', gate: '울타리 문', gateo: '울타리 문', torch: '횃불', bed: '침대', chest: '상자', door: '문', doort: '문', dooro: '문', doorot: '문', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', chair: '의자', dtable: '식탁', bookshelf: '책장', flowerpot: '화분', painting: '그림 액자', lamp: '램프', rug: '카펫', dogbed: '룽지 방석', clock: '시계' };
-const TRANS = new Set([B.glass, B.leaves, B.fence, B.water, B.gate, B.gateo]);
+const TRANS = new Set([B.glass, B.leaves, B.fence, B.water, B.wflow, B.gate, B.gateo]);
 const FENCEY = new Set([B.fence, B.gate, B.gateo]);   // 울타리·문은 블록 대신 기둥·가로대 모델로 그려요
 const DOORS = new Set([B.door, B.doort, B.dooro, B.doorot]);
 const FURN = ['chair', 'dtable', 'bookshelf', 'flowerpot', 'painting', 'lamp', 'rug', 'dogbed', 'clock'];   // 🛋 가구
@@ -19,6 +20,7 @@ const TEXK = ['grasstop', 'grass', 'dirt', 'stone', 'bedrock', 'log', 'logtop', 
 const TX = Object.fromEntries(TEXK.map((k, i) => [k, i]));
 // 블록별 [위, 옆, 아래]
 const FACES = {
+  [B.wflow]: ['water'],
   [B.grass]: ['grasstop', 'grass', 'dirt'], [B.dirt]: ['dirt'], [B.stone]: ['stone'], [B.bedrock]: ['bedrock'], [B.log]: ['logtop', 'log', 'logtop'], [B.leaves]: ['leaves'],
   [B.wood]: ['wood'], [B.cobble]: ['cobble'], [B.brick]: ['brick'], [B.glass]: ['glass'], [B.furnace]: ['cobble', 'furnace', 'cobble'], [B.table]: ['tabletop', 'wood', 'wood'],
   [B.ore]: ['ore_diamond'], [B.sand]: ['sand'], [B.copper]: ['copper'], [B.iron]: ['iron'], [B.gold]: ['gold'], [B.diamond]: ['diamond'], [B.emerald]: ['emerald'], [B.train]: ['train', 'brick', 'brick'], [B.wool]: ['wool'], [B.fence]: ['fencetop', 'fence', 'fencetop'], [B.gate]: ['fence'], [B.gateo]: ['fence'], [B.wool_r]: ['wool_r'], [B.wool_o]: ['wool_o'], [B.wool_y]: ['wool_y'], [B.wool_g]: ['wool_g'], [B.wool_b]: ['wool_b'], [B.torch]: ['wood'], [B.bed]: ['wool'], [B.chest]: ['wood'], [B.door]: ['wood'], [B.doort]: ['wood'], [B.dooro]: ['wood'], [B.doorot]: ['wood'], [B.chair]: ['wood'], [B.dtable]: ['wood'], [B.bookshelf]: ['wood'], [B.flowerpot]: ['brick'], [B.painting]: ['wood'], [B.lamp]: ['wood'], [B.rug]: ['wool'], [B.dogbed]: ['wool'], [B.clock]: ['wood'], [B.farmland]: ['farmland', 'dirt', 'dirt'], [B.water]: ['water'], [B.pot]: ['pottop', 'potside', 'potside']
@@ -173,7 +175,7 @@ function generate() {
   // 저장된 변경 적용
   Object.entries(g.S.vox3d || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
-function setBlock(x, y, z, v) { setBlock0(x, y, z, v); relightAt(x, z); }
+function setBlock(x, y, z, v) { const was = get(x, y, z); setBlock0(x, y, z, v); relightAt(x, z); if (isWater(was) || isWater(v) || [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => isWater(get(x + a, y + b, z + c)))) flowAt(x, y, z); }
 function setBlock0(x, y, z, v) { if (MODELED.has(get(x, y, z)) || MODELED.has(v)) fenceDirty = true; setRaw(x, y, z, v); if (!g.S.vox3d) g.S.vox3d = {}; g.S.vox3d[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
 
 // ───────── 메쉬 (보이는 면만) ─────────
@@ -189,14 +191,14 @@ function buildChunk(cx, cz) {
   const geo = [[], []].map(() => ({ p: [], u: [], c: [], i: [] }));
   for (let y = 0; y < SY; y++) for (let z = cz * CH; z < Math.min(SZ, cz * CH + CH); z++) for (let x = cx * CH; x < Math.min(SX, cx * CH + CH); x++) {
     const id = get(x, y, z); if (!id || MODELED.has(id)) continue;
-    const tr = (id === B.glass || id === B.water) ? 1 : 0, G_ = geo[tr];
+    const tr = (id === B.glass || isWater(id)) ? 1 : 0, G_ = geo[tr];
     for (const d of DIRS) {
       const nb = get(x + d.n[0], y + d.n[1], z + d.n[2]);
-      if (nb && !(TRANS.has(nb) && nb !== id)) continue;
+      if (nb && !(TRANS.has(nb) && nb !== id && !(isWater(nb) && isWater(id)))) continue;
       const t = faceTex(id, d.f), u0 = t / NT, u1 = (t + 1) / NT, base = G_.p.length / 3;
       d.c.forEach(([a, b, cc]) => G_.p.push(x + a, y + b, z + cc));
       const uv = d.f === 'side' ? [[u0, 0], [u0, 1], [u1, 1], [u1, 0]] : [[u0, 0], [u1, 0], [u1, 1], [u0, 1]];
-      uv.forEach(q => G_.u.push(...q)); { const ax = x + d.n[0], ay = y + d.n[1], az = z + d.n[2], sk = skyAt(ax, ay, az), fr = d.l * shade(sk), fg = d.l * shade(blkAt(ax, ay, az)), top = d.n[1] === 1 && sk >= 15 && id !== B.water ? 1 : 0; for (let k = 0; k < 4; k++) G_.c.push(fr, fg, top); }
+      uv.forEach(q => G_.u.push(...q)); { const ax = x + d.n[0], ay = y + d.n[1], az = z + d.n[2], sk = skyAt(ax, ay, az), fr = d.l * shade(sk), fg = d.l * shade(blkAt(ax, ay, az)), top = d.n[1] === 1 && sk >= 15 && !isWater(id) ? 1 : 0; for (let k = 0; k < 4; k++) G_.c.push(fr, fg, top); }
       G_.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
@@ -300,12 +302,12 @@ function makeLabel(text) {
 }
 
 // ───────── 물리 ─────────
-const solid = id => !!id && id !== B.water && id !== B.gateo && id !== B.torch && id !== B.dooro && id !== B.doorot && id !== B.chair && id !== B.rug && id !== B.dogbed;
+const solid = id => !!id && !isWater(id) && id !== B.gateo && id !== B.torch && id !== B.dooro && id !== B.doorot && id !== B.chair && id !== B.rug && id !== B.dogbed;
 function collides(p, w, h) { const x0 = Math.floor(p.x - w), x1 = Math.floor(p.x + w), y0 = Math.floor(p.y), y1 = Math.floor(p.y + h), z0 = Math.floor(p.z - w), z1 = Math.floor(p.z + w); for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (solid(get(x, y, z)) || (fenceHi(get(x, y - 1, z)) && p.y < y + .5)) return true; return false; }
 // 울타리·닫힌 문은 1.5칸 높이라 동물도 지오도 못 넘어요
 const fenceHi = id => id === B.fence || id === B.gate;
-function moveBody(b, dt) {
-  b.vel.y -= 25 * dt; if (b.vel.y < -30) b.vel.y = -30;
+function moveBody(b, dt, grav = 25) {
+  b.vel.y -= grav * dt; if (b.vel.y < -30) b.vel.y = -30;
   b.ground = false; b.hitWall = false;
   for (const ax of ['x', 'z', 'y']) {
     const old = b.pos[ax]; b.pos[ax] += b.vel[ax] * dt;
@@ -479,14 +481,24 @@ function controls() {
   look.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) { cancelHold(); tap.held = true; } yaw -= (e.clientX - lx) * .006; pitch = Math.max(-1.3, Math.min(1.2, pitch - (e.clientY - ly) * .005)); lx = e.clientX; ly = e.clientY; });
   const lend = e => { if (e.pointerId !== lid) return; lid = null; tapEnd(e); };
   look.addEventListener('pointerup', lend); look.addEventListener('pointercancel', lend);
-  $('#kJ').onpointerdown = e => { e.preventDefault(); jump(); };
+  $('#kJ').onpointerdown = e => { e.preventDefault(); jHeld = true; jump(); };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => { $('#kJ').addEventListener(ev, () => jHeld = false); $('#kD').addEventListener(ev, () => dHeld = false); });
+  $('#kD').onpointerdown = e => { e.preventDefault(); dHeld = true; };
+  addEventListener('keyup', e => { if (e.code === 'Space') jHeld = false; if (e.code === 'ShiftLeft') dHeld = false; });
   $('#kM').onclick = () => { mode = mode === 'mine' ? 'place' : 'mine'; paintHot(); };
   $('#kV').onclick = () => { firstPerson = !firstPerson; $('#cross').style.display = firstPerson ? 'block' : 'none'; say(firstPerson ? '1인칭 시점!' : '3인칭 시점!'); };
-  addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
+  addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space' && !e.repeat) { jHeld = true; jump(); } if (e.code === 'ShiftLeft') dHeld = true; });
   addEventListener('keyup', e => { keys[e.code] = false; });
+}
+let flying = false, jHeld = false, dHeld = false, lastJ = 0, air = 10, airShow = -1;
+function setFly(on) {
+  flying = on; P_.vel.y = 0; lastJ = 0; $('#kD').style.display = on ? '' : 'none';   // 켜고 바로 누르는 건 '두 번'으로 안 세요
+  if (on) { say('🕊 하늘을 날아요! ⤒ 위로 · ⤓ 아래로 · 점프 두 번 = 내려오기'); if (!S.seen.fly) { S.seen.fly = 1; g.save(); dogSay('우와, 날았다! 땅에 닿으면 다시 걸어요 🐶'); } }
 }
 function jump() {
   if (g.paused) return;
+  const now = performance.now(), dbl = now - lastJ < 380; lastJ = now;
+  if (flying) { if (dbl) { setFly(false); say('🪂 내려가요!'); } return; }
   const held = holding();
   if (held && B[held] && !MODELED.has(B[held]) && P_.ground && worldOpen()) return pillar(held);   // 블록을 들고 점프 = 발밑에 쌓고 올라가기
   if (P_.ground && stuck()) {   // 구덩이에 빠지면 블록을 안 골라도 알아서 쌓고 올라가요
@@ -495,6 +507,7 @@ function jump() {
     return say('블록이 없어! 🏠 버튼을 누르면 집으로 가요');
   }
   if (P_.ground) P_.vel.y = 8.6;
+  else if (dbl && R().flyOn && worldOpen() && !inWater()) setFly(true);
 }
 // 사방이 두 칸 이상 막혀 있으면 구덩이에 빠진 것
 function stuck() { const x = Math.floor(P_.pos.x), y = Math.floor(P_.pos.y + .05), z = Math.floor(P_.pos.z); return [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => solid(get(x + a, y + 1, z + b))); }
@@ -521,7 +534,7 @@ function pick() {
   for (let i = 0; i < 120; i++) {
     const id = get(x, y, z), tNow = Math.max(tM[0] - tD[0], tM[1] - tD[1], tM[2] - tD[2]);
     const skip = (i > 0 && tNow < skipT) || (i === 0 && !firstPerson) || (pickPlace && id === B.fence && n[1] === 1);   // 블록을 놓을 땐 울타리 윗면은 통과해서 뒤의 땅을 골라요 (울타리가 위로 쌓이지 않게)
-    if (id && !skip && (id !== B.water || pickWater)) { const dist = Math.hypot(x + .5 - P_.pos.x, y + .5 - (P_.pos.y + 1), z + .5 - P_.pos.z); return { x, y, z, id, n, dist, t: Math.min(...tM) }; }
+    if (id && !skip && (!isWater(id) || pickWater)) { const dist = Math.hypot(x + .5 - P_.pos.x, y + .5 - (P_.pos.y + 1), z + .5 - P_.pos.z); return { x, y, z, id, n, dist, t: Math.min(...tM) }; }
     if (tM[0] < tM[1] && tM[0] < tM[2]) { x += st[0]; tM[0] += tD[0]; n = [-st[0], 0, 0]; } else if (tM[1] < tM[2]) { y += st[1]; tM[1] += tD[1]; n = [0, -st[1], 0]; } else { z += st[2]; tM[2] += tD[2]; n = [0, 0, -st[2]]; }
     if (y < 0 || y >= SY + 5) break;
   }
@@ -549,8 +562,8 @@ function action(sx, sy, hold) {
     if (held === 'hoe' && (h.id === B.grass || h.id === B.dirt) && !get(h.x, h.y + 1, h.z)) { if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요'); S.energy--; setBlock(h.x, h.y, h.z, B.farmland); swing(); hud(); return say('밭을 갈았어! 씨앗을 심어 봐 🌱'); }
     if (held === 'hoe') return say('잔디나 흙을 눌러서 밭을 갈아요');
     if (SEED2CROP[held] && h.id === B.farmland) return plant(h, held);
-    if (held === 'bucket') { if (h.id === B.water) { S.inv.bucket--; g.give('water_bucket'); g.save(); paintHot(); sel = 'water_bucket'; paintHot(); return say('물을 떴어! 💧 밭 옆에 부어 봐요'); } return say('연못 물을 눌러서 떠요'); }
-    if (held === 'water_bucket') { const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2]; if (get(x, y, z)) return; setBlock(x, y, z, B.water); S.inv.water_bucket--; g.give('bucket'); g.save(); sel = 'bucket'; paintHot(); swing(); return say('물을 부었어! 근처 작물이 2배 빨리 자라요'); }
+    if (held === 'bucket') { if (h.id === B.wflow) return say('흘러온 물은 못 떠요. 연못이나 물길의 물을 떠요 💧'); if (h.id === B.water) { S.inv.bucket--; g.give('water_bucket'); g.save(); paintHot(); sel = 'water_bucket'; paintHot(); return say('물을 떴어! 💧 밭 옆에 부어 봐요'); } return say('연못 물을 눌러서 떠요'); }
+    if (held === 'water_bucket') { const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2]; if (get(x, y, z) && get(x, y, z) !== B.wflow) return; setBlock(x, y, z, B.water); S.inv.water_bucket--; g.give('bucket'); g.save(); sel = 'bucket'; paintHot(); swing(); return say('물을 부었어! 근처 작물이 2배 빨리 자라요'); }
   }
   if (held && !B[held]) { if (SEED2CROP[held] && !FOOD[held]) return say('괭이로 간 밭(갈색 줄무늬 땅)을 눌러서 심어요'); if (FOOD[held]) return eat(held); if (!h) return; }
   if (!h) return;
@@ -585,7 +598,7 @@ function action(sx, sy, hold) {
     if (!held || !B[held]) return say(held ? '동물을 눌러 먹이를 줘요' : '아래에서 놓을 블록을 골라요');
     if (S.energy <= 0) return say('곡괭이가 지쳤어! 영어 미션으로 충전해요');
     const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
-    if (get(x, y, z)) return say('거긴 이미 채워져 있어요. 빈 땅을 눌러요!');
+    if (get(x, y, z) && get(x, y, z) !== B.wflow) return say('거긴 이미 채워져 있어요. 빈 땅을 눌러요!');
     if (FENCEY.has(B[held]) && FENCEY.has(get(x, y - 1, z))) return say('울타리 위에는 쌓을 수 없어요. 땅을 눌러요!');
     if (animalIn(x, y, z)) return say('동물이 있는 곳엔 놓을 수 없어요!');
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
@@ -1007,7 +1020,7 @@ function cropMaterial(k, st) { const key = k + st; if (cropMat[key]) return crop
 const cropGeo = new THREE.PlaneGeometry(.9, .9);
 const crops = {};   // key → { mesh, st }
 const cropGroup = new THREE.Group();
-const nearWater = (x, y, z) => { for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) for (let dy = -1; dy <= 0; dy++) if (get(x + dx, y + dy, z + dz) === B.water) return true; return false; };
+const nearWater = (x, y, z) => { for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) for (let dy = -1; dy <= 0; dy++) if (isWater(get(x + dx, y + dy, z + dz))) return true; return false; };
 function cropStage(key) {
   const c = S.crops3d[key]; if (!c) return 0;
   const [x, y, z] = key.split(',').map(Number), per = Math.max(.1, R().cropMin) * 60 * (nearWater(x, y - 1, z) ? .5 : 1);
@@ -1388,6 +1401,63 @@ function talkVillager(a, again) {
       if (S.vq[v.id] % 3 === 0) { const w = g.giveWear && g.giveWear(); if (w) setTimeout(() => g.toast(`🎁 ${v.ko}가 ${S.dogName} 옷을 선물했어요: ${w}`), 2500); }
     });
   };
+}
+
+// ───────── 💧 물: 흐르기 · 헤엄 · 숨 ─────────
+// 물 옆을 파면 물이 흘러 들어가요: 아래로는 계속, 옆으로는 4칸까지. 흘러온 물(wflow)은 양동이로 못 떠요.
+const SRC = 5;
+const inWater = () => isWater(get(Math.floor(P_.pos.x), Math.floor(P_.pos.y + .5), Math.floor(P_.pos.z)));
+const headWet = () => isWater(get(Math.floor(P_.pos.x), Math.floor(P_.pos.y + 1.5), Math.floor(P_.pos.z)));
+function groundY(x, z) { for (let y = SY - 1; y >= 0; y--) if (solid(get(x, y, z))) return y + 1; return BASE + 1; }
+function wset(x, y, z, v) { setRaw(x, y, z, v); if (!S.vox3d) S.vox3d = {}; S.vox3d[x + ',' + y + ',' + z] = v; dirty(x, z); }
+let flowPend = [], flowQ = null, flowT = 0;
+function flowAt(x, y, z) { if (!flowPend.some(p => Math.abs(p[0] - x) < 6 && Math.abs(p[2] - z) < 6)) flowPend.push([x, y, z]); }
+function recomputeFlow(cx, cz) {
+  const R = 20, x0 = Math.max(0, cx - R), x1 = Math.min(SX - 1, cx + R), z0 = Math.max(0, cz - R), z1 = Math.min(SZ - 1, cz + R);
+  const K = (x, y, z) => x + ',' + y + ',' + z, old = new Set(), lv = new Map(), dep = new Map(), q = [];
+  const crop = (x, y, z) => S.crops3d && S.crops3d[K(x, y, z)];
+  const free = (x, y, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && y >= 0 && y < SY && (get(x, y, z) === 0 || get(x, y, z) === B.wflow) && !crop(x, y, z);
+  for (let y = 0; y < SY; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const id = get(x, y, z); if (id === B.wflow) old.add(K(x, y, z)); else if (id === B.water) q.push([x, y, z, SRC, 0]); }
+  for (let h = 0; h < q.length; h++) {
+    const [x, y, z, L, d] = q[h];
+    if (free(x, y - 1, z)) { const k = K(x, y - 1, z); if ((lv.get(k) || 0) < SRC) { lv.set(k, SRC); dep.set(k, d + 1); q.push([x, y - 1, z, SRC, d + 1]); } continue; }   // 아래가 비면 떨어져요
+    if (L <= 1) continue;
+    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + a, nz = z + c; if (!free(nx, y, nz)) continue;
+      const k = K(nx, y, nz); if ((lv.get(k) || 0) >= L - 1) continue; lv.set(k, L - 1); dep.set(k, d + 1); q.push([nx, y, nz, L - 1, d + 1]);
+    }
+  }
+  let ch = false;
+  old.forEach(k => { if (!lv.has(k)) { const [x, y, z] = k.split(',').map(Number); wset(x, y, z, 0); ch = true; } });   // 물길이 막히면 마르기
+  const add = [...lv.keys()].filter(k => !old.has(k)).map(k => { const [x, y, z] = k.split(',').map(Number); return [x, y, z, dep.get(k)]; }).sort((a, b) => a[3] - b[3]);
+  if (add.length) { flowQ = { cells: add, d: add[0][3] }; flowT = 0; }
+  if (ch) g.save();
+}
+function tickFlow(dt) {
+  if (flowPend.length) { const p = flowPend.splice(0); p.forEach(([x, , z]) => recomputeFlow(x, z)); }
+  if (!flowQ || (flowT -= dt) > 0) return; flowT = .14;   // 물이 한 칸씩 흘러가는 모습
+  let placed = false;
+  while (flowQ.cells.length && flowQ.cells[0][3] <= flowQ.d) { const [x, y, z] = flowQ.cells.shift(); if (get(x, y, z) === 0 && !animalIn(x, y, z)) { wset(x, y, z, B.wflow); placed = true; } }
+  flowQ.d++; if (placed && Math.random() < .5) sfx('pop');
+  if (!flowQ.cells.length) { flowQ = null; g.save(); }
+}
+// 🫧 숨: 머리까지 잠기면 15초. 다 떨어지면 룽지가 물가로 끌어내요 (다치지 않아요)
+let uw = null;
+function tickBreath(dt) {
+  if (!uw) { uw = document.createElement('div'); uw.style.cssText = 'position:fixed;inset:0;background:rgba(30,90,190,.32);pointer-events:none;z-index:2;display:none'; document.body.appendChild(uw); }
+  uw.style.display = isWater(get(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z))) ? '' : 'none';
+  if (headWet() && !flying && !g.paused) { air -= dt / 1.5; if (air <= 0) rescueWater(); }
+  else air = Math.min(10, air + dt * 4);
+  const n = Math.ceil(air); if (n !== airShow) { airShow = n; const el = $('#air'); el.style.display = n < 10 ? '' : 'none'; el.textContent = '🫧'.repeat(Math.max(0, n)) + '◦'.repeat(10 - Math.max(0, n)); }
+  if (air < 4 && !uw.warned) { uw.warned = 1; say('숨이 차요! 점프 버튼으로 올라가요 🫧'); } if (air >= 10) uw.warned = 0;
+}
+function rescueWater() {
+  const px = Math.floor(P_.pos.x), pz = Math.floor(P_.pos.z);
+  for (let r = 1; r <= 16; r++) for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r].concat(Math.abs(dx) === r ? Array.from({ length: 2 * r - 1 }, (_, i) => i - r + 1) : [])) {
+    const x = px + dx, z = pz + dz; if (x < 1 || z < 1 || x >= SX - 1 || z >= SZ - 1) continue;
+    for (let y = SY - 3; y > 0; y--) { const id = get(x, y, z); if (!id) continue; if (solid(id) && !get(x, y + 1, z) && !get(x, y + 2, z)) { P_.pos.set(x + .5, y + 1.01, z + .5); P_.vel.set(0, 0, 0); D_.pos.set(x + 1, y + 1.5, z + .5); air = 10; dogSay('멍! 물 밖으로 끌어냈어 🐶💦 숨이 떨어지기 전에 올라와요!'); sfx('pop'); return; } break; }
+  }
+  air = 10;
 }
 
 // ───────── 🌙 낮과 밤 · 🌦 날씨 ─────────
@@ -2174,8 +2244,9 @@ function paintHot() {
   const ks = (S.tools.hoe ? ['hoe'] : []).concat(others, blocks);
   if (!ks.includes(sel)) sel = ks[0] || null;
   $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(), pl = hb && B[hb] && !MODELED.has(B[hb]); $('#kJ').textContent = pl ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = pl ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
-  $('#hot').innerHTML = ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)})"><b>${k === 'hoe' ? '' : S.inv[k]}</b></button>`).join('') : '<span style="color:#fff;font:400 14px Jua;padding:6px">가방이 비었어요</span>';
-  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k === 'fence' && !S.seen.fenceTip) { S.seen.fenceTip = 1; dogSay('울타리로 빙 둘러 막고, 울타리 문을 하나 달아 줘!'); }
+  const pickB = `<button class="${mode === 'mine' ? 'sel' : ''}" data-k="tool:pick" style="background-image:url(${g.toolImg('pick', Math.max(1, S.tools.pick || 0))});${S.tools.pick ? '' : 'opacity:.55'}"><b>⛏</b></button>`;
+  $('#hot').innerHTML = pickB + (ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)})"><b>${k === 'hoe' ? '' : S.inv[k]}</b></button>`).join('') : '');
+  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.k === 'tool:pick') { mode = 'mine'; paintHot(); return say(S.tools.pick ? '⛏ 곡괭이! 블록을 꾹 눌러 캐요' : '⛏ 맨손: 흙·나무는 캘 수 있어요. 돌은 곡괭이를 만들어요'); } if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k === 'fence' && !S.seen.fenceTip) { S.seen.fenceTip = 1; dogSay('울타리로 빙 둘러 막고, 울타리 문을 하나 달아 줘!'); }
     if (mode === 'place' && k === 'hoe') say('괭이: 잔디나 흙을 눌러 밭을 갈아요'); else if (mode === 'place' && SEED2CROP[k] && !FOOD[k]) say(`${g.ITEMS[k]}: 밭을 눌러서 심어요`); else if (mode === 'place' && (k === 'bucket' || k === 'water_bucket')) say(k === 'bucket' ? '양동이: 연못 물을 눌러 떠요' : '물 양동이: 붓고 싶은 곳을 눌러요'); else if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.ITEMS[k]}을 들었어요! 동물에게 가 봐요`); });
 }
 
@@ -2189,12 +2260,17 @@ function loop() {
   if (keys.KeyW || keys.ArrowUp) mz = -1; if (keys.KeyS || keys.ArrowDown) mz = 1; if (keys.KeyA || keys.ArrowLeft) mx = -1; if (keys.KeyD || keys.ArrowRight) mx = 1;
   if (g.paused || locked) mx = mz = 0;
   if (sitting) { if (mx || mz) { sitting = false; P_.pos.y += .7; } else { P_.vel.set(0, 0, 0); } }
-  const sp = 4.3 * (S.hunger <= 0 ? .55 : 1), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const wet = inWater();
+  const sp = 4.3 * (S.hunger <= 0 ? .55 : 1) * (flying ? 1.6 : wet ? .55 : 1), fx = Math.sin(yaw), fz = Math.cos(yaw);
   const vx = (mz * fx + mx * fz) * sp, vz = (mz * fz - mx * fx) * sp;
   P_.vel.x = vx; P_.vel.z = vz;
-  if (!sitting) moveBody(P_, dt);
+  if (flying) { if (!R().flyOn || !worldOpen()) setFly(false); P_.vel.y = (jHeld ? 6 : 0) - (dHeld ? 6 : 0); if (P_.pos.y > SY + 8 && P_.vel.y > 0) P_.vel.y = 0; }
+  else if (wet) { if (jHeld || (P_.hitWall && (vx || vz))) P_.vel.y = 3.4; P_.vel.y = Math.max(P_.vel.y, -1.8); }   // 🏊 헤엄: 점프 = 위로, 가만히 = 천천히 가라앉기
+  if (!sitting) moveBody(P_, dt, flying ? 0 : wet ? 7 : 25);
+  if (flying && P_.ground && !jHeld) { setFly(false); }
+  tickBreath(dt);
   if ((stuckChk -= dt) <= 0) { stuckChk = .5; if (unstickBody(P_)) say('끼어 있어서 빼 줬어!'); unstickBody(D_); }
-  if ((vx || vz) && P_.hitWall && P_.ground && autoJ) P_.vel.y = 8.6;
+  if ((vx || vz) && P_.hitWall && P_.ground && autoJ && !flying) P_.vel.y = 8.6;
   if (P_.pos.y < -5) P_.pos.set(CX + .5, BASE + 3, CZ + 6.5);
   const moving = Math.hypot(vx, vz) > .2;
   girl.position.copy(P_.pos); if (moving) girl.rotation.y = Math.atan2(vx, vz);
@@ -2207,10 +2283,10 @@ function loop() {
   const gt = dogNap ? [dogNap.x, dogNap.z] : worldOpen() ? tickGuide() : null, ry = girl.rotation.y + 2.4, tx = gt ? gt[0] : P_.pos.x + Math.sin(ry) * 1.3, tz = gt ? gt[1] : P_.pos.z + Math.cos(ry) * 1.3, dx = tx - D_.pos.x, dz = tz - D_.pos.z, dd = Math.hypot(dx, dz);
   if (dd > .5) { D_.vel.x = dx / dd * Math.min(6, dd * 3); D_.vel.z = dz / dd * Math.min(6, dd * 3); } else { D_.vel.x = D_.vel.z = 0; }
   moveBody(D_, dt); if (D_.hitWall && D_.ground) D_.vel.y = 8; if (P_.pos.y - D_.pos.y > 1.2 && D_.ground && dd < 3) D_.vel.y = 9;
-  if (dd > 12 || D_.pos.y < P_.pos.y - 4) { D_.pos.set(P_.pos.x - 1, P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
+  if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -2249,5 +2325,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
