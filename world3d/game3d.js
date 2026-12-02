@@ -1905,7 +1905,7 @@ function hitTrain() { return ray.intersectObjects(trainParts, false).length > 0;
 // ───────── 🌍 지역 이동 · 🚂 시제 기차 · ✨ 마법 마을 ─────────
 const REGIONS = [
   { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null, built: true },
-  { id: 'magic', icon: '✨', ko: '마법 마을', en: 'Magic Village', need: 'B-2', built: true },
+  { id: 'magic', icon: '✨', ko: '마법 마을', en: 'Magic Village', need: 'B-2', built: false },   // 🚧 마법 학교 꾸미는 중 (체험판 🧪 패널로는 미리 가 볼 수 있어요)
   { id: 'sea', icon: '🌊', ko: '바다 섬', en: 'Sea Island', need: 'B-4' },
   { id: 'forest', icon: '🌲', ko: '깊은 숲', en: 'Deep Forest', need: 'B-6' },
   { id: 'snow', icon: '❄️', ko: '눈 산', en: 'Snowy Mountain', need: 'B-8' },
