@@ -591,7 +591,7 @@ function action(sx, sy, hold) {
     if (held === 'water_bucket') { const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2]; if (get(x, y, z) && get(x, y, z) !== B.wflow) return; setBlock(x, y, z, B.water); S.inv.water_bucket--; g.give('bucket'); g.save(); sel = 'bucket'; paintHot(); swing(); return say('물을 부었어! 근처 작물이 2배 빨리 자라요'); }
   }
   if (held && !B[held]) { if (SEED2CROP[held] && !FOOD[held]) return say('괭이로 간 밭(갈색 줄무늬 땅)을 눌러서 심어요'); if (FOOD[held]) return eat(held); if (!h) return; }
-  if (!h) return;
+  if (!h) { window.__why = 'nopick'; return; }
   if (h.id === B.train) return openTraining();
   if (h.dist > 6.5) return say('조금 더 가까이 가자!');
   if (h.id === B.pot) return potMenu(h);
@@ -627,7 +627,7 @@ function action(sx, sy, hold) {
     if (FENCEY.has(B[held]) && FENCEY.has(get(x, y - 1, z))) return say('울타리 위에는 쌓을 수 없어요. 땅을 눌러요!');
     if (animalIn(x, y, z)) return say('동물이 있는 곳엔 놓을 수 없어요!');
     const pb = { x0: P_.pos.x - P_.w, x1: P_.pos.x + P_.w, y0: P_.pos.y, y1: P_.pos.y + P_.h, z0: P_.pos.z - P_.w, z1: P_.pos.z + P_.w };
-    if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (MODELED.has(B[held])) return say(`지오가 서 있는 곳엔 ${g.ITEMS[held]}을 놓을 수 없어요. 한 칸 옆을 눌러요!`); if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return; }
+    if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 1 > pb.y0 && y < pb.y1) { if (MODELED.has(B[held])) return say(`지오가 서 있는 곳엔 ${g.ITEMS[held]}을 놓을 수 없어요. 한 칸 옆을 눌러요!`); if (y <= P_.pos.y + .4 && !solid(get(Math.floor(P_.pos.x), y + 2, Math.floor(P_.pos.z))) && !solid(get(Math.floor(P_.pos.x), y + 3, Math.floor(P_.pos.z)))) { P_.pos.y = y + 1.01; P_.vel.y = 0; } else return say('머리 위가 막혀서 발밑엔 못 놓아요. 한 칸 옆을 눌러요!'); }
     if (held === 'door') { if (get(x, y + 1, z) || animalIn(x, y + 1, z)) return say('문은 2칸 높이라 위가 비어 있어야 해요'); if (x + 1 > pb.x0 && x < pb.x1 && z + 1 > pb.z0 && z < pb.z1 && y + 2 > pb.y0 && y < pb.y1) return say('한 칸 옆을 눌러요!'); S.inv.door--; S.energy--; setBlock(x, y, z, B.door); setBlock(x, y + 1, z, B.doort); swing(); hud(); paintHot(); bpCheck(); return; }
     if (held === 'torch' && !solid(get(x, y - 1, z))) return say('횃불은 바닥 위에 세워요');
     if (FURN.includes(held)) {   // 가구: 지오 쪽을 보게 놓고, 처음엔 영어 단어 고르기
