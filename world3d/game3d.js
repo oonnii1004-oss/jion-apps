@@ -2754,7 +2754,7 @@ function genPlayground() {
   }
   for (let x = 56; x <= 94; x++) for (let z = 54; z <= 92; z++) for (let y = BASE + 1; y < SY; y++) if (get(x, y, z) === B.leaves) { let ok = false; for (let dx = -2; dx <= 2 && !ok; dx++) for (let dz = -2; dz <= 2 && !ok; dz++) for (let dy = -3; dy <= 0 && !ok; dy++) if (get(x + dx, y + dy, z + dz) === B.log) ok = true; if (!ok) setRaw(x, y, z, 0); }
   for (let x = 74; x <= 80; x++) for (let z = 74; z <= 78; z++) setRaw(x, BASE, z, B.sand);   // 모래놀이터
-  for (let x = 67; x <= 83; x++) for (let z = 65; z <= 79; z++) { const edge = x === 67 || x === 83 || z === 65 || z === 79, gap = (x >= 73 && x <= 75) || (z >= 70 && z <= 72) || segDist(x, z, [56, 56, 92, 92]) < 2.2; /* 해바라기 마을 가는 길은 열어 둬요 */ if (edge && !gap) setRaw(x, BASE + 1, z, B.leaves); }
+  for (let x = 67; x <= 83; x++) for (let z = 65; z <= 79; z++) { const edge = x === 67 || x === 83 || z === 65 || z === 79, gap = (x >= 73 && x <= 75) || (z >= 70 && z <= 72); if (edge && !gap) setRaw(x, BASE + 1, z, B.leaves); }
 }
 const pgParts = [];
 let pgSlide = null, pgSwing = [], pgSaw = null, pgGym = null, castleG = null, puddles = [];
