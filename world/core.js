@@ -141,7 +141,7 @@ const ITEMS = { potion_jump: '점프 물약', potion_speed: '스피드 물약', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1', tipSec: 8, magicOn: 1, playTown: 0, magicSec: 5, magicMax: 90 };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1', tipSec: 8, magicOn: 1, playTown: 0, dogTalk: 3, goneBakery: 0, goneMart: 0, goneEmma: 0, goneMia: 0, gonePlay: 0, magicSec: 5, magicMax: 90 };
 const TENSES17 = ['현재', '현재진행', '과거', '과거진행', '현재완료', '과거완료', 'will', 'be going to', 'would', 'may', 'might', 'can', 'could', 'must', 'have to', "don't have to", 'should'];
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
@@ -477,6 +477,13 @@ function parent(tab) {
     ${onoff('flyOn', '하늘 날기 (점프 버튼 빠르게 두 번)')}
     ${onoff('tipsOn', '💡 도움말 말풍선 (할 수 있는 것 알려주기)')}
     ${num('tipSec', '💡 팁 카드 보이는 시간', '초')}
+    ${num('dogTalk', '🐶 룽지가 먼저 거는 대화 (0 = 끄기)', '번/하루')}
+    <div class="h2" style="font-size:18px;text-align:left;margin-top:6px">🏘 마을 건물 (지오는 부술 수 없어요)</div>
+    ${onoff('goneBakery', '🚚 빵집 이사 보내기')}
+    ${onoff('goneMart', '🚚 마트 이사 보내기')}
+    ${onoff('goneEmma', '🚚 옷가게 이사 보내기')}
+    ${onoff('goneMia', '🚚 미용실 이사 보내기')}
+    ${onoff('gonePlay', '🚧 놀이터 수리 중')}
     ${onoff('playTown', '🎈 놀이 동네 열기 (초원 남쪽 땅 · 놀이터) — 다음 접속부터')}
     ${onoff('magicOn', '✨ 룽지의 마법 공간 (대답 안 하면 결계)')}
     ${num('magicSec', '✨ 마법 공간이 생기기까지', '초')}
