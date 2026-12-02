@@ -3510,16 +3510,56 @@ function chips() {
   else { t.style.display = ''; const s = Math.max(0, Math.ceil(r)); const bo = g.day().bonusOpen; t.textContent = `${bo ? '⭐' : '⏰'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; t.style.background = bo ? 'rgba(224,168,0,.95)' : s <= 300 ? 'rgba(229,83,61,.9)' : ''; }
   { const j = e('cJar'), jm = g.jarMin(), bo = g.day().bonusOpen; if (j) { j.style.display = r === Infinity || !g.train.isDone() || bo ? 'none' : ''; j.textContent = `🐷 +${jm}분`; } }
 }
-function paintHot() {
+function invKeys() {
   const blocks = Object.keys(B).filter(k => !['air', 'bedrock', 'train', 'furnace', 'table', 'ore', 'gateo', 'doort', 'dooro', 'doorot'].includes(k) && S.inv[k] > 0);
   const others = ['wheat', 'seeds', 'carrot', 'potato', 'beet_seeds', 'pumpkin_seeds', 'melon_seeds', 'shears', 'bucket', 'water_bucket', 'snowball', 'stick', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
-  const ks = (S.tools.hoe ? ['hoe'] : []).concat(others, blocks);
+  return (S.tools.hoe ? ['hoe'] : []).concat(others, blocks);
+}
+const HOTN = 4;   // 아래 칸: ⛏ + 최근에 쓴 4칸 + 🎒 더보기
+function hotKeys(ks) {
+  const rec = (S.recent || []).filter(k => ks.includes(k));
+  if (mode === 'place' && sel && ks.includes(sel) && !rec.includes(sel)) rec.unshift(sel);
+  for (const k of ks) { if (rec.length >= HOTN) break; if (!rec.includes(k)) rec.push(k); }
+  return rec.slice(0, HOTN);
+}
+function useRecent(k) { S.recent = [k].concat((S.recent || []).filter(x => x !== k)).slice(0, 12); }
+function selectItem(k, force) {
+  if (k === 'tool:pick') { mode = 'mine'; paintHot(); return say(S.tools.pick ? '⛏ 곡괭이! 블록을 꾹 눌러 캐요' : '⛏ 맨손: 흙·나무는 캘 수 있어요. 돌은 곡괭이를 만들어요'); }
+  if (!force && mode === 'place' && sel === k) { mode = 'mine'; } else { sel = k; mode = 'place'; useRecent(k); }
+  paintHot(); k = sel; if (mode === 'place' && k === 'fence' && !S.seen.fenceTip) { S.seen.fenceTip = 1; dogSay('울타리로 빙 둘러 막고, 울타리 문을 하나 달아 줘!'); }
+    if (mode === 'place' && k === 'hoe') say('괭이: 잔디나 흙을 눌러 밭을 갈아요'); else if (mode === 'place' && SEED2CROP[k] && !FOOD[k]) say(`${g.ITEMS[k]}: 밭을 눌러서 심어요`); else if (mode === 'place' && (k === 'bucket' || k === 'water_bucket')) say(k === 'bucket' ? '양동이: 연못 물을 눌러 떠요' : '물 양동이: 붓고 싶은 곳을 눌러요'); else if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.josa(g.ITEMS[k], '을', '를')} 들었어요! ${k === 'shears' ? '양을 눌러 털을 깎아요 ✂' : '동물에게 가 봐요'}`); }
+function paintHot() {
+  const ks = invKeys();
   if (!ks.includes(sel)) sel = ks[0] || null;
   $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(), pl = hb && B[hb] && !MODELED.has(B[hb]); $('#kJ').textContent = pl ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = pl ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
   const pickB = `<button class="${mode === 'mine' ? 'sel' : ''}" data-k="tool:pick" style="background-image:url(${g.toolImg('pick', Math.max(1, S.tools.pick || 0))});${S.tools.pick ? '' : 'opacity:.55'}"><b>⛏</b></button>`;
-  $('#hot').innerHTML = pickB + (ks.length ? ks.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)})"><b>${k === 'hoe' ? '' : S.inv[k]}</b></button>`).join('') : '');
-  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.k === 'tool:pick') { mode = 'mine'; paintHot(); return say(S.tools.pick ? '⛏ 곡괭이! 블록을 꾹 눌러 캐요' : '⛏ 맨손: 흙·나무는 캘 수 있어요. 돌은 곡괭이를 만들어요'); } if (mode === 'place' && sel === b.dataset.k) { mode = 'mine'; } else { sel = b.dataset.k; mode = 'place'; } paintHot(); const k = sel; if (mode === 'place' && k === 'fence' && !S.seen.fenceTip) { S.seen.fenceTip = 1; dogSay('울타리로 빙 둘러 막고, 울타리 문을 하나 달아 줘!'); }
-    if (mode === 'place' && k === 'hoe') say('괭이: 잔디나 흙을 눌러 밭을 갈아요'); else if (mode === 'place' && SEED2CROP[k] && !FOOD[k]) say(`${g.ITEMS[k]}: 밭을 눌러서 심어요`); else if (mode === 'place' && (k === 'bucket' || k === 'water_bucket')) say(k === 'bucket' ? '양동이: 연못 물을 눌러 떠요' : '물 양동이: 붓고 싶은 곳을 눌러요'); else if (mode === 'place' && k && !B[k]) say(FOOD[k] && !Object.values(KIND).some(s => s.food.includes(k)) ? `${g.ITEMS[k]}: 화면을 톡 하면 먹어요` : `${g.josa(g.ITEMS[k], '을', '를')} 들었어요! ${k === 'shears' ? '양을 눌러 털을 깎아요 ✂' : '동물에게 가 봐요'}`); });
+  const hk = hotKeys(ks), more = ks.length - hk.length;
+  $('#hot').innerHTML = pickB + hk.map(k => `<button class="${mode === 'place' && k === sel ? 'sel' : ''}" data-k="${k}" style="background-image:url(${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)})"><b>${k === 'hoe' ? '' : S.inv[k]}</b></button>`).join('')
+    + `<button data-k="more" style="background:#FFE9A8;font-size:26px;line-height:1">🎒${more > 0 ? `<b>+${more}</b>` : ''}</button>`;
+  $('#hot').querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.k === 'more' ? itemPicker() : selectItem(b.dataset.k));
+}
+// 🎒 더보기: 종류별로 골라서 손에 들기
+const PICK_TABS = [
+  ['🧱 블록', k => B[k] != null && !FURN.includes(k) && !['bed', 'chest', 'door', 'torch'].includes(k)],
+  ['🛋 가구·집', k => FURN.includes(k) || ['bed', 'chest', 'door', 'torch'].includes(k)],
+  ['🌱 농사', k => k === 'hoe' || ['wheat', 'bucket', 'water_bucket', 'shears'].includes(k) || (SEED2CROP[k] && !FOOD[k])],
+  ['🍎 음식', k => !!FOOD[k] && B[k] == null],
+  ['🧰 기타', k => true]
+];
+let pickTab = 0;
+function itemPicker() {
+  const ks = invKeys(), tabOf = k => PICK_TABS.findIndex(([, f]) => f(k)), cnt = PICK_TABS.map((_, i) => ks.filter(k => tabOf(k) === i).length);
+  if (!cnt[pickTab]) pickTab = Math.max(0, cnt.findIndex(n => n > 0));
+  const list = ks.filter(k => tabOf(k) === pickTab);
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🎒 무엇을 들까요?</div>
+    <div class="row" style="gap:4px">${PICK_TABS.map(([t], i) => `<button class="bk ${i === pickTab ? 'y' : ''}" data-tb="${i}" style="min-height:40px;padding:2px 10px;font-size:16px" ${cnt[i] ? '' : 'disabled'}>${t} ${cnt[i]}</button>`).join('')}</div>
+    <div class="inv">${list.map(k => `<div data-pk="${k}" style="cursor:pointer;${mode === 'place' && sel === k ? 'outline:4px solid #FFE14D;' : ''}"><img src="${k === 'hoe' ? g.toolImg('hoe', S.tools.hoe) : g.img(k)}">${g.esc(g.ITEMS[k] || NAMEKO[k] || k)}<br><b>${k === 'hoe' ? '' : S.inv[k]}</b></div>`).join('') || '<p class="note">비어 있어요</p>'}</div>
+    <p class="note">누르면 손에 들어요. 고른 건 아래 칸에 들어가요</p>
+    <div class="nav"><button class="bk" id="ipPick">⛏ 곡괭이 들기</button><button class="bk g" id="ipOk">닫기 ▶</button></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#ipOk').onclick = () => g.closeModal();
+  $('#ipPick').onclick = () => { g.closeModal(); selectItem('tool:pick'); };
+  document.querySelectorAll('#box [data-tb]').forEach(b => b.onclick = () => { pickTab = +b.dataset.tb; itemPicker(); });
+  document.querySelectorAll('#box [data-pk]').forEach(b => b.onclick = () => { g.closeModal(); selectItem(b.dataset.pk, true); });
 }
 
 // ── 매 프레임 ──
@@ -3599,5 +3639,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
