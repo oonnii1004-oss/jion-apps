@@ -14,7 +14,7 @@
   function status() {
     const d = g.day(), R = g.R(), s = S(), nx = g.checkin ? g.checkin.nextLesson() : null;
     return {
-      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), bonusMax: g.bonusMax(), ext: d.ext || 0,
+      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), jar: g.jarMin(), luck: d.luckGot || 0, luckPend: d.luckPend || 0, bonusOpen: !!d.bonusOpen, bonusMax: g.bonusMax(), ext: d.ext || 0,
       said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
       ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
       forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
@@ -42,12 +42,13 @@
     const s = S(), d = g.day(); s.cmdSeq = c.seq; let msg = '';
     if (c.date === g.dkey()) {
       if (c.ext) { d.ext = (d.ext || 0) + c.ext; msg = `📱 엄마가 오늘 게임 시간 +${c.ext}분을 보냈어요!`; }
+      if (c.luck) { d.luckPend = (d.luckPend || 0) + c.luck; }   // 🍀 몰래 보내는 행운 보너스: 지오 화면엔 알림 없음
       if (c.extReset) { d.ext = 0; msg = '📱 오늘 연장이 취소됐어요'; }
       if (c.forceEnd) { d.forceEnd = true; msg = '📱 엄마가 오늘 모험을 마무리했어요'; }
       if (c.unlock) { d.forceEnd = false; d.ended = false; msg = '📱 엄마가 오늘 잠금을 풀었어요!'; }
     }
     if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터 (말한 문장 기록은 남겨요)
-      ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5'].forEach(k => delete d[k]); d.newStages = [];
+      ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d[k]); d.newStages = [];
       g.save(); g.toast('📱 엄마가 오늘을 처음부터 다시 시작하게 했어요'); push().then(() => setTimeout(() => location.reload(), 1500)); return;
     }
     if (c.resetAll) { resetAllRemote(); return; }

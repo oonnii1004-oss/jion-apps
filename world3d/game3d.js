@@ -401,10 +401,10 @@ function gateCheck() {
   } else if (trainOn) {
     gate.innerHTML = `<div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15~20분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
   } else if (locked) {
-    const d = g.day(), R_ = R(), can = R_.rechargeOn && !d.forceEnd && gameBonus() < g.bonusMax(), won = gameBonus();
+    const d = g.day(), R_ = R(), can = R_.rechargeOn && !d.forceEnd && gameBonus() < g.bonusMax(), won = g.jarMin();
     const left = R_.rechargeN - ((d.extraSaid || 0) % Math.max(1, R_.rechargeN));
     gate.innerHTML = `<div class="box"><div class="h2">🌅 오늘 모험 끝!</div><p>${g.esc(S.dogName)}: "오늘도 재밌었어! 내일 또 놀자 🐶"</p>
-      ${won ? `<p style="font:400 22px Jua">⭐ 오늘 지오가 번 시간 <b>+${won}분</b></p>` : ''}
+      ${won ? `<p style="font:400 22px Jua">🐷 오늘 모은 보너스 <b>+${won}분</b></p>` : '<p class="note">내일은 영어 미션으로 🐷 저금통을 채워 봐요!</p>'}
       <p>오늘 말한 문장 <b>${d.said}</b>개 · 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b>${S.best.speed3d ? ` · 스피드 런 최고 <b>${S.best.speed3d}초</b>` : ''}</p>
       ${d.forceEnd ? '<p class="note">부모님이 오늘 모험을 마무리했어요. 내일 또 만나!</p>' : ''}
       ${can ? `<p class="note">훈련장에서 문장을 ${left}개 더 말하면 게임 시간 ${R_.rechargeMin}분이 충전돼요!</p><div class="row"><button class="bk g" id="gStart" style="font-size:22px">🏋 훈련장에서 더 말하기</button></div>` : `<p class="note">월드는 내일 다시 열려요. 훈련장은 계속 열려 있어요!</p><div class="row"><button class="bk g" id="gStart">🏋 훈련장</button></div>`}
@@ -424,16 +424,17 @@ const worldOpen = () => g.train.isDone() && !locked && !g.checkin.need();
 // ── 게임 시간 ──
 function gameBonus() { return g.bonusMin(); }
 // 보너스가 늘면 크게 축하 (기쁨을 따로따로 느끼게)
-let lastBonus = null;
+let lastBonus = null, lastMis = null;
 function checkBonus() {
   const b = gameBonus(); if (lastBonus == null) { lastBonus = b; return; }
-  if (b > lastBonus) { const add = b - lastBonus; lastBonus = b; const d = g.day(); d.warn5 = 0; g.save(); bonusFx(add); } else lastBonus = b;
+  { const wm = g.day().wMis || 0; if (lastMis != null && wm > lastMis) luckTry(); lastMis = wm; }   // 영어 미션을 통과한 순간 = 행운이 터질 때
+  if (b > lastBonus) { const add = b - lastBonus; lastBonus = b; g.save(); jarFx(add); hud(); } else lastBonus = b;
 }
 function bonusFx(add) {
   const el = $('#bonusFx'); el.innerHTML = `🎉 보너스 +${add}분!<small>영어로 번 시간이야!</small>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   dogSay(`보너스 +${add}분! 최고야! 🎉`); if (girl) for (let i = 0; i < 3; i++) setTimeout(() => hearts({ b: { pos: P_.pos, h: 1.8 } }, 4), i * 200);
 }
-function bonusHint() { const R_ = R(), d = g.day(); if (!R_.rechargeOn || gameBonus() >= g.bonusMax()) return ''; const left = R_.bonusN - ((d.wMis || 0) % Math.max(1, R_.bonusN)); return `영어 미션 ${left}개 하면 +${R_.rechargeMin}분!`; }
+function bonusHint() { const R_ = R(), d = g.day(); if (!R_.rechargeOn || gameBonus() >= g.bonusMax()) return ''; const left = R_.bonusN - ((d.wMis || 0) % Math.max(1, R_.bonusN)); return `영어 미션 ${left}개 하면 🐷 +${R_.rechargeMin}분!`; }
 function remainSec() { const lim = g.gameLimit(); return lim ? lim * 60 - (g.day().play || 0) : Infinity; }
 function overLimit() { const d = g.day(); return !!d.forceEnd || (remainSec() <= 0 && !!d.ended); }
 let grace = 0;
@@ -441,12 +442,23 @@ function tickTime(dt) {
   if (!g.train.isDone() || g.paused || document.hidden) return;
   const d = g.day();
   if (!locked && d.forceEnd) { locked = true; grace = 0; d.ended = true; g.save(); endScene(); return; }
-  if (locked) { if (remainSec() > 0 && !d.forceEnd) { locked = false; d.ended = false; grace = 0; gateCheck(); g.toast('⏰ 게임 시간이 충전됐어요! 다시 놀자!'); } return; }
+  if (locked) {
+    if (d.luckPend > 0 && !d.forceEnd) {   // 🍀 끝난 뒤에 온 행운: 깜짝 보너스 게임
+      const n = d.luckPend; d.luckGot = (d.luckGot || 0) + n; d.luckPend = 0; d.bonusOpen = true; d.ended = false; locked = false; grace = 0; g.save(); gateCheck(); hud();
+      g.openModal(`<div class="h2" style="font-size:32px">🎉 깜짝 보너스 게임!</div><div style="font:400 60px Jua">🍀</div><p style="font:400 22px Jua">오늘 정말 잘해서 행운이 찾아왔어요!<br><b style="color:#E0A800;font-size:34px">+${n}분</b></p><div class="nav"><button class="bk g" id="lkGo" style="font-size:24px">▶ 더 놀기!</button></div>`);
+      $('#lkGo').onclick = () => { g.closeModal(); dogSay('깜짝 보너스다! 🍀🐶'); }; sfx('ding'); return;
+    }
+    if (remainSec() > 0 && !d.forceEnd) { locked = false; d.ended = false; grace = 0; gateCheck(); g.toast('⏰ 게임 시간이 충전됐어요! 다시 놀자!'); } return;
+  }
   d.play = (d.play || 0) + dt;
+  if (remainSec() <= 0 && !d.bonusOpen) {   // ⏰ 기본 시간 끝 → 🐷 저금통 열기
+    d.bonusOpen = true; d.warn5 = 0; g.save(); hud();
+    if (g.jarMin() > 0) return bonusReveal();
+  }
   const r = remainSec();
   if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; const h = bonusHint(); dogSay(h ? `5분 남았어! ${h}` : '5분 남았어! ⏰'); g.toast(`⏰ 5분 남았어요${h ? ' · ' + h : ''}`); }
   if (r <= 0) {
-    if (!grace) { dogSay('이제 마무리할 시간이야! 1분 남았어'); g.toast('⏰ 1분 뒤 오늘 모험이 끝나요'); }
+    if (!grace) { dogSay('이제 마무리할 시간이야! 1분 남았어'); g.toast(g.jarMin() ? '⏰ 1분 뒤 보너스 타임이 끝나요' : '⏰ 1분 뒤 오늘 모험이 끝나요 · 내일은 영어 미션으로 🐷 저금통을 채워 봐요'); }
     grace += dt;
     if (grace >= 60) { d.ended = true; locked = true; grace = 0; g.save(); endScene(); }
   } else grace = 0;
@@ -610,6 +622,7 @@ function action(sx, sy, hold) {
       const a = Math.atan2(P_.pos.x - (x + .5), P_.pos.z - (z + .5)), r = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4;
       return wordQuiz(held, () => { if (get(x, y, z) || !(S.inv[held] > 0)) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r; S.inv[held]--; S.energy--; setBlock(x, y, z, B[held]); swing(); hud(); paintHot(); bpCheck(); cozyCheck(); say(`${enOf(held)}! 🛋`); });
     }
+    if (held === 'torch') did('torch');
     S.inv[held]--; S.energy--; setBlock(x, y, z, B[held]); swing(); hud(); paintHot(); bpCheck();
     if (held === 'chest' && !S.seen.chest) { S.seen.chest = 1; dogSay('상자를 톡 누르면 물건을 넣어 둘 수 있어!'); }
     if (held === 'bed' && !S.seen.bed) { S.seen.bed = 1; dogSay('침대를 톡 누르면 🏠 집 버튼이 여기로 바뀌어!'); }
@@ -644,8 +657,9 @@ function bossFight(v, st) {
     setTimeout(() => smallGift(v, () => bigGiftCheck(v)), 600);
   });
 }
-function reward(h, item, pct) { const n = 2 + (pct >= 98 ? 1 : 0); g.give(item, n); g.save(); swing(); burst(h, B[item] || h.id); say(`${NAMEKO[item] || g.ITEMS[item]} +${n}!`); hud(); paintHot(); }
+function reward(h, item, pct) { luckTry(); const n = 2 + (pct >= 98 ? 1 : 0); g.give(item, n); g.save(); swing(); burst(h, B[item] || h.id); say(`${NAMEKO[item] || g.ITEMS[item]} +${n}!`); hud(); paintHot(); }
 function chopTree(h, pct) {
+  did('log');
   let n = 0, leaves = 0; const seen = new Set(), q = [[h.x, h.y, h.z]];
   while (q.length && n < 40) { const [x, y, z] = q.pop(), k = x + ',' + y + ',' + z; if (seen.has(k)) continue; seen.add(k); const id = get(x, y, z); if (id !== B.log && id !== B.leaves) continue; if (id === B.log) n++; else leaves++; setRaw(x, y, z, B.air); if (!S.vox3d) S.vox3d = {}; S.vox3d[k] = 0; dirty(x, z); [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].forEach(([a, b, c]) => q.push([x + a, y + b, z + c])); }
   const wood = n * 2 + (pct >= 98 ? 2 : 0), apples = leaves ? 1 + Math.floor(Math.random() * 2) : 0;
@@ -845,6 +859,7 @@ function tapAnimal(a) {
   say(`${sp.ko}가 꿀꿀! ${sp.food.map(f => g.ITEMS[f]).join('·')}을 주면 하트가 떠요`);
 }
 function birth(a) {
+  did('baby');
   const b = a.partner, sp = KIND[a.d.k], p = a.b.pos.clone().add(b.b.pos).multiplyScalar(.5);
   const d = { k: a.d.k, x: p.x, y: p.y + .1, z: p.z, mine: 1, born: today() };
   S.ani3d.push(d); const c = addAnimal(d);
@@ -878,7 +893,7 @@ function tickAnimals(dt) {
         const o = a.partner; tx = o.b.pos.x; tz = o.b.pos.z; spd = 2.2; mayJump = true;
         if (Math.hypot(tx - a.b.pos.x, tz - a.b.pos.z) < sp.gap && o.kiss <= 0) { a.kiss = o.kiss = 1.6; a.leader = true; o.leader = false; tx = null; }
       } else if (!g.paused && held && sp.food.includes(held) && dp < 9 && worldOpen()) {
-        a.follow = true;
+        a.follow = true; if (!D_ID('lure')) did('lure');
         if (dp > 1.8) { tx = P_.pos.x; tz = P_.pos.z; spd = 3; mayJump = true; }
         if (!d.mine && !S.seen.lure) { S.seen.lure = 1; dogSay('따라온다! 울타리로 우리를 만들어 넣어 주면 지오 동물이 돼!'); }
       } else if (isNight()) { a.tgt = null; a.tt = 1;   // 🌙 밤에는 쿨쿨
@@ -1052,6 +1067,7 @@ function tickCrops(dt) {
   }
 }
 function plant(h, seed) {
+  did('plant');
   const k = SEED2CROP[seed], x = h.x, y = h.y + 1, z = h.z, key = x + ',' + y + ',' + z;
   if (get(x, y, z) || S.crops3d[key]) return say('여기는 이미 심었어!');
   S.inv[seed]--; S.crops3d[key] = { k, t: Date.now() }; drawCrop(key); g.save(); paintHot(); swing();
@@ -1063,7 +1079,7 @@ function tapCrop(key) {
   if (st < 3) return say(`${cp.ko} 자라는 중… 약 ${cropLeft(key)}분 남았어요`);
   delete S.crops3d[key]; drawCrop(key);
   const got = cp.drop(); got.forEach(([it, n]) => g.give(it, n)); { const c = cnt(); c.harv[got[0][0]] = (c.harv[got[0][0]] || 0) + got[0][1]; } g.save(); paintHot(); swing();
-  say(`수확! ${got.map(([it, n]) => `${g.ITEMS[it]} +${n}`).join(' · ')}`);
+  say(`수확! ${got.map(([it, n]) => `${g.ITEMS[it]} +${n}`).join(' · ')}`); did('harvest'); luckTry();
   const [x, y, z] = key.split(',').map(Number); burst({ x, y: y - .5, z }, B.leaves);
 }
 function hitCrop() { const hs = ray.intersectObject(cropGroup, true); if (!hs.length) return null; const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; return hs[0].object.userData.cropKey; }
@@ -1123,6 +1139,7 @@ function potMenu(h) { potAt = h || potAt;
   paint();
 }
 function cookDone(r, mult) {
+  did('cook');
   mult = mult || 1;
   Object.entries(r.need).forEach(([k, n]) => S.inv[k] -= n * mult); const n = (r.n || 1) * mult; g.save();
   swing(); paintHot(); hud();
@@ -1171,6 +1188,7 @@ function puff(pos, kind) {   // 반짝이·연기·불꽃 알갱이
 }
 // st: 만드는 곳 {x,y,z}, kind: table/furnace/pot, need: 재료, outs: [[아이템, 개수]], sentence, onPick: 다 주운 뒤
 function craftFx(st, kind, need, outs, sentence, onPick) {
+  if (kind === 'table') did('craft');
   const top = new THREE.Vector3(st.x + .5, st.y + 1.15, st.z + .5), from = new THREE.Vector3(P_.pos.x, P_.pos.y + 1.2, P_.pos.z);
   const ings = []; Object.entries(need).forEach(([k, n]) => { for (let i = 0; i < Math.min(n, 4); i++) ings.push(k); });
   ings.forEach((k, i) => setTimeout(() => { const s = spriteOf(g.img(k), .42); s.position.copy(from); flyers.push({ s, a: from.clone(), b: top.clone(), t: 0, dur: .55 }); sfx('whoosh'); }, i * 140));
@@ -1393,7 +1411,7 @@ function talkVillager(a, again) {
     if (!has) { if (!S.vmiss) S.vmiss = {}; S.vmiss[r.k] = (S.vmiss[r.k] || 0) + 1; g.save(); return talkVillager(a, true); }   // 잘못 알아들었으면 다시 말해 줘요
     g.closeModal();
     missionThen(`🤝 ${v.ko} 도와주기`, () => {
-      S.inv[r.k] -= r.n; S.vq[v.id] = vq(v.id) + 1; cnt().help++; if (!S.vlast) S.vlast = {}; S.vlast[v.id] = r.k; S.vreq[v.id] = null; g.save(); paintHot();
+      S.inv[r.k] -= r.n; S.vq[v.id] = vq(v.id) + 1; cnt().help++; luckTry(); if (!S.vlast) S.vlast = {}; S.vlast[v.id] = r.k; S.vreq[v.id] = null; g.save(); paintHot();
       g.speak('Thank you so much!', false, v.voice); hearts({ b: { pos: a.b.pos, h: 2 } }, 8); if (v.id === 'jenny') jenXP('help');
       const gift = VGIFT[v.id][Math.floor(Math.random() * VGIFT[v.id].length)], outs = [['emerald', 1 + Math.ceil(r.n / 3)], gift];
       craftFx({ x: Math.floor(a.b.pos.x), y: Math.floor(a.b.pos.y) - 1, z: Math.floor(a.b.pos.z) }, 'table', {}, outs, null, null);
@@ -1401,6 +1419,103 @@ function talkVillager(a, again) {
       if (S.vq[v.id] % 3 === 0) { const w = g.giveWear && g.giveWear(); if (w) setTimeout(() => g.toast(`🎁 ${v.ko}가 ${S.dogName} 옷을 선물했어요: ${w}`), 2500); }
     });
   };
+}
+
+// ───────── 💡 도움말 말풍선 ─────────
+// 상황에 맞는 팁이 위쪽 카드로 떠요. 해내면 ✅ 하고 다시 안 나와요. 같은 팁은 최대 3번. 부모설정에서 끌 수 있어요.
+const did = k => { S.did = S.did || {}; if (!S.did[k]) { S.did[k] = 1; g.save(); } };
+const D_ID = k => !!(S.did && S.did[k]);
+const nearP = (x, z, r) => Math.hypot(P_.pos.x - x, P_.pos.z - z) < r;
+function scanNear(r, test) { const px = Math.floor(P_.pos.x), py = Math.floor(P_.pos.y), pz = Math.floor(P_.pos.z); for (let x = px - r; x <= px + r; x++) for (let z = pz - r; z <= pz + r; z++) for (let y = py - 2; y <= py + 3; y++) if (test(get(x, y, z), x, y, z)) return true; return false; }
+const anyMine = () => S.ani3d.some(d => d.mine);
+function nearAnimal(r, f) { return animals.find(a => Math.hypot(a.b.pos.x - P_.pos.x, a.b.pos.z - P_.pos.z) < r && (!f || f(a))); }
+const TIPS = [
+  { id: 'jenny', t: '👧 새 친구 제니야! 제니를 톡 눌러서 인사해 봐', when: () => jenA && jenA.b.pos.distanceTo(P_.pos) < 8, done: () => jen() && jen().met },
+  { id: 'lure', m: '동물은 좋아하는 먹이를 들고 가까이 가면 졸졸 따라와요 (소·양 = 밀, 돼지 = 당근·감자, 닭 = 씨앗)', t: () => { const a = nearAnimal(7, a => !a.d.mine), k = a ? a.d.k : 'cow'; const fs = KIND[k].food.map(f => g.ITEMS[f]).join('·'); return `${g.josa(KIND[k].ko, '은', '는')} ${g.josa(fs, '을', '를')} 좋아해! 아래 줄에서 골라 들고 가까이 가면 졸졸 따라와`; }, when: () => !!nearAnimal(7, a => !a.d.mine), done: () => D_ID('lure') || anyMine() },
+  { id: 'pen', t: '따라오는 동물을 울타리로 빙 둘러 가두고 울타리 문을 달아 줘. 그러면 지오 동물이 돼! 🏡', when: () => animals.some(a => a.follow && !a.d.mine), done: () => anyMine() },
+  { id: 'baby', t: '지오 동물 두 마리에게 먹이를 주면 아기가 태어나요 💕', when: () => animals.filter(a => a.d.mine && a.b.pos.distanceTo(P_.pos) < 9).length >= 2, done: () => D_ID('baby') },
+  { id: 'log', t: '🌳 나무를 꾹 누르면 영어 미션! 통과하면 통나무를 얻어요', when: () => scanNear(4, id => id === B.log), done: () => D_ID('log') || (cnt().mine.log > 0) },
+  { id: 'craft', t: '🔨 제작대를 누르면 곡괭이·울타리·가구를 만들 수 있어요', when: () => nearP(CX + 5.5, CZ - 3.5, 4), done: () => D_ID('craft') || S.tools.pick > 0 },
+  { id: 'pick', t: '⛏ 제작대에서 나무 곡괭이를 만들면 돌도 캘 수 있어요', when: () => !S.tools.pick && (S.inv.wood || 0) >= 3, done: () => S.tools.pick > 0 },
+  { id: 'cook', t: '🔥 화로나 냄비를 눌러 요리해요. 재료를 섞으면 새 요리를 발견해요!', when: () => nearP(CX + 3.5, CZ - 3.5, 4) || nearP(CX + 1.5, CZ - 3.5, 4), done: () => D_ID('cook') || Object.keys(S.book || {}).length > 0 },
+  { id: 'plant', t: '🌱 아래 줄에서 씨앗을 고르고 갈색 밭을 눌러 심어요. 물 옆이면 2배 빨리 자라요', when: () => scanNear(4, id => id === B.farmland), done: () => D_ID('plant') || Object.keys(S.crops3d || {}).length > 0 },
+  { id: 'harvest', t: '다 자란 작물을 톡 눌러서 수확해요 🥕', when: () => Object.keys(S.crops3d || {}).some(k => { const [x, , z] = k.split(',').map(Number); return cropStage(k) >= 3 && nearP(x + .5, z + .5, 6); }), done: () => D_ID('harvest') || Object.keys(cnt().harv).length > 0 },
+  { id: 'flow', t: '💧 물 옆 땅을 꾹 눌러 파면 물이 흘러 들어가요. 밭까지 물길을 만들어 봐!', when: () => scanNear(3, id => id === B.water), done: () => D_ID('flow') },
+  { id: 'help', t: '마을 사람을 톡 누르면 부탁을 들어줄 수 있어요. 에메랄드 💎를 받아요!', when: () => villagers.some(a => a.v.id !== 'jenny' && a.b.pos.distanceTo(P_.pos) < 6), done: () => cnt().help > 0 },
+  { id: 'buy', t: '🍞 계산대 위 빵을 톡 누르고 영어로 주문해 봐요!', when: () => nearP(53, 14, 7) && (S.inv.emerald || 0) >= 1, done: () => D_ID('buy') },
+  { id: 'cave', t: '⛰ 동굴 안은 어두워요. 횃불을 세우면서 들어가요 🔥', when: () => CAVE.entrance && nearP(CAVE.entrance[0] + .5, CAVE.entrance[2] + .5, 6), done: () => D_ID('torch') },
+  { id: 'sleep', t: '🌙 밤이에요! 침대를 누르면 "Good night!" 하고 아침이 돼요. 침대는 제작대에서 만들어요', when: () => isNight(), done: () => D_ID('sleep') },
+  { id: 'fly', t: '🕊 점프 버튼을 빠르게 두 번 누르면 하늘을 날 수 있어요!', when: () => R().flyOn && (g.day().play || 0) > 150 && P_.ground && !inWater(), done: () => !!S.seen.fly },
+  { id: 'bp', t: '📐 설계도 버튼으로 집을 지어 봐요! 반투명 모양대로 블록을 쌓으면 돼요', when: () => (S.inv.wood || 0) + (S.inv.cobble || 0) + (S.inv.dirt || 0) >= 30 && !S.bp, done: () => D_ID('bp') || !!S.bp }
+];
+let tipCur = null, tipT = 0, tipCool = 8, tipAway = 0;
+function tipEl() { let el = $('#tip'); if (!el) { el = document.createElement('div'); el.id = 'tip'; el.style.cssText = 'position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:6;max-width:min(560px,80vw);background:#FFF8E0;border:4px solid #111;box-shadow:4px 4px 0 rgba(0,0,0,.35);padding:8px 40px 8px 12px;font:400 19px Jua,sans-serif;line-height:1.35;display:none;pointer-events:none'; document.body.appendChild(el); } return el; }
+function showTip(tp) {
+  tipCur = tp; tipAway = 0; S.tipN = S.tipN || {}; S.tipN[tp.id] = (S.tipN[tp.id] || 0) + 1; g.save();
+  const el = tipEl(); el.innerHTML = `🐶 <b>${g.esc(S.dogName)}의 팁</b> · ${g.esc(typeof tp.t === 'function' ? tp.t() : tp.t)}<button id="tipX" style="pointer-events:auto;position:absolute;right:4px;top:4px;width:30px;height:30px;border:3px solid #111;background:#fff;font:400 16px Jua">✕</button>`;
+  el.style.background = '#FFF8E0'; el.style.display = ''; $('#tipX').onclick = () => hideTip();
+}
+function hideTip(good) {
+  const el = tipEl(); if (!tipCur) return; tipCur = null; tipCool = 15;
+  if (good) { el.innerHTML = '✅ <b>잘했어!</b> 하나 배웠어요 🎉'; el.style.background = '#D8F5C8'; sfx('ding'); setTimeout(() => { if (!tipCur) el.style.display = 'none'; }, 1800); } else el.style.display = 'none';
+}
+function tickTips(dt) {
+  if ((tipT -= dt) > 0) return; tipT = 1;
+  if (!R().tipsOn || !worldOpen()) { if (tipCur) hideTip(); return; }
+  if (tipCur) { if (tipCur.done()) return hideTip(true); if (!tipCur.when()) { if ((tipAway += 1) > 12) hideTip(); } else tipAway = 0; return; }
+  if (g.paused || (tipCool -= 1) > 0) return;
+  const tp = TIPS.find(t => !t.done() && ((S.tipN || {})[t.id] || 0) < 3 && t.when()); if (tp) showTip(tp);
+}
+function tipsMenu() {
+  const n = TIPS.filter(t => t.done()).length;
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">💡 지오가 할 수 있는 것 (${n}/${TIPS.length} ✅)</div>
+    <div style="text-align:left;max-height:56vh;overflow:auto">${TIPS.map(t => `<p style="margin:6px 0;font-size:17px">${t.done() ? '✅' : '⬜'} ${g.esc(t.m || t.t)}</p>`).join('')}</div>
+    <div class="nav"><button class="bk g" id="tOk">확인 ▶</button></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#tOk').onclick = () => g.closeModal();
+}
+// ───────── 🐷 보너스 저금통 · 🍀 행운 보너스 ─────────
+// 영어 미션 보너스는 저금통에 모였다가 기본 시간이 끝나면 '보너스 타임'으로 한꺼번에 열려요.
+function jarFx(add) {
+  const d = g.day(), el = $('#bonusFx');
+  el.innerHTML = d.bonusOpen ? `⭐ +${add}분 더!<small>보너스 타임이 늘었어요</small>` : `🐷 +${add}분 저금!<small>영어로 번 시간 · 끝날 때 한꺼번에 받아요</small>`;
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); sfx('ding');
+  const c = $('#cJar'); if (c) { c.style.transform = 'scale(1.35)'; setTimeout(() => c.style.transform = '', 350); }
+}
+function bonusReveal() {
+  const d = g.day(), m = g.bonusMin(), l = d.luckGot || 0, tot = m + l;
+  g.openModal(`<div class="h2" style="font-size:34px">🎉 보너스 타임!</div>
+    <p style="font:400 20px Jua">오늘 🐷 저금통에 모은 시간</p>
+    <div id="bvN" style="font:400 64px Jua;color:#E0A800;text-shadow:3px 3px 0 #111">+0분</div>
+    <p style="font-size:18px">${m ? `🗣 영어 미션 +${m}분` : ''}${m && l ? ' · ' : ''}${l ? `🍀 행운 +${l}분` : ''}</p>
+    <div class="nav"><button class="bk g" id="bvGo" style="font-size:24px">▶ 보너스 게임 시작!</button></div>`);
+  let k = 0; const iv = setInterval(() => { k++; const v = Math.min(tot, k); const e = $('#bvN'); if (e) e.textContent = `+${v}분`; sfx('pop'); if (v >= tot) { clearInterval(iv); sfx('ding'); } }, Math.max(60, 900 / Math.max(1, tot)));
+  $('#bvGo').onclick = () => { clearInterval(iv); g.closeModal(); dogSay('보너스 타임이다! 신난다 🐶✨'); for (let i = 0; i < 3; i++) setTimeout(() => hearts({ b: { pos: P_.pos, h: 1.8 } }, 5), i * 200); hud(); };
+  dogSay('와! 저금통이 열렸어! 🐷');
+}
+let luckArm = false, luckAge = 0, clover = null;
+const luckTry = () => { if (g.day().luckPend > 0) luckArm = true; };   // 잘한 순간: 미션 통과·수확·부탁·광석
+function cloverTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 6, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,120,.9)'); gr.addColorStop(1, 'rgba(255,240,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); x.fillStyle = '#F2C21B'; x.strokeStyle = '#8A6A00'; x.lineWidth = 2; [[24, 22], [40, 22], [24, 38], [40, 38]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 9, 0, 7); x.fill(); x.stroke(); }); x.fillStyle = '#8A6A00'; x.fillRect(31, 40, 3, 16); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function giveLuck(from) {
+  const d = g.day(), n = d.luckPend || 0; if (!n) return; d.luckGot = (d.luckGot || 0) + n; d.luckPend = 0; luckArm = false; luckAge = 0; g.save();
+  const s_ = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloverTex(), depthTest: false })); s_.scale.set(.9, .9, 1); s_.renderOrder = 11; const a = (from || new THREE.Vector3(P_.pos.x, P_.pos.y + 1.2, P_.pos.z)).clone(); s_.position.copy(a); scene.add(s_);
+  flyers.push({ s: s_, a, b: new THREE.Vector3(P_.pos.x, P_.pos.y + 3.2, P_.pos.z), t: 0, dur: 1.1 });
+  const el = $('#bonusFx'); el.innerHTML = `🍀 행운 보너스! +${n}분<small>${d.bonusOpen ? '오늘 정말 잘해서 더 놀 수 있어요!' : '오늘 정말 잘하고 있어요! 🐷 저금통에 쏙'}</small>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  sfx('ding'); setTimeout(() => sfx('ding'), 250); for (let i = 0; i < 4; i++) setTimeout(() => hearts({ b: { pos: P_.pos, h: 1.8 } }, 5), i * 180);
+  dogSay('우와! 황금 클로버다! 행운이야 🍀'); hud();
+}
+function tickLuck(dt) {
+  const d = g.day();
+  if (clover) { clover.rotation.y += dt * 2; clover.position.y = clover.userData.y + Math.sin(performance.now() / 300) * .15; if (Math.random() < dt * 3) hearts({ b: { pos: clover.position, h: 0 } }, 1); if (clover.position.distanceTo(new THREE.Vector3(P_.pos.x, P_.pos.y + .6, P_.pos.z)) < 1.4) { const p = clover.position.clone(); scene.remove(clover); clover = null; giveLuck(p); } }
+  if (!(d.luckPend > 0) || !worldOpen()) return;
+  if (luckArm && !g.paused) { if (clover) { scene.remove(clover); clover = null; } return giveLuck(); }
+  if (g.paused) return;
+  luckAge += dt;
+  if (luckAge > 180 && !clover) {   // 3분 안에 잘한 순간이 없으면: 지오 근처에 반짝이는 황금 클로버
+    const fx = Math.sin(yaw), fz = Math.cos(yaw); let x = Math.floor(P_.pos.x - fx * 2.5), z = Math.floor(P_.pos.z - fz * 2.5); if (x < 1 || z < 1 || x >= SX - 1 || z >= SZ - 1) { x = Math.floor(P_.pos.x); z = Math.floor(P_.pos.z); }
+    const y = groundY(x, z);
+    clover = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloverTex() })); clover.scale.set(1.1, 1.1, 1); clover.position.set(x + .5, y + .7, z + .5); clover.userData.y = y + .7; scene.add(clover);
+    dogSay('어? 저기 뭔가 반짝반짝해! ✨'); sfx('ding');
+  }
 }
 
 // ───────── 💧 물: 흐르기 · 헤엄 · 숨 ─────────
@@ -1430,7 +1545,7 @@ function recomputeFlow(cx, cz) {
   let ch = false;
   old.forEach(k => { if (!lv.has(k)) { const [x, y, z] = k.split(',').map(Number); wset(x, y, z, 0); ch = true; } });   // 물길이 막히면 마르기
   const add = [...lv.keys()].filter(k => !old.has(k)).map(k => { const [x, y, z] = k.split(',').map(Number); return [x, y, z, dep.get(k)]; }).sort((a, b) => a[3] - b[3]);
-  if (add.length) { flowQ = { cells: add, d: add[0][3] }; flowT = 0; }
+  if (add.length) { flowQ = { cells: add, d: add[0][3] }; flowT = 0; did('flow'); }
   if (ch) g.save();
 }
 function tickFlow(dt) {
@@ -1562,7 +1677,7 @@ function sleepNight(h) {
   g.sayBox($('#slBox'), { en: 'Good night!', ko: '', pron: '', id: 'sleep' }, {
     free: true, nextLabel: '안 잘래요', skip: () => g.closeModal(),
     pass: () => {
-      const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); g.closeModal();
+      const d = g.day(); d.wMis = (d.wMis || 0) + 1; did('sleep'); g.save(); checkBonus(); g.closeModal();
       const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#0A0F24;opacity:0;transition:opacity 1s;z-index:50;display:flex;align-items:center;justify-content:center;font:400 40px Jua;color:#fff'; f.textContent = '💤 Zzz…'; document.body.appendChild(f);
       requestAnimationFrame(() => f.style.opacity = '1');
       setTimeout(() => { env().t = .055; newMorning(); lastPhase = 'dawn'; f.style.opacity = '0'; g.speak('Good morning!'); say('☀️ Good morning!'); g.toast(`아침이 됐어요! 오늘 날씨: ${WX[env().w].ic} ${WX[env().w].ko}`); setTimeout(() => f.remove(), 1100); }, 1700);
@@ -1920,7 +2035,7 @@ function orderItem(a, it) {
     skip: () => shopMenu(a),
     pass: () => {
       if ((S.inv.emerald || 0) < it.cost) { g.speak('You need more emeralds.'); g.openModal(`<div class="h2">${g.esc(a.v.name)}</div><div class="en" style="font-size:26px">"You need more emeralds."</div><p class="note">💎 ${S.inv.emerald || 0} / ${it.cost}</p><div class="row"><button class="bk" id="oBack">◀ 이전</button></div>`); $('#oBack').onclick = () => shopMenu(a); return; }
-      const before = S.inv.emerald; S.inv.emerald -= it.cost; g.give(it.k, it.n); sel = it.k; g.save(); paintHot(); hud();   // 바로 가방에 쏙
+      did('buy'); const before = S.inv.emerald; S.inv.emerald -= it.cost; g.give(it.k, it.n); sel = it.k; g.save(); paintHot(); hud();   // 바로 가방에 쏙
       g.speak('Here you are!'); say(`${a.v.name}: Here you are! 😊`); hearts({ b: { pos: a.b.pos, h: 2 } }, 4); sfx('ding');
       { const s_ = spriteOf(g.img(it.k), .5), f0 = new THREE.Vector3(a.b.pos.x, a.b.pos.y + 1.3, a.b.pos.z); s_.position.copy(f0); flyers.push({ s: s_, a: f0, b: new THREE.Vector3(P_.pos.x, P_.pos.y + 1.1, P_.pos.z), t: 0, dur: .7 }); }
       g.openModal(`<div class="h2">🛍 샀어요!</div><div class="en" style="font-size:26px">"Here you are!"</div>
@@ -2079,7 +2194,7 @@ function placeBlueprint(d) {
   const o = offs.find(([dx, dz]) => ok(bx + dx, bz + dz));
   if (!o) return g.toast('근처에 평평한 빈 땅이 없어요. 넓은 풀밭에서 펼쳐요!');
   const ox = bx + o[0], oz = bz + o[1];
-  S.bp = { id: d.id, ox, oy, oz, done: false }; g.save(); drawGhosts(); g.closeModal(); hud();
+  S.bp = { id: d.id, ox, oy, oz, done: false }; did('bp'); g.save(); drawGhosts(); g.closeModal(); hud();
   say(`${d.name} 설계도를 펼쳤어! 반투명한 칸을 채워 봐 📐`); dogSay(d.id === 'pen' ? '갈색 칸엔 울타리, 노란 칸엔 울타리 문이야!' : '파란 칸엔 아무 블록이나, 노란 칸엔 문이야!');
 }
 function initBuild() { scene.add(ghostGroup); drawGhosts(); (S.built || []).forEach(b => { const d = DESIGNS.find(x => x.id === b.id); if (!d) return; const lab = makeLabel(`${d.icon} 지오의 ${d.name}`); lab.position.set(b.x + 2.5, b.y + (d.id === 'tower' ? 8 : d.id === 'pen' ? 2 : 5.2), b.z + 2.5); scene.add(lab); }); }
@@ -2151,7 +2266,7 @@ function bigGiftCheck(v) {
 
 // ───────── 룽지 (말풍선 · 옷 · 이름) ─────────
 let dogLabel = null, dogBubble = null, dogBubbleT = 0, wearG = null;
-function dogSay(text) { if (dogBubble) dog.remove(dogBubble); dogBubble = makeLabel(`🐶 ${text}`); dogBubble.position.set(0, 1.6, 0); dog.add(dogBubble); dogBubbleT = 4; }
+function dogSay(text) { if (dogBubble) dog.remove(dogBubble); dogBubble = makeLabel(`🐶 ${text}`); dogBubble.position.set(0, 1.6, 0); dog.add(dogBubble); dogBubbleT = Math.min(7, Math.max(4, String(text).length * .14)); }
 function applyWear() {
   if (wearG) dog.remove(wearG); wearG = new THREE.Group(); dog.add(wearG);
   const w = S.dogOn; if (!w) return; const m = lam(WEARC[w]);
@@ -2201,7 +2316,7 @@ function burst(h, id) {
   }
 }
 let bubble = null, bubbleT = 0;
-function say(text) { window.__lastSay = text; if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = 2.5; }
+function say(text) { window.__lastSay = text; if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = Math.min(6, Math.max(2.5, String(text).length * .13)); }
 
 // ── 손에 든 물건 ──
 let heldMesh = null, heldKey = null;
@@ -2223,10 +2338,10 @@ function goHome() { if (S.home3d && get(S.home3d[0], S.home3d[1], S.home3d[2]) =
 function hud() {
   const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
   $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `🌍 지오월드 · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
-    <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span>
+    <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span><span class="chip" id="cJar" style="display:none;transition:transform .2s"></span>
     <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
-    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
+    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button><button class="bk y" data-m="tips">💡</button><button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
   chips();
 }
 function chips() {
@@ -2236,7 +2351,8 @@ function chips() {
   e('cFood').innerHTML = `🍗 <span class="bar2"><i style="width:${S.hunger * 10}%;background:${S.hunger <= 3 ? '#E5533D' : '#E0A060'}"></i></span>${Math.ceil(S.hunger)}`;
   const r = remainSec(), t = e('cTime');
   if (r === Infinity || !g.train.isDone()) t.style.display = 'none';
-  else { t.style.display = ''; const s = Math.max(0, Math.ceil(r)); t.textContent = `⏰ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; t.style.background = s <= 300 ? 'rgba(229,83,61,.9)' : ''; }
+  else { t.style.display = ''; const s = Math.max(0, Math.ceil(r)); const bo = g.day().bonusOpen; t.textContent = `${bo ? '⭐' : '⏰'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; t.style.background = bo ? 'rgba(224,168,0,.95)' : s <= 300 ? 'rgba(229,83,61,.9)' : ''; }
+  { const j = e('cJar'), jm = g.jarMin(), bo = g.day().bonusOpen; if (j) { j.style.display = r === Infinity || !g.train.isDone() || bo ? 'none' : ''; j.textContent = `🐷 +${jm}분`; } }
 }
 function paintHot() {
   const blocks = Object.keys(B).filter(k => !['air', 'bedrock', 'train', 'furnace', 'table', 'ore', 'gateo', 'doort', 'dooro', 'doorot'].includes(k) && S.inv[k] > 0);
@@ -2286,7 +2402,7 @@ function loop() {
   if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -2325,5 +2441,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

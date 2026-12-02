@@ -132,7 +132,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1 };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1 };
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -443,6 +443,7 @@ function parent(tab) {
     <p class="note" style="text-align:left;margin:0">아이 화면에는 기본 시간만 보이고, 보너스는 벌 때마다 따로 축하해요.</p>
     ${onoff('autoJump', '자동 점프 (한 칸 턱을 걸어서 올라가기)')}
     ${onoff('flyOn', '하늘 날기 (점프 버튼 빠르게 두 번)')}
+    ${onoff('tipsOn', '💡 도움말 말풍선 (할 수 있는 것 알려주기)')}
     ${num('energyPer', '문장 1개당 곡괭이 충전', '블록')}
     ${num('energyCap', '곡괭이 최대치', '블록')}
     ${num('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}
@@ -515,14 +516,15 @@ function bonusMin() { const R_ = R(), d = day(); if (!R_.rechargeOn) return 0; c
 // 오늘 게임 시간 한도(분). 0 = 무제한
 function inVac() { const R_ = R(), t = dkey(); return !!(R_.vacStart && R_.vacEnd && t >= R_.vacStart && t <= R_.vacEnd); }
 function dayKind() { const we = [0, 6].includes(new Date().getDay()); return inVac() ? (we ? 'vacwe' : 'vac') : (we ? 'we' : 'wk'); }
+// 🐷 저금통 = 영어 미션 보너스 + 🍀 행운 보너스. 기본 시간이 끝난 뒤(bonusOpen)에 한꺼번에 열려요
+function jarMin() { return bonusMin() + (day().luckGot || 0); }
 function gameLimit() {
   const R_ = R(), d = day(), k = dayKind(), base = ({ wk: R_.gameWk, we: R_.gameWe, vac: R_.gameVac, vacwe: R_.gameVacWe })[k];
   if (!base) return 0;
-  const bonus = bonusMin();
-  return base + bonus + (d.ext || 0);
+  return base + (d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
 }
 
-const api = { bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 // 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }
 // 백업에서 되돌리기 (리모컨 연결은 지금 것을 유지)
