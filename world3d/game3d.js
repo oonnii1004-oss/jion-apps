@@ -532,7 +532,7 @@ function jump() {
     if (k) return pillar(k, true);
     return say('블록이 없어! 🏠 버튼을 누르면 집으로 가요');
   }
-  if (P_.ground) P_.vel.y = 8.6;
+  if (P_.ground) P_.vel.y = potionOn('jump') ? 12.5 : 8.6;
   else if (dbl && R().flyOn && worldOpen() && !inWater()) setFly(true);
 }
 // 사방이 두 칸 이상 막혀 있으면 구덩이에 빠진 것
@@ -582,7 +582,7 @@ function action(sx, sy, hold) {
   if (holding() === 'snowball' || smParts.length) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy, true)) return; }
   { const mk = hitMart(); if (mk) return martTap(mk); }
   { const fs = MEADOW && hitFashion(); if (fs) return fashionTap(fs); }
-  if (!MEADOW) { const st = hitStudent(); if (st != null) return talkStudent(st); const bg = hitBug(); if (bg != null) return catchBug(bg); }
+  if (!MEADOW) { const st = hitStudent(); if (st != null) return talkStudent(st); const bg = hitBug(); if (bg != null) return catchBug(bg); if (cauldron && ray.intersectObject(cauldron, true).length) return P_.pos.distanceTo(cauldron.position) > 5 ? say('마법 솥에 가까이 가자 🧪') : potionClass(); }
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
@@ -599,6 +599,7 @@ function action(sx, sy, hold) {
     if (held === 'bucket') { if (h.id === B.wflow) return say('흘러온 물은 못 떠요. 연못이나 물길의 물을 떠요 💧'); if (h.id === B.water) { S.inv.bucket--; g.give('water_bucket'); g.save(); paintHot(); sel = 'water_bucket'; paintHot(); return say('물을 떴어! 💧 밭 옆에 부어 봐요'); } return say('연못 물을 눌러서 떠요'); }
     if (held === 'water_bucket') { const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2]; if (get(x, y, z) && get(x, y, z) !== B.wflow) return; setBlock(x, y, z, B.water); S.inv.water_bucket--; g.give('bucket'); g.save(); sel = 'bucket'; paintHot(); swing(); return say('물을 부었어! 근처 작물이 2배 빨리 자라요'); }
   }
+  if (held && held.startsWith('potion_')) return drinkPotion(held);
   if (held && !B[held]) { if (SEED2CROP[held] && !FOOD[held]) return say('괭이로 간 밭(갈색 줄무늬 땅)을 눌러서 심어요'); if (FOOD[held]) return eat(held); if (!h) return; }
   if (!h) { window.__why = 'nopick'; return; }
   if (h.id === B.train) return openTraining();
@@ -1170,7 +1171,7 @@ function potMenu(h) { potAt = h || potAt; lifeMoment('cookStart');
   paint();
 }
 function cookDone(r, mult) {
-  did('cook'); setTimeout(() => lifeMoment('cook'), 2500);
+  did('cook'); dinc('cook'); setTimeout(() => lifeMoment('cook'), 2500);
   mult = mult || 1;
   Object.entries(r.need).forEach(([k, n]) => S.inv[k] -= n * mult); const n = (r.n || 1) * mult; g.save();
   swing(); paintHot(); hud();
@@ -2037,12 +2038,13 @@ function lunaMenu() {
     <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;max-width:420px;margin:0 auto">
       ${S.rungjiMagic ? `<button class="bk" disabled>🎓 ${g.esc(S.dogName)} 마법 배지 ✅</button>` : `<button class="bk y" id="lnTest">🎓 ${g.esc(S.dogName)}의 결계 마법 시험</button>`}
       <button class="bk b" id="lnLearn">📖 주문 배우기</button>
+      <button class="bk" id="lnPot" style="background:#C9F2C0">🧪 물약 수업${mg().pot === today() ? ' ✔' : ''}</button>
       <button class="bk ${pracDone ? '' : 'g'}" id="lnPrac" ${pracDone ? 'disabled' : ''}>${pracDone ? '✔ 오늘의 마법 연습 완료' : '✨ 오늘의 마법 연습 (경험치 +1)'}</button>
     </div>
     <div class="nav"><button class="bk" id="lnBye">◀ 닫기</button></div>`);
   const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#lnBye').onclick = close;
   if ($('#lnTest')) $('#lnTest').onclick = rungjiTest;
-  $('#lnLearn').onclick = learnMenu;
+  $('#lnLearn').onclick = learnMenu; $('#lnPot').onclick = potionClass;
   if (!pracDone) $('#lnPrac').onclick = () => {
     const known = SPELLS.filter(s_ => M.sp[s_.id]);
     const turns = [{ j: "Let's practice your spells!", cards: (known.length ? known : [{ en: 'Abracadabra!' }]).map(s_ => ({ en: s_.en, spell: 1 })) }];
@@ -2155,7 +2157,7 @@ function trainRide(dest) {
       g.sayBox($('#trBox'), x, { nextLabel: '다음 역 ▶', skip: () => { i++; stop(); }, pass: () => { stars++; i++; sfx('ding'); stop(); } });
     };
     const finish = () => {
-      const sec = Math.round((performance.now() - t0) / 1000); d.rides = (d.rides || 0) + 1; S.trainBest = S.trainBest || {};
+      const sec = Math.round((performance.now() - t0) / 1000); d.rides = (d.rides || 0) + 1; dinc('train'); S.trainBest = S.trainBest || {};
       const key = `${ln}${stops.length}`, best = S.trainBest[key], nb = stars === stops.length && (!best || sec < best); if (nb) S.trainBest[key] = sec; g.save();
       const mm = s_ => `${Math.floor(s_ / 60)}:${String(s_ % 60).padStart(2, '0')}`;
       g.openModal(`<div class="h2">🚉 ${R_.icon} ${R_.ko} 도착!</div><p style="font:400 26px Jua">⭐ ${stars}/${stops.length} · ⏱ ${mm(sec)}</p>${nb ? '<p style="font:400 20px Jua;color:#E0A800">🏆 새 최고 기록!</p>' : best ? `<p class="note">최고 기록 ${mm(best)}</p>` : ''}<div class="nav"><button class="bk g" id="trOff" style="font-size:22px">▶ 내리기</button></div>`);
@@ -2193,7 +2195,7 @@ function regionInit() {
 }
 let sparkT = 0;
 function tickRegion(dt) {
-  tickFreeBf(dt);
+  tickFreeBf(dt); tickPotion(dt); tickOwl(dt);
   if (MEADOW) return;
   tickSchool(dt);
   if (lunaG) { lunaG.rotation.y = Math.atan2(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z); if (lunaG.userData.mark) lunaG.userData.mark.visible = !S.rungjiMagic || mg().prac !== today(); }
@@ -2397,7 +2399,7 @@ function hitBug() { if (!bugHits.length) return null; const hs = ray.intersectOb
 function catchBug(i) {
   const b = bugs[i], B_ = BUGS[b.k]; if (!bugAvail(b)) return;
   if (b.o.position.distanceTo(P_.pos) > 9) return say(`${B_.ko}에게 더 가까이 가자!`);
-  b.on = false; bugDay().got.push(i); const bs = bugSeen(), first = !bs.seen[b.k]; bs.seen[b.k] = (bs.seen[b.k] || 0) + 1;
+  b.on = false; bugDay().got.push(i); dinc('bug_' + b.k); const bs = bugSeen(), first = !bs.seen[b.k]; bs.seen[b.k] = (bs.seen[b.k] || 0) + 1;
   const M = mg(); if (b.k === 'caterpillar') { g.give('caterpillar', 1); if (!S.gotJar) { S.gotJar = 1; g.give('bugjar', 1); } } else M.bt = (M.bt || 0) + 1;
   g.save(); hud(); paintHot();
   const from = b.o.position.clone(); for (let k = 0; k < 10; k++) puff(from, 'spark'); g.speak(B_.en); sfx('ding');
@@ -2465,6 +2467,174 @@ function tickFreeBf(dt) {
 }
 function jarNotice() {   // 하루가 지나 자랐으면 룽지가 알려줘요
   Object.entries(S.jars || {}).forEach(([k, j]) => { const st = jarStage(j); if (st > (j.seen || 0)) setTimeout(() => dogSay(`🫙 병 속을 봐! ${LIFE_ST[st].ko}(${LIFE_ST[st].en})가 됐어!`), 2500); });
+}
+
+// ───────── 🧪 물약 수업 · 🦉 부엉이 우편 ─────────
+const dinc = (k, n = 1) => { const d = g.day(); d.cnt = d.cnt || {}; d.cnt[k] = (d.cnt[k] || 0) + n; g.save(); };
+const dc = k => ((g.day().cnt || {})[k] || 0);
+const INGR = { berry: { en: 'red berry', pl: 'red berries', ko: '빨간 열매', c: '#E5333D' }, leaf: { en: 'blue leaf', pl: 'blue leaves', ko: '파란 잎', c: '#3F8FE0' }, flower: { en: 'yellow flower', pl: 'yellow flowers', ko: '노란 꽃', c: '#FFD93D' }, mush: { en: 'green mushroom', pl: 'green mushrooms', ko: '초록 버섯', c: '#4CB84A' }, crystal: { en: 'purple crystal', pl: 'purple crystals', ko: '보라 수정', c: '#B06BD8' }, feather: { en: 'white feather', pl: 'white feathers', ko: '하얀 깃털', c: '#F4F1EA' } };
+const NUM3 = ['', 'one', 'two', 'three'];
+const POTIONS = { jump: { ko: '점프 물약', en: 'jump potion', c: '#6CD46A', fx: '1분 동안 높이 점프!' }, speed: { ko: '스피드 물약', en: 'speed potion', c: '#4FA3F7', fx: '1분 동안 빨리 달려요!' }, glow: { ko: '반짝 물약', en: 'glow potion', c: '#C77DFF', fx: '1분 동안 몸에서 빛이 나요!' }, grow: { ko: '쑥쑥 물약', en: 'grow potion', c: '#FFD93D', fx: '근처 밭 작물이 쑥 자라요!' } };
+const ingrIconC = {};
+function ingrIcon(k) {
+  if (ingrIconC[k]) return ingrIconC[k];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'), P = (c, a, b, w = 1, h = 1) => { x.fillStyle = c; x.fillRect(a, b, w, h); }, c = INGR[k].c;
+  if (k === 'berry') { [[3, 6], [8, 5], [6, 9]].forEach(([a, b]) => { P(c, a, b, 5, 5); P('#fff', a + 1, b + 1, 1, 1); }); P('#4CB84A', 7, 2, 3, 3); }
+  if (k === 'leaf') { P(c, 4, 3, 8, 10); P(c, 6, 1, 4, 2); P('#1F5FA8', 7, 3, 2, 12); }
+  if (k === 'flower') { [[6, 1], [1, 6], [11, 6], [6, 11]].forEach(([a, b]) => P(c, a, b, 4, 4)); P('#E08A00', 6, 6, 4, 4); }
+  if (k === 'mush') { P(c, 2, 3, 12, 5); P('#fff', 5, 4, 2, 2); P('#fff', 10, 5, 2, 2); P('#F4EEDC', 6, 8, 4, 7); }
+  if (k === 'crystal') { P(c, 6, 1, 4, 14); P(c, 3, 5, 3, 8); P(c, 10, 4, 3, 9); P('#E8D0FF', 7, 2, 1, 6); }
+  if (k === 'feather') { P('#9A9A9A', 3, 13, 2, 2); for (let i = 0; i < 10; i++) P(c, 4 + i, 12 - i, 3, 3); P('#C8C8C8', 5, 11, 8, 1); }
+  return ingrIconC[k] = cv.toDataURL();
+}
+function potionRecipe() {   // 날짜마다 바뀌는 오늘의 레시피 (마법 레벨이 오르면 길어져요)
+  const rnd = mulberry(today().split('').reduce((a, c) => a * 37 + c.charCodeAt(0) | 0, 5) + (g.TEST ? Math.floor(performance.now()) : 0));
+  const lv = mgLevel(), nAdd = 2 + (lv >= 3 ? 1 : 0) + (lv >= 5 ? 1 : 0), kinds = Object.keys(INGR).sort(() => rnd() - .5).slice(0, nAdd), steps = [];
+  kinds.forEach((k, i) => { const n = 1 + Math.floor(rnd() * 3), I = INGR[k]; steps.push({ t: 'add', k, n, en: `${i % 2 ? 'Add' : 'Put in'} ${NUM3[n]} ${n > 1 ? I.pl : I.en}.`, ko: `${I.ko} ${n}개 넣기` }); });
+  const s = 2 + Math.floor(rnd() * 2); steps.push({ t: 'stir', n: s, en: `Stir it ${NUM3[s]} times!`, ko: `🥄 국자로 ${s}번 젓기` });
+  return { steps, type: ['jump', 'speed', 'glow', 'grow'][Math.floor(rnd() * 4)] };
+}
+const mixHex = cols => { if (!cols.length) return '#6A5A8A'; const s = [0, 0, 0]; cols.forEach(h => { const n = parseInt(h.slice(1), 16); s[0] += n >> 16; s[1] += (n >> 8) & 255; s[2] += n & 255; }); return '#' + s.map(v => Math.round(v / cols.length).toString(16).padStart(2, '0')).join(''); };
+function potionClass() {
+  const M = mg();
+  if (M.pot === today() && !g.TEST) {
+    lspeak('Great job!');
+    return g.openModal(`<button class="bk close" data-c="1">✕</button>${lunaTop()}<div class="h2">🧪 오늘 물약 수업 끝!</div><p style="font:400 20px Jua">내일 새 레시피로 또 만들어요 🌙</p><div class="nav"><button class="bk g" id="pcOk">확인 ▶</button></div>`), document.querySelector('#box [data-c]').onclick = $('#pcOk').onclick = () => g.closeModal();
+  }
+  const R_ = potionRecipe(); let si = 0, cnt = 0, miss = 0; const pot = [];
+  lspeak('Welcome to potion class! Listen carefully!');
+  const paint = (flash) => {
+    const st = R_.steps[si];
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🧪 물약 수업 · Potion Class</div>
+      <p class="note">${si + 1} / ${R_.steps.length} 단계 · 👂 루나의 말을 듣고 따라 해요</p>
+      <div class="row"><button class="bk y" id="pcHear" style="font-size:20px">🔊 다시 듣기</button></div>
+      <div style="min-height:52px">${miss >= 1 ? `<div class="en" style="font-size:24px">"${g.esc(st.en)}"</div>` : ''}${miss >= 2 ? `<p style="font:400 17px Jua;margin:0;color:#8A4A10">💡 ${st.ko}</p>` : ''}</div>
+      <div style="position:relative;width:150px;height:110px;margin:4px auto">
+        <div style="position:absolute;left:10px;right:10px;top:8px;height:34px;border-radius:50%;background:${mixHex(pot)};box-shadow:0 0 18px ${mixHex(pot)};transition:background .4s"></div>
+        <div style="position:absolute;left:0;right:0;top:20px;bottom:0;background:#2B2B33;border-radius:0 0 60px 60px;border:4px solid #111"></div>
+        <div style="position:absolute;left:0;right:0;bottom:6px;text-align:center;color:#FFE14D;font:400 15px Jua">${st.t === 'stir' ? '🥄'.repeat(cnt) : '●'.repeat(cnt)}</div></div>
+      <div style="display:grid;grid-template-columns:repeat(${innerWidth < 560 ? 3 : 6},1fr);gap:6px;margin-top:6px">${Object.keys(INGR).map(k => `<button class="bk" data-ig="${k}" style="min-height:76px;padding:2px;font:700 13px 'Gowun Dodum'"><img src="${ingrIcon(k)}" style="width:40px;height:40px;image-rendering:pixelated"><br>${INGR[k].en}</button>`).join('')}</div>
+      <div class="row" style="margin-top:6px"><button class="bk b" id="pcStir" style="font-size:22px;min-width:180px">🥄 Stir! 젓기</button></div>
+      ${flash ? `<p style="font:400 18px Jua;color:#C0392B;margin:2px">${flash}</p>` : ''}`);
+    document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+    $('#pcHear').onclick = () => lspeak(st.en);
+    const wrong = () => { miss++; g.wordSay('Oops!'); paint(miss === 1 ? '앗, 다시 들어 봐요! 이제 글자도 보여요' : '힌트를 보고 해 봐요!'); setTimeout(() => lspeak(st.en), 500); };
+    const good = () => { cnt++; sfx('pop'); if (cnt >= st.n) { si++; cnt = 0; miss = 0; if (si >= R_.steps.length) return finish(); paint(); setTimeout(() => lspeak(R_.steps[si].en), 450); } else paint(); };
+    document.querySelectorAll('#box [data-ig]').forEach(b => b.onclick = () => { if (st.t === 'add' && b.dataset.ig === st.k) { pot.push(INGR[st.k].c); good(); } else wrong(); });
+    $('#pcStir').onclick = () => { if (st.t === 'stir') good(); else wrong(); };
+  };
+  const finish = () => {
+    const P = POTIONS[R_.type];
+    g.openModal(`<div class="h2">🧪 마지막 주문!</div><div style="width:90px;height:90px;margin:0 auto;border-radius:50%;background:${mixHex(pot)};box-shadow:0 0 30px ${mixHex(pot)}"></div><div id="pcBox"></div>`);
+    g.sayBox($('#pcBox'), { en: 'Bubble, bubble!', ko: '', pron: '', id: 'potion' }, { free: true, nextLabel: '◀ 이전', skip: () => g.closeModal(), pass: () => {
+      const M2 = mg(); M2.pot = today(); g.give('potion_' + R_.type, 1); dinc('potion'); const d = g.day(); d.wMis = (d.wMis || 0) + 1; checkBonus(); g.save(); paintHot(); sfx('ding');
+      if (cauldron) cauldron.children[1].material.color.set(mixHex(pot));
+      for (let i = 0; i < 16; i++) puff(new THREE.Vector3(57.5, BASE + 2, 45), 'spark');
+      lspeak('Your potion is ready!'); mgXP(2, '물약 수업');
+      setTimeout(() => giftReveal(`🧪 ${P.ko} 완성!`, [{ t: `${P.en} · ${P.fx}`, img: g.img('potion_' + R_.type) }, { t: '🎒 더보기 → 🧰 기타에서 골라 화면을 톡 하면 마셔요' }]), 600);
+    } });
+  };
+  paint(); setTimeout(() => lspeak(R_.steps[0].en), 2600);
+}
+// 물약 마시기 (1분 효과)
+let potFx = { k: null, t: 0 };
+const potionOn = k => potFx.k === k && potFx.t > 0;
+function drinkPotion(id) {
+  const k = id.slice(7), P = POTIONS[k]; if (!P) return;
+  S.inv[id]--; g.save(); paintHot(); sfx('pop'); g.speak(P.en);
+  for (let i = 0; i < 14; i++) puff(new THREE.Vector3(P_.pos.x, P_.pos.y + 1, P_.pos.z), 'spark');
+  if (k === 'grow') { const sp = SPELLS.find(s_ => s_.id === 'grow'); const near = MEADOW ? Object.keys(S.crops3d || {}).filter(c => { const [x, , z] = c.split(',').map(Number); return Math.hypot(x + .5 - P_.pos.x, z + .5 - P_.pos.z) < 10 && cropStage(c) < 3; }) : [];
+    if (!near.length) return say('🌱 밭 가까이에서 마셔야 작물이 자라요! (물약은 사라졌어요)');
+    near.forEach(c => { const [x, y, z] = c.split(',').map(Number), per = Math.max(.1, R().cropMin) * 60 * (nearWater(x, y - 1, z) ? .5 : 1); S.crops3d[c].t -= per * 1000; drawCrop(c); }); g.save(); return say(`🌱 작물 ${near.length}개가 쑥쑥!`); }
+  potFx = { k, t: 60 }; if (k === 'glow') lightT = 60;
+  say(`${P.ko}! ${P.fx}`);
+}
+function tickPotion(dt) {
+  if (potFx.t <= 0) return; potFx.t -= dt;
+  if (Math.random() < dt * 6) puff(new THREE.Vector3(P_.pos.x, P_.pos.y + .3 + Math.random() * 1.4, P_.pos.z), potFx.k === 'glow' ? 'spark' : 'smoke');
+  if (potFx.t <= 0) { say('물약 효과가 끝났어요'); potFx.k = null; }
+}
+// 🦉 부엉이 우편: 하루 첫 접속에 편지 한 통 · 미션 · 끝내면 선물
+const magicOpen = () => { const r = regionOf('magic'); return r.built && regionOpen(r); };
+const OWL_MS = [
+  { id: 'ladybug', n: 3, en: 'Please find three ladybugs today.', ko: '오늘 무당벌레 세 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_ladybug') },
+  { id: 'butterfly', n: 2, en: 'Please find two butterflies today.', ko: '오늘 나비 두 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_butterfly') },
+  { id: 'bee', n: 2, en: 'Please find two bees today.', ko: '오늘 벌 두 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_bee') },
+  { id: 'potion', n: 1, en: 'Please make a magic potion today.', ko: '오늘 마법 물약을 하나 만들어 줘.', ok: magicOpen, p: () => dc('potion') },
+  { id: 'train', n: 1, en: 'Please ride the tense train today.', ko: '오늘 시제 기차를 타 줘.', ok: () => true, p: () => dc('train') },
+  { id: 'wear', n: 1, en: 'Please wear something new today.', ko: '오늘 새 옷으로 갈아입어 줘.', ok: () => true, p: () => dc('wear') },
+  { id: 'hair', n: 1, en: 'Please try a new hairstyle today.', ko: '오늘 새 머리 모양을 해 봐.', ok: () => true, p: () => dc('hair') },
+  { id: 'cook', n: 1, en: 'Please cook something yummy today.', ko: '오늘 맛있는 요리를 하나 해 줘.', ok: () => true, p: () => dc('cook') },
+  { id: 'dog', n: 1, en: 'Please help Rungji today.', ko: '오늘 룽지의 부탁을 들어줘.', ok: () => true, p: () => (todayReq().q.done ? 1 : 0) }
+];
+const letterToday = () => (S.letters || []).find(l => l.d === today());
+const owlM = id => OWL_MS.find(m => m.id === id);
+function newLetter() {
+  const prev = (S.letters || []).slice(-1)[0], pool = OWL_MS.filter(m => m.ok() && (!prev || prev.id !== m.id));
+  const rnd = mulberry(today().split('').reduce((a, c) => a * 41 + c.charCodeAt(0) | 0, 3)), m = pool[Math.floor(rnd() * pool.length)];
+  const L = { d: today(), id: m.id, done: 0, paid: 0 }; (S.letters = S.letters || []).push(L); if (S.letters.length > 40) S.letters.shift(); g.save(); return L;
+}
+let owlP = null, owlState = null, owlWait = 6, owlChk = 0;
+function makeOwl() {
+  const o = new THREE.Group(), br = lam(0x8A5A2B), lt = lam(0xE8D2A8), MB = c => new THREE.MeshBasicMaterial({ color: c });
+  const body = box(.5, .6, .42, br); body.position.y = .3; const belly = box(.36, .4, .02, lt); belly.position.set(0, .25, .22);
+  const head = box(.5, .36, .42, br); head.position.y = .76; [-1, 1].forEach(s => { const e = box(.14, .14, .02, MB(0xFFFFFF)); e.position.set(s * .12, .8, .22); const p = box(.07, .07, .02, MB(0x1A1A2A)); p.position.set(s * .12, .8, .235); const t = box(.08, .14, .08, br); t.position.set(s * .2, 1.0, 0); o.add(e, p, t); });
+  const beak = box(.07, .08, .06, lam(0xF0A030)); beak.position.set(0, .7, .24);
+  const env_ = box(.42, .28, .04, MB(0xFFF8E7)); env_.position.set(0, -.06, .1); const seal = box(.08, .08, .02, MB(0xE5333D)); seal.position.set(0, -.06, .125);
+  const wings = [-1, 1].map(s => { const piv = new THREE.Group(); const w = box(.08, .45, .34, br); w.position.set(s * .04, -.2, 0); piv.add(w); piv.position.set(s * .27, .55, 0); piv.userData.s = s; o.add(piv); return piv; });
+  o.add(body, belly, head, beak, env_, seal); o.userData = { wings, env: [env_, seal] }; o.scale.setScalar(1.3); return o;
+}
+function owlArrive(reward) {
+  if (owlP) return; owlP = makeOwl(); scene.add(owlP); sfx('whoosh');
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), to = new THREE.Vector3(P_.pos.x + fx * 2.2, P_.pos.y + 2.2, P_.pos.z + fz * 2.2), from = to.clone().add(new THREE.Vector3(-fz * 14, 9, fx * 14 - 4));
+  owlP.position.copy(from); owlState = { ph: 'in', t: 0, from, to, reward };
+  if (!reward) setTimeout(() => dogSay('부엉이가 편지를 가져왔어! 🦉✉️'), 600);
+}
+function tickOwl(dt) {
+  if ((owlChk -= dt) <= 0) {
+    owlChk = 1;
+    const L = letterToday(), free = worldOpen() && !document.querySelector('#box.show, .modal.show') && !g.paused && !lifeCur && !magic;
+    if (!L && free && !owlP && (owlWait -= 1) <= 0) { newLetter(); owlArrive(false); }
+    if (L && !L.done) { const m = owlM(L.id); if (m && m.p() >= m.n) { L.done = 1; g.save(); hud(); } }
+    if (L && L.done && !L.paid && free && !owlP) { owlArrive(true); }
+  }
+  if (!owlP) return; const s = owlState, t = performance.now() / 1000; s.t += dt;
+  owlP.userData.wings.forEach(w => w.rotation.z = w.userData.s * Math.sin(t * 14) * .7);
+  if (s.ph === 'in') { const k = Math.min(1, s.t / 2.4), e = 1 - Math.pow(1 - k, 2); owlP.position.lerpVectors(s.from, s.to, e); owlP.lookAt(P_.pos.x, owlP.position.y, P_.pos.z); if (k >= 1) { s.ph = 'drop'; s.t = 0; } }
+  else if (s.ph === 'drop') { owlP.position.y = s.to.y + Math.sin(s.t * 4) * .1; if (s.t > .8) { s.ph = 'out'; s.t = 0; owlP.userData.env.forEach(e => e.visible = false); sfx('ding'); s.reward ? owlReward() : letterOpen(letterToday()); } }
+  else { owlP.position.add(new THREE.Vector3(0, dt * 4, 0)).add(s.from.clone().sub(s.to).normalize().multiplyScalar(dt * 7)); if (s.t > 2.5) { scene.remove(owlP); owlP = null; } }
+}
+function letterText(L) { const m = owlM(L.id); return { en: m.en, ko: m.ko }; }
+function letterOpen(L, back) {
+  if (!L) return; const m = owlM(L.id); let kor = false; const prog = Math.min(m.n, m.p()), isToday = L.d === today();
+  const read = () => lspeak(`Dear Geo. ${m.en} Love, Luna.`);
+  const paint = () => {
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🦉 부엉이 편지 ${isToday ? '· 오늘' : '· ' + L.d.slice(5).replace('-', '/')}</div>
+      <div style="background:#FFF8E7;border:4px solid #C9A227;border-radius:8px;padding:14px 16px;text-align:left;max-width:440px;margin:0 auto;box-shadow:4px 4px 0 rgba(0,0,0,.2)">
+        <div style="font:700 22px 'Gowun Dodum'">Dear Geo,</div>
+        <div style="font:700 26px 'Gowun Dodum';margin:10px 0 10px 12px;line-height:1.35">${g.esc(m.en)}</div>
+        <div style="font:700 20px 'Gowun Dodum';text-align:right">Love, Luna 🦉</div>
+        ${kor ? `<div style="border-top:2px dashed #C9A227;margin-top:8px;padding-top:6px;font:400 17px Jua;color:#6A4A10">지오에게, ${m.ko} — 루나가</div>` : ''}</div>
+      <div class="row"><button class="bk y" id="ltHear">🔊 읽어 주기</button><button class="bk" id="ltKo">${kor ? '🙈 한국어 숨기기' : '🇰🇷 한국어로 보기'}</button></div>
+      ${isToday ? `<p style="font:400 19px Jua">${L.done ? '✅ 미션 완료!' + (L.paid ? ' 선물도 받았어요 🎁' : ' 부엉이가 선물을 가져올 거예요 🎁') : `🎯 오늘의 미션 ${prog} / ${m.n}`}</p>` : `<p class="note">${L.done ? '✅ 완료한 미션' : '지난 편지'}</p>`}
+      <div class="nav"><button class="bk" id="ltBox">◀ 📬 편지함</button><button class="bk g" id="ltOk">확인 ▶</button></div>`);
+    document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#ltOk').onclick = () => back ? back() : g.closeModal();
+    $('#ltHear').onclick = read; $('#ltKo').onclick = () => { kor = !kor; paint(); }; $('#ltBox').onclick = () => letterBox();
+  };
+  paint(); if (isToday && !L.read) { L.read = 1; g.save(); } setTimeout(read, 300);
+}
+function owlReward() {
+  const L = letterToday(); if (!L || L.paid) return; L.paid = 1; g.give('emerald', 2); g.save(); paintHot(); hud();
+  lspeak('Great job, Geo!');
+  giftReveal('🦉 Great job, Geo!', [{ t: `${owlM(L.id).ko.replace('오늘 ', '').replace(/ 줘\.|봐\.|어\.$/, '')} 미션 완료!` }, { t: '에메랄드 2개 선물', img: g.img('emerald') }]);
+}
+function letterBox() {
+  const Ls = (S.letters || []).slice().reverse();
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">📬 편지함</div>
+    <div style="display:flex;flex-direction:column;gap:6px;max-width:460px;margin:0 auto">${Ls.length ? Ls.map((L, i) => `<button class="bk" data-lt="${i}" style="text-align:left;font:700 16px 'Gowun Dodum';min-height:46px">${L.done ? '✅' : '✉️'} ${L.d.slice(5).replace('-', '/')} · ${g.esc(owlM(L.id).en)}</button>`).join('') : '<p class="note">아직 편지가 없어요</p>'}</div>
+    <div class="nav"><button class="bk g" id="lbOk">닫기 ▶</button></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#lbOk').onclick = () => g.closeModal();
+  document.querySelectorAll('#box [data-lt]').forEach(b => b.onclick = () => letterOpen(Ls[+b.dataset.lt], letterBox));
 }
 
 // ───────── 👗 지오 꾸미기: 옷 · 머리 · 거울 ─────────
@@ -2660,7 +2830,7 @@ function wardrobeMenu(back, pre) {
       if (JSON.stringify(W) === JSON.stringify(L.wear) || !last) { g.closeModal(); return; }
       g.openModal(`<div class="h2">🪞 거울 앞에서 말해요</div>${mirrorHTML(true)}<div id="wdBox"></div>`); mirrorShow({ wear: W, hair: L.hair });
       g.sayBox($('#wdBox'), { en: `I'm wearing ${aCloth(last)}.`, ko: '', pron: '', id: 'fashion' }, { free: true, nextLabel: '◀ 다시 고르기', skip: paint, pass: () => {
-        passMis(); S.wear = W; g.save(); redressGeo(); g.closeModal(); sfx('ding');
+        passMis(); S.wear = W; dinc('wear'); g.save(); redressGeo(); g.closeModal(); sfx('ding');
         for (let i = 0; i < 14; i++) puff(new THREE.Vector3(P_.pos.x + (Math.random() - .5), P_.pos.y + .3 + Math.random() * 1.5, P_.pos.z + (Math.random() - .5)), 'spark');
         setTimeout(() => { dspeak('You look great!'); dogSay('You look great! 예뻐! 💕'); }, 500);
       } });
@@ -2697,7 +2867,7 @@ function salonMenu() {
       const finish = () => {
         sfx('pop'); setTimeout(() => sfx('pop'), 250); setTimeout(() => sfx('ding'), 600);
         const done_ = () => {
-          S.hair = nh; g.save(); redressGeo(); hud(); mspeak2('Ta-da! You look beautiful!');
+          S.hair = nh; dinc('hair'); g.save(); redressGeo(); hud(); mspeak2('Ta-da! You look beautiful!');
           g.openModal(`<div class="h2">✨ Ta-da!</div>${mirrorHTML(true)}<p style="font:400 20px Jua">Mia: "Ta-da! You look beautiful!"</p><p>${HAIRS[s].ko} · ${HCOL_KO[c]}</p><div class="nav"><button class="bk g" id="slOk">고마워요! ▶</button></div>`);
           mirrorShow(look()); $('#slOk').onclick = () => { g.closeModal(); setTimeout(() => { dspeak('You look great!'); dogSay('You look great! 💕'); }, 300); };
           for (let k = 0; k < 16; k++) puff(new THREE.Vector3(P_.pos.x + (Math.random() - .5), P_.pos.y + 1.2 + Math.random() * .8, P_.pos.z + (Math.random() - .5)), 'spark');
@@ -2790,7 +2960,7 @@ function testPanel() {
     ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
     ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
     ${row('🛍 패션 거리', bt('f_go', '👗 패션 거리로 가기', 'g'))}
-    ${row('🌍 지역 · 🔮 마법', bt('r_magic', '✨ 마법 마을로 바로 가기') + bt('r_home', '🌾 초원으로 바로 가기') + bt('r_lv', '🔮 마법 레벨 +1') + bt('r_spells', '📖 주문 모두 배우기') + bt('r_mana', '🔮 마나 채우기') + bt('r_bt', '🐞 마법 곤충 +5') + bt('r_cat', '🐛 애벌레 +1') + bt('r_day', '🫙 병 하루 지나기'))}
+    ${row('🌍 지역 · 🔮 마법', bt('r_magic', '✨ 마법 마을로 바로 가기') + bt('r_home', '🌾 초원으로 바로 가기') + bt('r_lv', '🔮 마법 레벨 +1') + bt('r_spells', '📖 주문 모두 배우기') + bt('r_mana', '🔮 마나 채우기') + bt('r_bt', '🐞 마법 곤충 +5') + bt('r_cat', '🐛 애벌레 +1') + bt('r_day', '🫙 병 하루 지나기') + bt('r_pot', '🧪 물약 수업 다시') + bt('r_owl', '🦉 편지 다시 받기'))}
     ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
     ${row('✨ 룽지의 마법', bt('m_learn', S.rungjiMagic ? '✔ 룽지가 마법을 배웠어요 (끄기)' : '✨ 룽지 마법 배우기 (미리 보기)') + bt('m_now', '💬 지금 룽지가 말 걸기'))}
     ${row('🗂 체험판', bt('x_reset', '🔄 체험판 처음부터', 'r') + bt('x_exit', '↩ 지오 화면으로'))}
@@ -2810,7 +2980,7 @@ function testPanel() {
     b_surprise: () => { setTimeout(() => { g.openModal(`<div class="h2" style="font-size:32px">🎉 깜짝 보너스 게임!</div><div style="font:400 60px Jua">🍀</div><p style="font:400 22px Jua">오늘 정말 잘해서 행운이 찾아왔어요!<br><b style="color:#E0A800;font-size:34px">+5분</b></p><p class="note">(체험판 미리 보기: 지오 게임이 끝난 뒤 리모컨으로 행운을 보내면 이 화면이 떠요)</p><div class="nav"><button class="bk g" id="lkGo">▶ 더 놀기!</button></div>`); $('#lkGo').onclick = () => g.closeModal(); }, 50); return true; },
     m_learn: () => { S.rungjiMagic = S.rungjiMagic ? 0 : 1; g.save(); g.toast(S.rungjiMagic ? '✨ 이제 룽지를 안 누르면 마법 공간이 생겨요' : '마법 배우기 전 상태 (가로막기)'); },
     m_now: () => { const d = g.day(); d.life = {}; lifeMoment('eat'); },
-    r_magic: () => { travel('magic'); return true; }, r_home: () => { travel('meadow'); return true; }, r_lv: () => { const nx = MG_LV[mgLevel()]; if (nx != null) mgXP(nx - mg().xp, '체험판'); }, r_spells: () => { SPELLS.forEach(s_ => mg().sp[s_.id] = 1); g.save(); }, r_mana: () => { mg().mana = manaMax(); g.save(); }, r_bt: () => { mg().bt = (mg().bt || 0) + 5; g.save(); }, r_cat: () => { g.give('caterpillar', 1); if (!S.gotJar) { S.gotJar = 1; g.give('bugjar', 1); } g.save(); }, r_day: () => { Object.values(S.jars || {}).forEach(j => j.d = g.addDays ? g.addDays(j.d, -1) : j.d); g.save(); fenceDirty = true; },
+    r_magic: () => { travel('magic'); return true; }, r_home: () => { travel('meadow'); return true; }, r_lv: () => { const nx = MG_LV[mgLevel()]; if (nx != null) mgXP(nx - mg().xp, '체험판'); }, r_spells: () => { SPELLS.forEach(s_ => mg().sp[s_.id] = 1); g.save(); }, r_mana: () => { mg().mana = manaMax(); g.save(); }, r_bt: () => { mg().bt = (mg().bt || 0) + 5; g.save(); }, r_cat: () => { g.give('caterpillar', 1); if (!S.gotJar) { S.gotJar = 1; g.give('bugjar', 1); } g.save(); }, r_pot: () => { delete mg().pot; g.save(); }, r_owl: () => { S.letters = (S.letters || []).filter(l => l.d !== today()); owlWait = 1; g.save(); }, r_day: () => { Object.values(S.jars || {}).forEach(j => j.d = g.addDays ? g.addDays(j.d, -1) : j.d); g.save(); fenceDirty = true; },
     h_reset: () => { S.tipN = {}; S.did = {}; g.save(); g.toast('💡 팁을 처음부터 다시 보여줘요'); },
     x_reset: () => { if (!confirm('체험판만 처음부터 다시 할까요? (지오 기록은 그대로예요)')) return true; g.resetAllTest(); location.reload(); return true; },
     x_exit: () => { location.href = location.pathname; return true; }
@@ -3381,7 +3551,7 @@ function furnTap(h) {
     if (held && FOOD[held]) { S.inv[held]--; (S.tfood = S.tfood || {})[k] = held; fenceDirty = true; g.save(); paintHot(); g.speak(enOf(held)); return say(`식탁에 ${enOf(held)}을 올렸어! 🍽`); }
     return say('음식을 들고 식탁을 누르면 올려놓을 수 있어요');
   }
-  if (h.id === B.bookshelf) return storyBook();
+  if (h.id === B.bookshelf) return MEADOW ? storyBook() : say('📚 마법 책이 가득 꽂혀 있어요');
   if (h.id === B.flowerpot) { (S.flower = S.flower || {})[k] = ((S.flower[k] || 0) + 1) % FLOWERC.length; fenceDirty = true; g.save(); return say('꽃 색이 바뀌었어! 🌸'); }
   if (h.id === B.painting) { (S.paint = S.paint || {})[k] = ((S.paint[k] || 0) + 1) % PAINTS.length; fenceDirty = true; g.save(); const p = PAINTS[S.paint[k]]; g.speak(enOf(p)); return say(`새 그림: ${enOf(p)} 🖼`); }
   if (h.id === B.lamp) { const L = S.lampOff = S.lampOff || {}; if (L[k]) delete L[k]; else L[k] = 1; fenceDirty = true; g.save(); relightAt(h.x, h.z); return say(L[k] ? '램프를 껐어' : '램프를 켰어 💡'); }
@@ -3782,8 +3952,8 @@ function hud() {
   $('#hud').innerHTML = `<div id="quest">${worldOpen() && !MEADOW ? `<div style="font-size:14px;color:#6A3FB0">${S.rungjiMagic ? '🔮 루나에게 주문을 배우고 마법 연습을 해요' : `🎓 루나에게 가서 ${g.esc(S.dogName)}의 결계 마법 시험을 봐요`}</div>` : ''}${worldOpen() && MEADOW ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${martList() ? `<div style="font-size:14px;color:#B0302A">${g.esc(martText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `${MEADOW ? '🌍 지오월드' : regionOf(REGION).icon + ' ' + regionOf(REGION).ko} · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() && !MEADOW ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 🔒 마법 상자는 주문으로 열려요 · 🚂 기차역에서 초원으로 돌아가요` : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span><span class="chip" id="cJar" style="display:none;transition:transform .2s"></span>
     <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
-    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button>${Object.keys((S.bugs || {}).seen || {}).length ? '<button class="bk" data-m="bugs">🐞</button>' : ''}${Object.keys((S.mg || {}).sp || {}).length ? '<button class="bk y" data-m="spell">🪄</button>' : ''}${g.TEST ? '<button class="bk b" data-m="test">🧪</button>' : ''}<button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, test: testPanel, spell: spellBook, bugs: () => bugBook(), parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
+    <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button>${(S.letters || []).length ? `<button class="bk" data-m="mail">📬${letterToday() && !letterToday().done ? '<b style="color:#E5333D">•</b>' : ''}</button>` : ''}${Object.keys((S.bugs || {}).seen || {}).length ? '<button class="bk" data-m="bugs">🐞</button>' : ''}${Object.keys((S.mg || {}).sp || {}).length ? '<button class="bk y" data-m="spell">🪄</button>' : ''}${g.TEST ? '<button class="bk b" data-m="test">🧪</button>' : ''}<button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ home: goHome, train: openTraining, bag: bag3d, book: recipeBook, bp: bpMenu, map: mapMenu, radio: g.radioMenu, tips: tipsMenu, test: testPanel, spell: spellBook, bugs: () => bugBook(), mail: () => letterToday() ? letterOpen(letterToday()) : letterBox(), parent: () => { g.parentGate(); waitClose(); } })[b.dataset.m]());
   chips();
 }
 function chips() {
@@ -3798,7 +3968,7 @@ function chips() {
 }
 function invKeys() {
   const blocks = Object.keys(B).filter(k => !['air', 'bedrock', 'train', 'furnace', 'table', 'ore', 'gateo', 'doort', 'dooro', 'doorot'].includes(k) && S.inv[k] > 0);
-  const others = ['wheat', 'seeds', 'carrot', 'potato', 'beet_seeds', 'pumpkin_seeds', 'melon_seeds', 'shears', 'bucket', 'water_bucket', 'snowball', 'stick', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
+  const others = ['wheat', 'seeds', 'carrot', 'potato', 'beet_seeds', 'pumpkin_seeds', 'melon_seeds', 'shears', 'bucket', 'water_bucket', 'snowball', 'stick', 'potion_jump', 'potion_speed', 'potion_glow', 'potion_grow', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
   return (S.tools.hoe ? ['hoe'] : []).concat(others, blocks);
 }
 const HOTN = 4;   // 아래 칸: ⛏ + 최근에 쓴 4칸 + 🎒 더보기
@@ -3860,7 +4030,7 @@ function loop() {
   if (g.paused || locked) mx = mz = 0;
   if (sitting) { if (mx || mz) { sitting = false; P_.pos.y += .7; } else { P_.vel.set(0, 0, 0); } }
   const wet = inWater();
-  const sp = 4.3 * (S.hunger <= 0 ? .55 : 1) * (flying ? 1.6 : wet ? .55 : 1), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const sp = 4.3 * (potionOn('speed') ? 1.7 : 1) * (S.hunger <= 0 ? .55 : 1) * (flying ? 1.6 : wet ? .55 : 1), fx = Math.sin(yaw), fz = Math.cos(yaw);
   const vx = (mz * fx + mx * fz) * sp, vz = (mz * fz - mx * fx) * sp;
   P_.vel.x = vx; P_.vel.z = vz;
   if (flying) { if (!R().flyOn || !worldOpen()) setFly(false); P_.vel.y = (jHeld ? 6 : 0) - (dHeld ? 6 : 0); if (P_.pos.y > SY + 8 && P_.vel.y > 0) P_.vel.y = 0; }
@@ -3925,5 +4095,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

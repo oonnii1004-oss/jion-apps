@@ -101,6 +101,7 @@ function canvas16(kind) {
     case 'lamp': g.fillStyle = '#FFE14D'; g.fillRect(4, 2, 8, 6); g.fillStyle = '#F2C230'; g.fillRect(3, 7, 10, 1); g.fillStyle = '#6A4518'; g.fillRect(7, 8, 2, 6); g.fillRect(5, 14, 6, 1); break;
     case 'rug': g.fillStyle = '#E5533D'; g.fillRect(1, 5, 14, 7); g.fillStyle = '#FFE14D'; g.fillRect(2, 6, 12, 1); g.fillRect(2, 10, 12, 1); g.fillStyle = '#F4F4F4'; [1, 4, 7, 10, 13].forEach(x => g.fillRect(x, 12, 1, 2)); break;
     case 'dogbed': g.fillStyle = '#2E7BB0'; g.fillRect(1, 8, 14, 6); g.fillRect(1, 6, 2, 3); g.fillRect(13, 6, 2, 3); g.fillStyle = '#FF9AC0'; g.fillRect(3, 9, 10, 3); g.fillStyle = '#C9873E'; g.fillRect(6, 4, 4, 2); g.fillRect(5, 2, 2, 2); g.fillRect(9, 2, 2, 2); break;
+    case 'potion_jump': case 'potion_speed': case 'potion_glow': case 'potion_grow': { const pc = { potion_jump: '#6CD46A', potion_speed: '#4FA3F7', potion_glow: '#C77DFF', potion_grow: '#FFD93D' }[kind]; g.fillStyle = '#8A5A2B'; g.fillRect(6, 1, 4, 2); g.fillStyle = '#DDF3FF'; g.fillRect(6, 3, 4, 3); g.fillRect(3, 6, 10, 9); g.fillStyle = pc; g.fillRect(4, 8, 8, 6); g.fillStyle = '#fff'; g.fillRect(5, 9, 1, 2); break; }
     case 'bugjar': g.fillStyle = '#8A5A2B'; g.fillRect(4, 1, 8, 2); g.fillStyle = '#CFEFFF'; g.fillRect(3, 3, 10, 12); g.fillStyle = '#7CD65A'; g.fillRect(5, 11, 6, 2); g.fillStyle = '#4C9A2A'; g.fillRect(10, 10, 2, 2); break;
     case 'caterpillar': g.fillStyle = '#7CD65A'; [1, 4, 7, 10].forEach(a => g.fillRect(a, 8, 3, 4)); g.fillStyle = '#4C9A2A'; g.fillRect(12, 6, 4, 5); g.fillStyle = '#111'; g.fillRect(14, 7, 1, 1); break;
     case 'wardrobe': g.fillStyle = '#4A2F14'; g.fillRect(3, 0, 10, 16); g.fillStyle = '#A9793F'; g.fillRect(4, 1, 4, 14); g.fillRect(8, 1, 4, 14); g.fillStyle = '#F2C230'; g.fillRect(7, 7, 1, 2); g.fillRect(8, 7, 1, 2); break;
@@ -136,7 +137,7 @@ const TOOLS = { pick: '곡괭이', axe: '도끼', shovel: '삽', hoe: '괭이', 
 const TIERN = [null, '나무', '돌', '철', '금', '다이아'];
 
 
-const ITEMS = { bugjar: '곤충 병', caterpillar: '애벌레', wardrobe: '옷장', wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', gate: '울타리 문', chair: '의자', dtable: '식탁', bookshelf: '책장', flowerpot: '화분', painting: '그림 액자', lamp: '램프', rug: '카펫', dogbed: '룽지 방석', clock: '시계', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프', raincoat: '우비', dogcoat: '룽지 우비', snowball: '눈덩이', stick: '나뭇가지', shears: '가위' };
+const ITEMS = { potion_jump: '점프 물약', potion_speed: '스피드 물약', potion_glow: '반짝 물약', potion_grow: '쑥쑥 물약', bugjar: '곤충 병', caterpillar: '애벌레', wardrobe: '옷장', wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', door: '문', dirt: '흙', cobble: '조약돌', log: '통나무', leaves: '나뭇잎', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', torch: '횃불', bed: '침대', fence: '울타리', flower: '꽃', sail: '돛', bone: '뼈다귀', seeds: '씨앗', wheat: '밀', egg: '달걀', milk: '우유', wool: '양털', bread: '빵', chest: '상자', apple: '사과', carrot: '당근', potato: '감자', baked_potato: '구운 감자', fried_egg: '달걀 프라이', cookie: '쿠키', cake: '케이크', beetroot: '비트', beet_seeds: '비트 씨앗', pumpkin: '호박', pumpkin_seeds: '호박씨', melon: '수박 조각', melon_seeds: '수박씨', gate: '울타리 문', chair: '의자', dtable: '식탁', bookshelf: '책장', flowerpot: '화분', painting: '그림 액자', lamp: '램프', rug: '카펫', dogbed: '룽지 방석', clock: '시계', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', bucket: '양동이', water_bucket: '물 양동이', pumpkin_pie: '호박 파이', beet_soup: '비트 수프', carrot_soup: '당근 수프', melon_juice: '수박 주스', apple_pie: '사과 파이', pancake: '팬케이크', salad: '샐러드', potato_soup: '감자 수프', omelet: '오믈렛', pumpkin_soup: '호박 수프', raincoat: '우비', dogcoat: '룽지 우비', snowball: '눈덩이', stick: '나뭇가지', shears: '가위' };
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
@@ -202,7 +203,9 @@ const audioBusy = () => { try { if (AUD && !AUD.paused && !AUD.ended) return tru
 // 🔊 짧은 단어·감탄사: 다른 소리·대화창·지오가 말하는 중이면 조용히 건너뛰어요 (겹침 방지)
 function wordSay(t) { if (LISTENING || api.paused || audioBusy()) return; speak(t); }
 const stopAudio = () => { try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
+let SPK_T = 0;
 function speak(text, slow, pre) {
+  SPK_T = performance.now();
   const rate = (S.rate || 1) * (slow ? 0.72 : 1);
   if (LISTENING) return Promise.resolve();   // 지오가 말하는 중엔 소리 없음
   return new Promise(res => {
@@ -240,7 +243,8 @@ function diffWords(said, target) {
 function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 let STOP = 0;
 const modal = $('#modal'), box = $('#box');
-function openModal(html) { STOP++; stopAudio(); box.innerHTML = html; modal.classList.add('on'); api.paused = true; }
+function openModal(html) { STOP++; if (performance.now() - SPK_T > 60) stopAudio();   // 바로 앞에서 막 시작한 말(대화창 여는 인사)은 끊지 않아요
+  box.innerHTML = html; modal.classList.add('on'); api.paused = true; }
 function closeModal() { STOP++; stopAudio(); try { if (REC) REC.abort(); } catch (e) {} modal.classList.remove('on'); box.innerHTML = ''; api.paused = false; api.onChange && api.onChange(); }
 const tenseChip = x => `<span class="tense"><img src="${img(MATOF(x.t))}">${x.t}. ${esc(T[x.t].name)} · ${esc(T[x.t].tip)}</span>`;
 const formLabel = x => `${x.voice === 'a' ? '' : '수동 '}${{ s: '평서문', q: '의문문', n: '부정문' }[x.form]}`;
