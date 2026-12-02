@@ -1,6 +1,9 @@
 // 지오월드 3D — 블록 마을에서 지오와 룽지가 걷고, 캐고, 쌓고, 영어로 모험해요
 import * as THREE from './three.module.min.js';
 const g = window.G, E = g.E, $ = s => document.querySelector(s);
+// 🌍 지역: 초원(meadow)과 기차로 가는 다른 지역들. 지역마다 쌓은 블록이 따로 저장돼요
+const REGION = g.S.region || 'meadow', MEADOW = REGION === 'meadow';
+const VS = () => { if (MEADOW) return g.S.vox3d || (g.S.vox3d = {}); g.S.rvox = g.S.rvox || {}; return g.S.rvox[REGION] || (g.S.rvox[REGION] = {}); };
 
 // ───────── 블록 ─────────
 const SX = 112, SZ = 112, SY = 26, CH = 14;
@@ -173,16 +176,7 @@ function generate() {
   const e2 = walk(mids[0][0], mids[0][1], mids[0][2], mids[0][3] + Math.PI / 2, 34, null);
   const e3 = walk(mids[0][0], mids[0][1], mids[0][2], mids[0][3] - Math.PI / 2, 28, null);
   [e1, e2, e3].forEach(([x, y, z]) => { x = Math.floor(x); z = Math.floor(z); let fy = Math.floor(y); while (fy > 1 && !solid(get(x, fy - 1, z))) fy--; if (!get(x, fy, z)) { setRaw(x, fy, z, B.chest); CAVE.ends.push([x, fy, z]); } });
-  // 🚂 지오역 (남서쪽): 승강장 + 지붕 + 터널로 이어지는 선로
-  { const Y = BASE + 1, RZ = 92;
-    for (let x = 1; x <= 30; x++) { setRaw(x, BASE, RZ, B.cobble); for (let z = RZ - 1; z <= RZ + 1; z++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, z, 0); if (height(x, RZ) >= Y + 3) for (let z = RZ - 1; z <= RZ + 1; z++) setRaw(x, Y + 3, z, B.stone); }
-    for (let y = Y; y <= Y + 3; y++) { setRaw(9, y, RZ - 2, B.brick); setRaw(9, y, RZ + 2, B.brick); } for (let z = RZ - 2; z <= RZ + 2; z++) setRaw(9, Y + 3, z, B.brick);
-    for (let y = Y; y <= Y + 2; y++) for (let z = RZ - 1; z <= RZ + 1; z++) setRaw(0, y, z, B.bedrock);
-    for (let x = 13; x <= 27; x++) for (let z = 93; z <= 95; z++) setRaw(x, Y, z, B.cobble);
-    [[13, 93], [20, 93], [27, 93], [13, 95], [27, 95]].forEach(([x, z]) => { setRaw(x, Y + 1, z, B.fence); setRaw(x, Y + 2, z, B.fence); });
-    for (let x = 12; x <= 28; x++) for (let z = 93; z <= 96; z++) setRaw(x, Y + 3, z, B.wood);
-    for (let x = 14; x <= 26; x++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, 96, (y === Y + 1 && x % 4 === 0) ? B.glass : B.brick);
-  }
+  genStation(height);
   // 🛒 지오 마트 (빵집 마을 남동쪽): 줄무늬 지붕 · 선반 2줄 · 계산대
   { const Y = BASE + 1;
     for (let x = 59; x <= 66; x++) for (let z = 22; z <= 28; z++) { setRaw(x, BASE, z, (x > 59 && x < 66 && z > 22 && z < 28) ? B.wood : B.cobble); for (let y = Y; y <= Y + 4; y++) setRaw(x, y, z, 0); }
@@ -193,10 +187,20 @@ function generate() {
     setRaw(61, Y, 23, B.wood); setRaw(65, Y + 2, 25, B.torch);
   }
   // 저장된 변경 적용
-  Object.entries(g.S.vox3d || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
+  Object.entries(VS()).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
+// 🚂 지오역 (남서쪽): 승강장 + 지붕 + 터널로 이어지는 선로 (초원·다른 지역 모두 같은 자리)
+function genStation(hf) { const Y = BASE + 1, RZ = 92;
+    for (let x = 1; x <= 30; x++) { setRaw(x, BASE, RZ, B.cobble); for (let z = RZ - 1; z <= RZ + 1; z++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, z, 0); if (hf(x, RZ) >= Y + 3) for (let z = RZ - 1; z <= RZ + 1; z++) setRaw(x, Y + 3, z, B.stone); }
+    for (let y = Y; y <= Y + 3; y++) { setRaw(9, y, RZ - 2, B.brick); setRaw(9, y, RZ + 2, B.brick); } for (let z = RZ - 2; z <= RZ + 2; z++) setRaw(9, Y + 3, z, B.brick);
+    for (let y = Y; y <= Y + 2; y++) for (let z = RZ - 1; z <= RZ + 1; z++) setRaw(0, y, z, B.bedrock);
+    for (let x = 13; x <= 27; x++) for (let z = 93; z <= 95; z++) setRaw(x, Y, z, B.cobble);
+    [[13, 93], [20, 93], [27, 93], [13, 95], [27, 95]].forEach(([x, z]) => { setRaw(x, Y + 1, z, B.fence); setRaw(x, Y + 2, z, B.fence); });
+    for (let x = 12; x <= 28; x++) for (let z = 93; z <= 96; z++) setRaw(x, Y + 3, z, B.wood);
+    for (let x = 14; x <= 26; x++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, 96, (y === Y + 1 && x % 4 === 0) ? B.glass : B.brick);
+  }
 function setBlock(x, y, z, v) { const was = get(x, y, z); setBlock0(x, y, z, v); relightAt(x, z); if (isWater(was) || isWater(v) || [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => isWater(get(x + a, y + b, z + c)))) flowAt(x, y, z); }
-function setBlock0(x, y, z, v) { if (MODELED.has(get(x, y, z)) || MODELED.has(v)) fenceDirty = true; setRaw(x, y, z, v); if (!g.S.vox3d) g.S.vox3d = {}; g.S.vox3d[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
+function setBlock0(x, y, z, v) { if (MODELED.has(get(x, y, z)) || MODELED.has(v)) fenceDirty = true; setRaw(x, y, z, v); VS()[x + ',' + y + ',' + z] = v; g.save(); dirty(x, z); }
 
 // ───────── 메쉬 (보이는 면만) ─────────
 const DIRS = [
@@ -383,7 +387,7 @@ function init() {
   coach.position.set(26.6 + OX, BASE + 1, 31.6 + OZ); coach.rotation.y = Math.PI / 2;
   const cl = makeLabel('🏋 훈련장 코치'); cl.position.set(26.6 + OX, BASE + 3.2, 31.6 + OZ); scene.add(cl);
   const hl = makeLabel('훈련장'); hl.position.set(23 + OX, BASE + 6.8, 33.5 + OZ); scene.add(hl);
-  dogLabel = makeLabel(S.dogName || '룽지'); dogLabel.position.set(0, 1.15, 0); dog.add(dogLabel);
+  nameTag();
   applyWear();
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -1484,29 +1488,27 @@ function lifeBubble() {
 function hideLife() { lifeCur = null; if (lifeEl) lifeEl.style.display = 'none'; }
 let lifeMark = null, magic = null;
 function tickLife(dt) {
-  if (!worldOpen()) { if (lifeCur) { lifeCur = null; endMagic(false); } return; }
+  if (!worldOpen()) { if (lifeCur) { lifeCur = null; endMagic(false); dogBubbleT = .1; } return; }
   if ((greetT -= dt) <= 0 && greetT > -1) { greetT = -5; lifeMoment('greet'); }
   if (S.hunger <= 3) lifeMoment('hungry');
-  if (!lifeMark) { lifeMark = makeLabel('💬 톡!'); lifeMark.position.set(0, 1.35, 0); lifeMark.visible = false; dog.add(lifeMark); }
-  lifeMark.visible = !!lifeCur; if (lifeCur) lifeMark.position.y = 1.35 + Math.sin(performance.now() / 200) * .06;
   if (lifeCur) {
     if (g.paused) return;
     lifeT += dt;
     const wait = Math.max(1, R().magicSec || 5);
     if (S.rungjiMagic) { if (!magic && R().magicOn && lifeT > wait) startMagic(); }   // ✨ 마법 마을에서 마법을 배운 뒤
     else if (lifeT > wait) { lifeT = 0; blockJio(); }   // 배우기 전: 앞으로 달려와 가로막고 다시 말해요
-    if (magic) { magic.t += dt; magic.g.rotation.y += dt * .6; if (magic.t > Math.max(10, R().magicMax || 90)) { endMagic(false); lifeCur = null; dogSay('마법이 풀렸어! 다음에 꼭 얘기하자 🐶'); } }
+    if (magic) { magic.t += dt; magic.g.rotation.y += dt * .6; if (magic.t > Math.max(10, R().magicMax || 90)) { endMagic(false); lifeCur = null; dogSay('마법이 풀렸어! 다음에 꼭 얘기하자 🐶', { life: true }); } }
     return;
   }
   if (g.paused || !lifeQ.length) return;
   lifeCur = lifeQ.shift(); lifeT = 0;
-  const L = LIFE[lifeCur]; dogSay(`💬 ${L.d}`); dspeak(L.d); sfx('pop');
+  const L = LIFE[lifeCur]; dogSay(`💬 ${L.d}  👆 톡!`, { life: true, stay: true }); dspeak(L.d); sfx('pop');
 }
 function blockJio() {
   const fx = Math.sin(yaw), fz = Math.cos(yaw), mv = Math.hypot(P_.vel.x, P_.vel.z) > .3 ? Math.atan2(P_.vel.x, P_.vel.z) : Math.atan2(-fx, -fz);
   D_.pos.set(P_.pos.x + Math.sin(mv) * 1.4, P_.pos.y + .2, P_.pos.z + Math.cos(mv) * 1.4); D_.vel.set(0, 3, 0);
   for (let i = 0; i < 6; i++) puff(new THREE.Vector3(D_.pos.x, D_.pos.y + .3, D_.pos.z), 'spark');
-  const L = LIFE[lifeCur]; dogSay(`멍멍! 💬 ${L.d} (나를 톡!)`); dspeak(L.d); sfx('pop');
+  const L = LIFE[lifeCur]; dogSay(`멍멍! 💬 ${L.d}  👆 톡!`, { life: true, stay: true }); dspeak(L.d); sfx('pop');
 }
 // ✨ 룽지의 마법 공간: 대답을 안 하면 반짝! 투명한 결계 안에 지오와 룽지만. 대화를 마치면 펑!
 function startMagic() {
@@ -1523,7 +1525,7 @@ function startMagic() {
   requestAnimationFrame(() => { f.style.opacity = '1'; setTimeout(() => { f.style.transition = 'opacity .7s'; f.style.opacity = '0'; }, 280); setTimeout(() => f.remove(), 1100); });
   sfx('magic'); for (let i = 0; i < 24; i++) { const a_ = i / 24 * Math.PI * 2; puff(new THREE.Vector3(c.x + Math.cos(a_) * R_, c.y + .5, c.z + Math.sin(a_) * R_), 'spark'); }
   const el = $('#bonusFx'); el.innerHTML = '✨ 룽지의 마법 공간!<small>룽지를 톡 눌러서 대답해 줘요 🐾</small>'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
-  setTimeout(() => { if (lifeCur) { const L = LIFE[lifeCur]; dogSay(`💬 ${L.d} (나를 톡!)`); dspeak(L.d); } }, 900);
+  setTimeout(() => { if (lifeCur) { const L = LIFE[lifeCur]; dogSay(`✨ 💬 ${L.d}  👆 톡!`, { life: true, stay: true }); dspeak(L.d); } }, 900);
 }
 function endMagic(pop) {
   if (!magic) return; const c = magic.c, R_ = magic.R; scene.remove(magic.g); magic = null;
@@ -1551,7 +1553,7 @@ function lifeConvo(k) {
       pass: () => {
         const d = g.day(); d.life = d.life || {}; d.life[k] = 1; d.wMis = (d.wMis || 0) + 1; if (lifeCur === k) { lifeCur = null; endMagic(true); }
         S.life = S.life || {}; const before = lifeLv(k); S.life[k] = (S.life[k] || 0) + 1; g.save(); checkBonus(); hud();
-        g.closeModal(); hearts({ b: { pos: D_.pos, h: .9 } }, 6); dogSay('멍멍! 잘했어! 🐶');
+        g.closeModal(); hearts({ b: { pos: D_.pos, h: .9 } }, 6); dogSay('멍멍! 잘했어! 🐶', { life: true });
         if (lifeLv(k) > before) setTimeout(() => g.toast(`⭐ ${L.ko} 대화가 ${lifeLv(k)}단계로 올라갔어요! 다음엔 조금 더 긴 문장이에요`), 900);
       }
     });
@@ -1816,6 +1818,11 @@ function dogDo(k) {
   if (k === 'good') { dogSay('Woof! 나 착하지? 💛'); for (let i = 0; i < 3; i++) setTimeout(() => hearts({ b: { pos: D_.pos, h: .9 } }, 5), i * 200); }
 }
 function tickDogAct(dt) {   // 룽지 속도 정하기 (moveBody 전에)
+  if (lifeCur && !dAct) {   // 💬 말을 걸 땐 지오 앞으로 와서 멈춰요
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), tx = P_.pos.x + fx * 1.2 - fz * 1.1, tz = P_.pos.z + fz * 1.2 + fx * 1.1, dx = tx - D_.pos.x, dz = tz - D_.pos.z, d = Math.hypot(dx, dz);   // 카메라에서 보이게 지오의 앞 대각선
+    if (d > .35 && !collides(new THREE.Vector3(tx, D_.pos.y, tz), D_.w, D_.h)) { D_.vel.x = dx / d * Math.min(6, d * 3); D_.vel.z = dz / d * Math.min(6, d * 3); } else { D_.vel.x = D_.vel.z = 0; }
+    return;
+  }
   if (!dAct) return; const A = dAct; A.t += dt;
   const stop = () => { D_.vel.x = D_.vel.z = 0; };
   if (A.k === 'sit' || A.k === 'spin' || A.k === 'good' || A.k === 'roll' || A.k === 'jump') stop();
@@ -1825,6 +1832,7 @@ function tickDogAct(dt) {   // 룽지 속도 정하기 (moveBody 전에)
 }
 function postDogAct() {   // 룽지 자세 (위치를 옮긴 뒤)
   const ud = dog.userData;
+  if (lifeCur) { dog.rotation.y = Math.atan2(P_.pos.x - D_.pos.x, P_.pos.z - D_.pos.z); ud.tail.rotation.y = Math.sin(performance.now() / 70) * .7; if (Math.hypot(P_.vel.x, P_.vel.z) < .2) girl.rotation.y = Math.atan2(D_.pos.x - P_.pos.x, D_.pos.z - P_.pos.z); }
   dog.rotation.x = dAct && dAct.k === 'sit' ? -.45 : 0;
   if (dAct && dAct.k === 'spin') dog.rotation.y += dAct.t * .9;
   if (dAct && (dAct.k === 'sit' || dAct.k === 'shake' || dAct.k === 'good')) dog.rotation.y = Math.atan2(P_.pos.x - D_.pos.x, P_.pos.z - D_.pos.z);
@@ -1975,7 +1983,7 @@ function hideTip(good) {
 }
 function tickTips(dt) {
   if ((tipT -= dt) > 0) return; tipT = 1;
-  if (!R().tipsOn || !worldOpen()) { if (tipCur) hideTip(); return; }
+  if (!R().tipsOn || !worldOpen() || lifeCur || magic) { if (tipCur) hideTip(); tipCool = Math.max(tipCool, 10); return; }
   if (tipCur) { if (tipCur.done()) return hideTip(true); if ((tipShown += 1) >= Math.max(2, R().tipSec || 8)) return hideTip(); if (!tipCur.when()) { if ((tipAway += 1) > 12) hideTip(); } else tipAway = 0; return; }
   if (g.paused || (tipCool -= 1) > 0) return;
   const tp = TIPS.find(t => !t.done() && ((S.tipN || {})[t.id] || 0) < 3 && t.when()); if (tp) showTip(tp);
@@ -2038,7 +2046,7 @@ const SRC = 5;
 const inWater = () => isWater(get(Math.floor(P_.pos.x), Math.floor(P_.pos.y + .5), Math.floor(P_.pos.z)));
 const headWet = () => isWater(get(Math.floor(P_.pos.x), Math.floor(P_.pos.y + 1.5), Math.floor(P_.pos.z)));
 function groundY(x, z) { for (let y = SY - 1; y >= 0; y--) if (solid(get(x, y, z))) return y + 1; return BASE + 1; }
-function wset(x, y, z, v) { setRaw(x, y, z, v); if (!S.vox3d) S.vox3d = {}; S.vox3d[x + ',' + y + ',' + z] = v; dirty(x, z); }
+function wset(x, y, z, v) { setRaw(x, y, z, v); VS()[x + ',' + y + ',' + z] = v; dirty(x, z); }
 let flowPend = [], flowQ = null, flowT = 0;
 function flowAt(x, y, z) { if (!flowPend.some(p => Math.abs(p[0] - x) < 6 && Math.abs(p[2] - z) < 6)) flowPend.push([x, y, z]); }
 function recomputeFlow(cx, cz) {
@@ -2781,7 +2789,7 @@ function bigGiftCheck(v) {
 
 // ───────── 룽지 (말풍선 · 옷 · 이름) ─────────
 let dogLabel = null, dogBubble = null, dogBubbleT = 0, wearG = null;
-function dogSay(text) { if (dogBubble) dog.remove(dogBubble); dogBubble = makeLabel(`🐶 ${text}`); dogBubble.position.set(0, 1.6, 0); dog.add(dogBubble); dogBubbleT = Math.min(7, Math.max(4, String(text).length * .14)); }
+function dogSay(text, o) { if (lifeCur && !(o && o.life)) return; if (dogBubble) dog.remove(dogBubble); dogBubble = makeLabel(`🐶 ${text}`); dogBubble.position.set(0, 1.6, 0); dog.add(dogBubble); dogBubbleT = o && o.stay ? 1e9 : Math.min(7, Math.max(4, String(text).length * .14)); }
 function applyWear() {
   if (wearG) dog.remove(wearG); wearG = new THREE.Group(); dog.add(wearG);
   const w = S.dogOn; if (!w) return; const m = lam(WEARC[w]);
@@ -2806,7 +2814,19 @@ function dogMenu() {
   $('#dCmd').onclick = () => cmdMenu();
   document.querySelectorAll('#box [data-w]').forEach(b => b.onclick = () => { S.dogOn = b.dataset.w; g.save(); applyWear(); g.closeModal(); dogSay(S.dogOn ? `${WEAR[S.dogOn]} 고마워! 멍!` : '시원하다!'); });
 }
-function waitName() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); dog.remove(dogLabel); dogLabel = makeLabel(S.dogName || '룽지'); dogLabel.position.set(0, 1.15, 0); dog.add(dogLabel); } }, 400); }
+function waitName() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); nameTag(); } }, 400); }
+// 🏷 룽지 목걸이 이름표: 빨간 목걸이 + 금빛 메달에 이름 (머리 위 이름표 대신, 말풍선과 안 겹치게)
+function nameTag() {
+  if (dogLabel) dog.remove(dogLabel); dogLabel = new THREE.Group();
+  const collar = box(.38, .07, .2, lam(0xE5333D)); collar.position.set(0, .55, .27);
+  const ring = box(.05, .05, .02, lam(0xC9A227)); ring.position.set(0, .5, .38);
+  const c = document.createElement('canvas'); c.width = 160; c.height = 80; const x = c.getContext('2d');
+  x.fillStyle = '#F2C21B'; x.beginPath(); x.roundRect ? x.roundRect(4, 4, 152, 72, 26) : x.rect(4, 4, 152, 72); x.fill(); x.lineWidth = 6; x.strokeStyle = '#8A6A00'; x.stroke();
+  x.fillStyle = '#2B2118'; x.textAlign = 'center'; x.textBaseline = 'middle'; const nm = S.dogName || '룽지'; x.font = `bold ${nm.length > 3 ? 30 : 40}px Jua, sans-serif`; x.fillText(nm, 80, 42);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(.3, .15), new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.DoubleSide })); tag.position.set(0, .42, .395);
+  dogLabel.add(collar, ring, tag); dog.add(dogLabel);
+}
 
 // ── 가방 ──
 function bag3d() {
@@ -2832,7 +2852,7 @@ function burst(h, id) {
   }
 }
 let bubble = null, bubbleT = 0;
-function say(text) { window.__lastSay = text; if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = Math.min(6, Math.max(2.5, String(text).length * .13)); }
+function say(text) { window.__lastSay = text; if (magic && !/펑/.test(text)) return; if (bubble) girl.remove(bubble); bubble = makeLabel(text); bubble.position.set(0, 2.3, 0); girl.add(bubble); bubbleT = Math.min(6, Math.max(2.5, String(text).length * .13)); }
 
 // ── 손에 든 물건 ──
 let heldMesh = null, heldKey = null;
