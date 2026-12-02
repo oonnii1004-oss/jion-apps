@@ -474,7 +474,7 @@ function parent(tab) {
     <b>게임 시간</b><br>· 월드에서 논 시간만 세요. 5분 남으면 화면 위에 알려 주고, 끝나면 하던 미션까지 마친 뒤 1분 뒤 마무리돼요.<br>· 끝난 뒤에도 훈련장은 열려 있어요. '말하기로 시간 충전'을 켜 두면 훈련장에서 말한 문장만큼 시간이 늘어나요.<br>· '게임 규칙'에서 학기 중·방학을 평일/주말 따로 정하고, 오늘만 연장할 수 있어요. 방학 기간(시작일~끝일)을 넣으면 그 기간엔 방학 시간이 자동 적용돼요.<br><br>
     <b>책 진도 바꾸기</b><br>· '학습' 탭에서 지금 배우는 권을 바꾸면 그 권의 동사와 시제가 열려요. 교재 순서대로만 열려요.<br><br>
     <b>저장</b><br>· 이 기기 브라우저에 자동 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 '백업'에서 파일로 저장해 두세요.</div>`;
-  if (tab === 'data') body = `<div class="row" style="justify-content:flex-start"><button class="bk y" id="bk1">백업 파일 저장</button><label class="bk" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="bk2" accept=".json,application/json" style="display:none"></label><button class="bk r" id="reset">처음부터 다시 (초기화)</button></div>
+  if (tab === 'data') body = `<div class="row" style="justify-content:flex-start"><button class="bk y" id="bk1">백업 파일 저장</button><label class="bk" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="bk2" accept=".json,application/json" style="display:none"></label><button class="bk g" id="resetT">🔄 오늘만 처음부터</button><button class="bk r" id="reset">처음부터 다시 (전체 초기화)</button></div><p class="note">🔄 오늘만 처음부터: 오늘의 수업 체크인·훈련장·게임 시간·보너스만 다시 시작해요. 블록·동물·가방·진도는 그대로예요. (부모 확인용으로 건너뛴 날 되돌릴 때)</p>
     <p class="note" style="text-align:left">초기화하면 블록, 건물, 동물, 기록이 모두 지워져요. 먼저 백업 파일을 저장해 두세요.</p>
     <div class="h2" style="margin-top:14px">🔑 비밀번호 바꾸기</div><div class="row" style="justify-content:flex-start"><input type="text" id="np" inputmode="numeric" maxlength="4" placeholder="새 4자리" style="width:140px"><button class="bk" id="npb">바꾸기</button></div>`;
   openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">👪 부모 화면</div>
@@ -504,6 +504,11 @@ function parent(tab) {
   if ($('#npb')) $('#npb').onclick = () => { const p = $('#np').value; if (/^\d{4}$/.test(p)) { S.pin = p; save(); toast('바꿨어요'); } else toast('숫자 4자리'); };
   if ($('#bk1')) $('#bk1').onclick = () => { const b = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `지오월드_백업_${dkey()}.json`; document.body.appendChild(a); a.click(); a.remove(); };
   if ($('#bk2')) $('#bk2').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const o = JSON.parse(rd.result); if (!o || typeof o.blk !== 'object') throw 0; S = Object.assign(fresh(), o); save(); toast('불러왔어요!'); location.reload(); } catch (er) { toast('백업 파일이 아니에요'); } }; rd.readAsText(f); };
+  if ($('#resetT')) $('#resetT').onclick = () => {
+    openModal(`<div class="h2">오늘만 처음부터 할까요?</div><p>오늘의 수업 체크인, 훈련장, 게임 시간, 보너스가 처음 상태로 돌아가요.<br>블록·동물·가방·책 진도는 그대로예요.</p><div class="row"><button class="bk g" id="yesT">네, 오늘만 처음부터</button><button class="bk" id="noT">아니요</button></div>`);
+    $('#noT').onclick = () => parent('data');
+    $('#yesT').onclick = () => { const d = day(); ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d[k]); d.newStages = []; save(); location.reload(); };
+  };
   if ($('#reset')) $('#reset').onclick = () => {
     openModal(`<div class="h2">정말 처음부터 다시 할까요?</div><p>블록, 건물, 동물, 가방, 기록이 모두 지워지고 되돌릴 수 없어요.<br>책 진도와 비밀번호, 설정은 그대로 남아요.</p><div class="row"><button class="bk r" id="yes">네, 초기화</button><button class="bk" id="no">아니요</button></div>`);
     $('#no').onclick = () => parent('data');
