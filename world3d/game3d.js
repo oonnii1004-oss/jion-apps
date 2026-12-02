@@ -593,7 +593,7 @@ function action(sx, sy, hold) {
   if (!holdBlock && holding() !== 'shears' && dogHit && !(aniHit && aniHit.distance < dogHit.distance)) { const hf = holding(); if (hf && FOOD[hf] && worldOpen()) return feedDog(hf); return dogMenu(); }
   if (locked || !g.train.isDone()) { gateCheck(); return; }
   const dp = hitDrop(); if (dp) return pickDrop(dp);
-  if (holding() === 'snowball' || smParts.length || (mode === 'mine' && snowOn())) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy)) return; }
+  if (holding() === 'snowball' || smParts.length) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy, true)) return; }
   { const mk = hitMart(); if (mk) return martTap(mk); }
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
@@ -602,6 +602,8 @@ function action(sx, sy, hold) {
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
   pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false; window.__lastAct = { h: h && [h.x, h.y, h.z, h.id, h.n.join(''), +h.dist.toFixed(1)], held, mode };
+  if (snowOn() && h && (!held || held === 'shears' || held === 'stick') && snowAction(h, hold, sx, sy)) return;
+  if (snowOn() && h && held && B[held] && !(g.day().snowHint)) { g.day().snowHint = 1; g.save(); setTimeout(() => dogSay('눈덩이는 아래 칸에서 ⛏ 곡괭이를 고르고 하얀 땅을 톡! ❄️'), 600); }
   const ck = hitCrop() || (h && h.id === B.farmland && h.n[1] === 1 && S.crops3d[h.x + ',' + (h.y + 1) + ',' + h.z] ? h.x + ',' + (h.y + 1) + ',' + h.z : null);
   if (ck) { const [cx, cy, cz] = ck.split(',').map(Number); if (Math.hypot(cx + .5 - P_.pos.x, cz + .5 - P_.pos.z) > 6) return say('조금 더 가까이 가자!'); return tapCrop(ck); }
   if (h && h.dist <= 6.5) {
@@ -1598,7 +1600,7 @@ function tickRainSnow(dt) {
   tickSnowballs(dt);
 }
 // ❄️ 눈덩이: 눈 덮인 땅을 톡 → 모으기 · 들고 친구를 누르면 던지기 · 가까운 땅에 3개면 눈사람
-const snowOn = () => env().snow > .35;
+const snowOn = () => env().snow > .15;   // 땅이 하얗게 보이기 시작하면 바로 눈덩이를 모을 수 있어요
 const balls = [];
 function throwSnow(from, dir, who) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshLambertMaterial({ color: 0xFFFFFF })); m.position.copy(from); scene.add(m);
@@ -1647,24 +1649,27 @@ function tapSnowman(i, hold) {
   else return say(s_.nose && s_.arms ? '귀여운 눈사람이에요 ⛄' : `${s_.nose ? '' : '🥕 당근을 들고 누르면 코! '}${s_.arms ? '' : '🌿 나뭇가지를 들고 누르면 팔!'}`);
   if (s_.nose && s_.arms) { did('snowman'); hearts({ b: { pos: new THREE.Vector3(s_.x + .5, s_.y, s_.z + .5), h: 2 } }, 10); setTimeout(() => lifeMoment('snowman'), 1200); }
 }
-function snowAction(h, hold, sx, sy) {   // action()에서 먼저 불러요. 처리했으면 true
+function snowAction(h, hold, sx, sy, early) {   // action()에서 먼저 불러요. 처리했으면 true
   const held = holding(), smi = hitSnowman();
   if (smi != null) { tapSnowman(smi, hold); return true; }
+  const snowy = !!(snowOn() && h && h.dist <= 6.5 && h.n[1] === 1 && solid(h.id) && !MODELED.has(h.id) && h.id !== B.farmland && skyAt(h.x, h.y + 1, h.z) >= 15);
+  const gather = () => {
+    if ((S.inv.snowball || 0) >= 16) return say('눈덩이는 16개까지 들 수 있어요'), true;
+    g.give('snowball'); did('snowball'); g.save(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1, h.z + .5)); say(`눈덩이 +1 ❄️ (${S.inv.snowball})`); return true;
+  };
   if (held === 'snowball' && worldOpen()) {
     const target = hitVillager();
     const near = h && h.n[1] === 1 && h.dist <= 3.2 && !target && solid(h.id) && !get(h.x, h.y + 1, h.z) && !get(h.x, h.y + 2, h.z);
-    if (near) {
-      if ((S.inv.snowball || 0) < 3) return say('눈덩이가 3개 있어야 눈사람을 만들어요 ❄️'), true;
+    if (near && (S.inv.snowball || 0) >= 3) {
       S.inv.snowball -= 3; (S.snowmen = S.snowmen || []).push({ x: h.x, y: h.y + 1, z: h.z, r: Math.atan2(P_.pos.x - (h.x + .5), P_.pos.z - (h.z + .5)) }); g.save(); drawSnowmen(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1.5, h.z + .5));
       dogSay('눈사람이다! 당근 코랑 나뭇가지 팔을 달아 줘! ⛄'); return true;
     }
+    if (snowy && !target) return gather();   // 3개가 안 되면 땅을 톡 → 계속 모으기
+    if (near) return say('눈덩이가 3개 있어야 눈사람을 만들어요 ❄️'), true;
     S.inv.snowball--; paintHot(); swing();
     throwSnow(new THREE.Vector3(P_.pos.x, P_.pos.y + 1.4, P_.pos.z), ray.ray.direction.clone().add(new THREE.Vector3(0, .08, 0)).normalize(), 'jio'); return true;
   }
-  if (mode === 'mine' && !hold && snowOn() && h && h.dist <= 6.5 && h.n[1] === 1 && (h.id === B.grass || h.id === B.dirt || h.id === B.leaves) && skyAt(h.x, h.y + 1, h.z) >= 15) {
-    if ((S.inv.snowball || 0) >= 16) return say('눈덩이는 16개까지 들 수 있어요'), true;
-    g.give('snowball'); did('snowball'); g.save(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1, h.z + .5)); say(`눈덩이 +1 ❄️ (${S.inv.snowball})`); return true;
-  }
+  if (!early && snowy && (!held || held === 'shears' || held === 'stick')) return gather();   // ⛏ 곡괭이(빈손)로 눈 덮인 땅을 톡 (꾹 눌러도) → 눈덩이
   return false;
 }
 
@@ -2247,7 +2252,7 @@ const TIPS = [
   { id: 'sleep', t: '🌙 밤이에요! 침대를 누르면 "Good night!" 하고 아침이 돼요. 침대는 제작대에서 만들어요', when: () => isNight(), done: () => D_ID('sleep') },
   { id: 'fly', t: '🕊 점프 버튼을 빠르게 두 번 누르면 하늘을 날 수 있어요!', when: () => R().flyOn && (g.day().play || 0) > 150 && P_.ground && !inWater(), done: () => !!S.seen.fly },
   { id: 'raincoat', t: '🧥 비가 와요! 제작대에서 노란 양털 3개로 우비를 만들 수 있어요. 룽지 우비도 있어요', when: () => env().w === 'rain', done: () => S.inv.raincoat > 0 },
-  { id: 'snowball', t: '❄️ 눈 덮인 땅을 톡 누르면 눈덩이를 모아요! 들고 친구를 누르면 눈싸움, 가까운 땅에 3개면 눈사람', when: () => snowOn(), done: () => D_ID('snowball') },
+  { id: 'snowball', t: '❄️ ⛏ 곡괭이를 고르고 눈 덮인 땅을 톡 누르면 눈덩이를 모아요! 들고 친구를 누르면 눈싸움, 가까운 땅에 3개면 눈사람', when: () => snowOn(), done: () => D_ID('snowball') },
   { id: 'snowman', t: '⛄ 눈사람에 당근을 들고 누르면 코, 나뭇가지(제작대)를 들고 누르면 팔이 생겨요', when: () => (S.snowmen || []).some(s_ => !(s_.nose && s_.arms) && nearP(s_.x + .5, s_.z + .5, 7)), done: () => D_ID('snowman') },
   { id: 'shear', t: '✂ 제작대에서 철 2개로 가위를 만들어 양털을 깎아 봐요! 털은 3분 뒤 다시 자라요', when: () => !!nearAnimal(6, a => a.d.k === 'sheep'), done: () => D_ID('shear') },
   { id: 'mart', t: '🛒 지오 마트! 계산대의 Amy를 누르면 룽지가 영어로 장보기 목록을 말해요. 잘 듣고 선반에서 찾아요', when: () => nearP(62.5, 25, 8), done: () => D_ID('mart') },
