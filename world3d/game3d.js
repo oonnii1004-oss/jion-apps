@@ -379,7 +379,7 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); initStation(); testBanner();
+  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); initStation(); initCoats(); drawSnowmen(); testBanner();
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
@@ -575,6 +575,7 @@ function action(sx, sy, hold) {
   if (!holdBlock && ray.intersectObject(dog, true).length) { const hf = holding(); if (hf && FOOD[hf] && worldOpen()) return feedDog(hf); return dogMenu(); }
   if (locked || !g.train.isDone()) { gateCheck(); return; }
   const dp = hitDrop(); if (dp) return pickDrop(dp);
+  if (holding() === 'snowball' || smParts.length || (mode === 'mine' && snowOn())) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy)) return; }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
   const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
@@ -743,6 +744,9 @@ function tableMenu(h) {
     { id: 'rug', name: 'rug', need: { wool: 2 }, give: () => g.give('rug', 1) },
     { id: 'dogbed', name: 'dog bed', need: { wool: 3, wood: 1 }, give: () => g.give('dogbed', 1) },
     { id: 'clock', name: 'clock', need: { gold: 2, glass: 1 }, give: () => g.give('clock', 1) },
+    { id: 'raincoat', name: '🧥 우비', need: { wool_y: 3 }, give: () => g.give('raincoat', 1) },
+    { id: 'dogcoat', name: '🐶 룽지 우비', need: { wool_y: 2 }, give: () => g.give('dogcoat', 1) },
+    { id: 'stick', name: '나뭇가지 ×4', need: { wood: 1 }, give: () => g.give('stick', 4) },
     ...[['wool_r', 'beetroot'], ['wool_o', 'carrot'], ['wool_y', 'pumpkin'], ['wool_g', 'seeds'], ['wool_b', 'water_bucket']].map(([w, dye]) => ({ id: w, name: `${g.ITEMS[w]} ×4`, need: { wool: 4, [dye]: 1 }, give: () => { g.give(w, 4); if (dye === 'water_bucket') g.give('bucket', 1); } })),
     { id: 'bread', name: '빵', need: { wheat: 3 }, give: () => g.give('bread', 1) },
     { id: 'cookie', name: '쿠키 ×4', need: { wheat: 2, egg: 1 }, give: () => g.give('cookie', 4) },
@@ -1174,8 +1178,8 @@ function recipeBook() {
 }
 
 // ───────── 만들기 연출: 재료가 날아가고 → 반짝/연기 → 완성품이 툭 튀어나와 줍기 ─────────
-const SENT = { baked_potato: 'The potato is baked.', fried_egg: 'The egg is fried.', bread: 'The bread is baked.', cookie: 'The cookies are baked.', cake: 'The cake is baked.', pumpkin_pie: 'The pie is baked.', apple_pie: 'The pie is baked.', pancake: 'The pancakes are cooked.', omelet: 'The omelet is cooked.', carrot_soup: 'The soup is cooked.', potato_soup: 'The soup is cooked.', beet_soup: 'The soup is cooked.', pumpkin_soup: 'The soup is cooked.', salad: 'The salad is made.', melon_juice: 'The juice is made.', fence: 'The fence is made.', gate: 'The gate is made.', torch: 'The torches are made.', chair: 'The chair is made.', dtable: 'The table is made.', bookshelf: 'The bookshelf is made.', flowerpot: 'The flowerpot is made.', painting: 'The painting is made.', lamp: 'The lamp is made.', rug: 'The rug is made.', dogbed: 'The dog bed is made.', clock: 'The clock is made.', door: 'The door is made.', bed: 'The bed is made.', chest: 'The chest is made.', wool_r: 'The wool is dyed.', wool_o: 'The wool is dyed.', wool_y: 'The wool is dyed.', wool_g: 'The wool is dyed.', wool_b: 'The wool is dyed.', bucket: 'The bucket is made.', glass: 'The glass is made.', brick: 'The bricks are baked.' };
-const ENN = { chair: 'chair', dtable: 'table', bookshelf: 'bookshelf', flowerpot: 'flowerpot', painting: 'painting', lamp: 'lamp', rug: 'rug', dogbed: 'dog bed', clock: 'clock', flower: 'flower', heart: 'heart', emerald: 'emeralds', diamond: 'diamond', iron: 'iron', gold: 'gold', copper: 'copper', wood: 'wood', log: 'log', cobble: 'cobblestone', stone: 'stone', dirt: 'dirt', sand: 'sand', leaves: 'leaves', wheat: 'wheat', seeds: 'seeds', carrot: 'carrot', potato: 'potato', apple: 'apple', egg: 'egg', milk: 'milk', wool: 'wool', beetroot: 'beetroot', beet_seeds: 'beetroot seeds', pumpkin: 'pumpkin', pumpkin_seeds: 'pumpkin seeds', melon: 'melon', melon_seeds: 'melon seeds', water_bucket: 'water bucket', torch: 'torches', door: 'door', bed: 'bed', chest: 'chest', wool_r: 'red wool', wool_o: 'orange wool', wool_y: 'yellow wool', wool_g: 'green wool', wool_b: 'blue wool', fence: 'fence', gate: 'gate', bucket: 'bucket', glass: 'glass', brick: 'bricks', pick: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'hoe', sword: 'sword' };
+const SENT = { baked_potato: 'The potato is baked.', fried_egg: 'The egg is fried.', bread: 'The bread is baked.', cookie: 'The cookies are baked.', cake: 'The cake is baked.', pumpkin_pie: 'The pie is baked.', apple_pie: 'The pie is baked.', pancake: 'The pancakes are cooked.', omelet: 'The omelet is cooked.', carrot_soup: 'The soup is cooked.', potato_soup: 'The soup is cooked.', beet_soup: 'The soup is cooked.', pumpkin_soup: 'The soup is cooked.', salad: 'The salad is made.', melon_juice: 'The juice is made.', fence: 'The fence is made.', gate: 'The gate is made.', torch: 'The torches are made.', chair: 'The chair is made.', dtable: 'The table is made.', bookshelf: 'The bookshelf is made.', flowerpot: 'The flowerpot is made.', painting: 'The painting is made.', lamp: 'The lamp is made.', rug: 'The rug is made.', dogbed: 'The dog bed is made.', clock: 'The clock is made.', door: 'The door is made.', bed: 'The bed is made.', chest: 'The chest is made.', wool_r: 'The wool is dyed.', wool_o: 'The wool is dyed.', wool_y: 'The wool is dyed.', wool_g: 'The wool is dyed.', wool_b: 'The wool is dyed.', bucket: 'The bucket is made.', raincoat: 'The raincoat is made.', dogcoat: 'The raincoat is made.', stick: 'The sticks are made.', glass: 'The glass is made.', brick: 'The bricks are baked.' };
+const ENN = { raincoat: 'raincoat', dogcoat: 'raincoat', stick: 'sticks', snowball: 'snowballs', chair: 'chair', dtable: 'table', bookshelf: 'bookshelf', flowerpot: 'flowerpot', painting: 'painting', lamp: 'lamp', rug: 'rug', dogbed: 'dog bed', clock: 'clock', flower: 'flower', heart: 'heart', emerald: 'emeralds', diamond: 'diamond', iron: 'iron', gold: 'gold', copper: 'copper', wood: 'wood', log: 'log', cobble: 'cobblestone', stone: 'stone', dirt: 'dirt', sand: 'sand', leaves: 'leaves', wheat: 'wheat', seeds: 'seeds', carrot: 'carrot', potato: 'potato', apple: 'apple', egg: 'egg', milk: 'milk', wool: 'wool', beetroot: 'beetroot', beet_seeds: 'beetroot seeds', pumpkin: 'pumpkin', pumpkin_seeds: 'pumpkin seeds', melon: 'melon', melon_seeds: 'melon seeds', water_bucket: 'water bucket', torch: 'torches', door: 'door', bed: 'bed', chest: 'chest', wool_r: 'red wool', wool_o: 'orange wool', wool_y: 'yellow wool', wool_g: 'green wool', wool_b: 'blue wool', fence: 'fence', gate: 'gate', bucket: 'bucket', glass: 'glass', brick: 'bricks', pick: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'hoe', sword: 'sword' };
 const enOf = k => (RECIPES.find(r => r.id === k) || {}).en || ENN[k] || k;
 const texCache = {};
 function texOf(url) { if (texCache[url]) return texCache[url]; const t = new THREE.TextureLoader().load(url); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return texCache[url] = t; }
@@ -1501,6 +1505,106 @@ function lifeConvo(k) {
   });
 }
 
+// ───────── 🌧 우비 · ❄️ 눈놀이 ─────────
+LIFE.rain = { ko: '🌧 비', d: "Look! It's raining!", c: [["It's raining!", "Oh no, it's raining!"], ["It's raining. Let's put on our raincoats!", "It's raining. Where is my umbrella?"]] };
+LIFE.snow = { ko: '❄️ 눈', d: "It's snowing! Let's play!", c: [["It's snowing!", "I love snow!"], ["It's snowing! Let's make a snowman!", "I love snow! Let's play outside!"]] };
+LIFE.snowman = { ko: '⛄ 눈사람', d: 'Wow! What a cute snowman!', c: [["I made a snowman!", "It's so cute!"], ["I made a snowman with a carrot nose!", "Look! It has stick arms!"], ["The snowman is made!", "The snowman is made of snow!"]] };
+let coatG = null, dogCoatG = null, coatWas = false, shakeT = 5, shakeA = 0, rollT = 6, rollA = 0, rollSaid = false;
+function initCoats() {
+  const y = lam(0xF2C21B), yd = lam(0xD9A800);
+  coatG = new THREE.Group(); const b1 = box(.52, .5, .36, y); b1.position.y = 1.0; const b2 = box(.66, .4, .46, y); b2.position.y = .66; const zip = box(.04, .8, .02, yd); zip.position.set(0, .85, .19); const hood = box(.58, .32, .58, y); hood.position.set(0, 1.76, -.04);
+  coatG.add(b1, b2, zip, hood); coatG.visible = false; girl.add(coatG);
+  dogCoatG = new THREE.Group(); const d1 = box(.4, .22, .54, y); d1.position.y = .55; dogCoatG.add(d1); dogCoatG.visible = false; dog.add(dogCoatG);
+}
+function tickRainSnow(dt) {
+  if (!coatG) return;
+  const E_ = env(), raining = E_.w === 'rain', open = worldOpen();
+  coatG.visible = raining && S.inv.raincoat > 0; dogCoatG.visible = raining && S.inv.dogcoat > 0;
+  if (coatG.visible && !coatWas && open) { g.toast("🧥 우비를 입었어요! Let's put on our raincoats!"); }
+  coatWas = coatG.visible;
+  if (open && raining) lifeMoment('rain');
+  if (open && E_.w === 'snow') lifeMoment('snow');
+  // 🌧 우비 없는 룽지는 비를 맞으면 몸을 부르르
+  const covered = skyAt(Math.floor(D_.pos.x), Math.floor(D_.pos.y + 1), Math.floor(D_.pos.z)) < 15;
+  if (raining && !dogCoatG.visible && !covered && (shakeT -= dt) <= 0) { shakeT = 7 + Math.random() * 5; shakeA = .9; for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .05), new THREE.MeshBasicMaterial({ color: 0x7FB0F0 })); m.position.set(D_.pos.x, D_.pos.y + .5, D_.pos.z); m.userData.v = new THREE.Vector3((Math.random() - .5) * 4, 2 + Math.random() * 2, (Math.random() - .5) * 4); m.userData.life = .6; scene.add(m); parts.push(m); } }
+  if (shakeA > 0) { shakeA -= dt; dog.rotation.z = Math.sin(shakeA * 40) * .35 * Math.min(1, shakeA * 3); }
+  // ❄️ 룽지는 눈을 좋아해요: 쌓인 눈 위에서 데굴데굴
+  else if (E_.snow > .3 && !covered && open && D_.vel.x === 0 && D_.vel.z === 0 && (rollT -= dt) <= 0 && rollA <= 0) { rollT = 8 + Math.random() * 6; rollA = 1.2; if (!rollSaid) { rollSaid = true; dogSay('Rungji loves snow! ❄️ 데굴데굴~'); } }
+  if (rollA > 0) { rollA -= dt; dog.rotation.z = (1 - Math.max(0, rollA) / 1.2) * Math.PI * 2; if (Math.random() < .5) { const m = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, .07), new THREE.MeshBasicMaterial({ color: 0xFFFFFF })); m.position.set(D_.pos.x, D_.pos.y + .2, D_.pos.z); m.userData.v = new THREE.Vector3((Math.random() - .5) * 3, 2, (Math.random() - .5) * 3); m.userData.life = .5; scene.add(m); parts.push(m); } if (rollA <= 0) dog.rotation.z = 0; }
+  else if (shakeA <= 0) dog.rotation.z = 0;
+  tickSnowballs(dt);
+}
+// ❄️ 눈덩이: 눈 덮인 땅을 톡 → 모으기 · 들고 친구를 누르면 던지기 · 가까운 땅에 3개면 눈사람
+const snowOn = () => env().snow > .35;
+const balls = [];
+function throwSnow(from, dir, who) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshLambertMaterial({ color: 0xFFFFFF })); m.position.copy(from); scene.add(m);
+  balls.push({ m, v: dir.clone().multiplyScalar(16), who, t: 0 }); sfx('whoosh');
+}
+function snowPuff(p) { for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, .08), new THREE.MeshBasicMaterial({ color: 0xFFFFFF })); m.position.copy(p); m.userData.v = new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 3, (Math.random() - .5) * 4); m.userData.life = .5; scene.add(m); parts.push(m); } sfx('pop'); }
+function tickSnowballs(dt) {
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const B_ = balls[i]; B_.t += dt; B_.v.y -= 9 * dt; B_.m.position.addScaledVector(B_.v, dt); const p = B_.m.position; let hit = null;
+    if (B_.who === 'jio') { for (const a of villagers) if (Math.hypot(a.b.pos.x - p.x, a.b.pos.z - p.z) < .55 && p.y > a.b.pos.y && p.y < a.b.pos.y + 2) { hit = a; break; } }
+    else if (Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z) < .5 && p.y > P_.pos.y && p.y < P_.pos.y + 1.9) hit = 'jio';
+    if (hit || solid(get(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) || B_.t > 3) {
+      snowPuff(p); scene.remove(B_.m); balls.splice(i, 1);
+      if (hit === 'jio') { say('앗 차가워! ❄️😆'); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,.55);z-index:4;pointer-events:none;transition:opacity .6s'; document.body.appendChild(f); setTimeout(() => f.style.opacity = '0', 80); setTimeout(() => f.remove(), 700); }
+      else if (hit) {
+        did('throw'); g.speak('Got you!'); say('Got you! ❄️'); hearts({ b: { pos: hit.b.pos, h: 2 } }, 4);
+        const isJ = hit.v.id === 'jenny'; setTimeout(() => { isJ ? (jspeak('My turn!'), jenBubble('My turn! ❄️')) : g.speak('My turn!');
+          const from = new THREE.Vector3(hit.b.pos.x, hit.b.pos.y + 1.4, hit.b.pos.z), to = new THREE.Vector3(P_.pos.x, P_.pos.y + 1.2, P_.pos.z), d = to.clone().sub(from), dist = d.length();
+          d.normalize(); d.y += dist * .018; throwSnow(from, d.normalize(), hit.v.id); }, 900);
+      }
+    }
+  }
+}
+// ⛄ 눈사람
+const smParts = []; let smG = null;
+function drawSnowmen() {
+  if (smG) { scene.remove(smG); smParts.length = 0; } smG = new THREE.Group(); scene.add(smG);
+  (S.snowmen || []).forEach((s_, i) => {
+    const w = lam(0xF8FBFF), bk = lam(0x222222), gp = new THREE.Group();
+    const b1 = box(.9, .8, .9, w); b1.position.y = .4; const b2 = box(.68, .6, .68, w); b2.position.y = 1.1; const b3 = box(.5, .48, .5, w); b3.position.y = 1.64;
+    const e1 = box(.07, .07, .02, bk), e2 = e1.clone(); e1.position.set(-.1, 1.7, .26); e2.position.set(.1, 1.7, .26);
+    gp.add(b1, b2, b3, e1, e2); [0, 1, 2].forEach(k => { const m = box(.05, .05, .02, bk); m.position.set(-.08 + k * .08, 1.52, .26); gp.add(m); }); [0, 1].forEach(k => { const m = box(.06, .06, .02, bk); m.position.set(0, 1.02 + k * .18, .35); gp.add(m); });
+    if (s_.nose) { const n = box(.07, .07, .26, lam(0xFF8A1F)); n.position.set(0, 1.62, .36); gp.add(n); }
+    if (s_.arms) [-1, 1].forEach(sd => { const a = box(.5, .05, .05, lam(0x6E4A22)); a.position.set(sd * .55, 1.2, 0); a.rotation.z = sd * .45; gp.add(a); });
+    gp.position.set(s_.x + .5, s_.y, s_.z + .5); gp.rotation.y = s_.r || 0; smG.add(gp);
+    gp.traverse(o => { if (o.isMesh) { o.userData.sm = i; smParts.push(o); } });
+  });
+}
+function hitSnowman() { const hs = ray.intersectObjects(smParts, false); return hs.length ? hs[0].object.userData.sm : null; }
+function tapSnowman(i, hold) {
+  const s_ = S.snowmen[i], held = holding();
+  if (Math.hypot(s_.x + .5 - P_.pos.x, s_.z + .5 - P_.pos.z) > 5) return say('조금 더 가까이 가자!');
+  if (hold && mode === 'mine') { S.snowmen.splice(i, 1); g.give('snowball', 3); if (s_.nose) g.give('carrot'); if (s_.arms) g.give('stick', 2); g.save(); drawSnowmen(); paintHot(); return say('눈사람을 치웠어요. 눈덩이 3개를 돌려받았어요'); }
+  if (held === 'carrot' && !s_.nose) { S.inv.carrot--; s_.nose = 1; g.save(); drawSnowmen(); paintHot(); sfx('pop'); say('당근 코! 🥕'); }
+  else if (held === 'stick' && !s_.arms) { if ((S.inv.stick || 0) < 2) return say('나뭇가지가 2개 필요해요 (제작대에서 만들어요)'); S.inv.stick -= 2; s_.arms = 1; g.save(); drawSnowmen(); paintHot(); sfx('pop'); say('나뭇가지 팔! 🌿'); }
+  else return say(s_.nose && s_.arms ? '귀여운 눈사람이에요 ⛄' : `${s_.nose ? '' : '🥕 당근을 들고 누르면 코! '}${s_.arms ? '' : '🌿 나뭇가지를 들고 누르면 팔!'}`);
+  if (s_.nose && s_.arms) { did('snowman'); hearts({ b: { pos: new THREE.Vector3(s_.x + .5, s_.y, s_.z + .5), h: 2 } }, 10); setTimeout(() => lifeMoment('snowman'), 1200); }
+}
+function snowAction(h, hold, sx, sy) {   // action()에서 먼저 불러요. 처리했으면 true
+  const held = holding(), smi = hitSnowman();
+  if (smi != null) { tapSnowman(smi, hold); return true; }
+  if (held === 'snowball' && worldOpen()) {
+    const target = hitVillager();
+    const near = h && h.n[1] === 1 && h.dist <= 3.2 && !target && solid(h.id) && !get(h.x, h.y + 1, h.z) && !get(h.x, h.y + 2, h.z);
+    if (near) {
+      if ((S.inv.snowball || 0) < 3) return say('눈덩이가 3개 있어야 눈사람을 만들어요 ❄️'), true;
+      S.inv.snowball -= 3; (S.snowmen = S.snowmen || []).push({ x: h.x, y: h.y + 1, z: h.z, r: Math.atan2(P_.pos.x - (h.x + .5), P_.pos.z - (h.z + .5)) }); g.save(); drawSnowmen(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1.5, h.z + .5));
+      dogSay('눈사람이다! 당근 코랑 나뭇가지 팔을 달아 줘! ⛄'); return true;
+    }
+    S.inv.snowball--; paintHot(); swing();
+    throwSnow(new THREE.Vector3(P_.pos.x, P_.pos.y + 1.4, P_.pos.z), ray.ray.direction.clone().add(new THREE.Vector3(0, .08, 0)).normalize(), 'jio'); return true;
+  }
+  if (mode === 'mine' && !hold && snowOn() && h && h.dist <= 6.5 && h.n[1] === 1 && (h.id === B.grass || h.id === B.dirt || h.id === B.leaves) && skyAt(h.x, h.y + 1, h.z) >= 15) {
+    if ((S.inv.snowball || 0) >= 16) return say('눈덩이는 16개까지 들 수 있어요'), true;
+    g.give('snowball'); did('snowball'); g.save(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1, h.z + .5)); say(`눈덩이 +1 ❄️ (${S.inv.snowball})`); return true;
+  }
+  return false;
+}
+
 // ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
 const REGIONS = [
   { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null },
@@ -1570,7 +1674,7 @@ function testPanel() {
     <p class="note">재료·에메랄드는 없어도 있는 것처럼(99개) 진행돼요. 도구는 다이아, 시간 제한·체크인·훈련장 없음.</p>
     <div style="text-align:left;max-height:58vh;overflow:auto">
     ${row('🌙 시간', bt('t_dawn', '🌅 아침') + bt('t_day', '🌤 낮') + bt('t_dusk', '🌇 노을') + bt('t_night', '🌙 밤'))}
-    ${row('🌦 날씨', bt('w_sunny', '☀️ 맑음') + bt('w_cloudy', '☁️ 흐림') + bt('w_rain', '🌧 비') + bt('w_snow', '❄️ 눈') + bt('w_rainbow', '🌈 무지개'))}
+    ${row('🌦 날씨', bt('w_sunny', '☀️ 맑음') + bt('w_cloudy', '☁️ 흐림') + bt('w_rain', '🌧 비') + bt('w_snow', '❄️ 눈') + bt('w_rainbow', '🌈 무지개') + bt('w_pile', '❄️ 눈 쌓기'))}
     ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
     ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
     ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
@@ -1579,7 +1683,7 @@ function testPanel() {
   const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#tsOk').onclick = close;
   const A = {
     t_dawn: () => window.__w.setEnv(.03), t_day: () => window.__w.setEnv(.3), t_dusk: () => window.__w.setEnv(.73), t_night: () => window.__w.setEnv(.88),
-    w_sunny: () => { env().rainbow = 0; window.__w.setEnv(env().t, 'sunny'); }, w_cloudy: () => window.__w.setEnv(env().t, 'cloudy'), w_rain: () => window.__w.setEnv(env().t, 'rain'), w_snow: () => window.__w.setEnv(env().t, 'snow'), w_rainbow: () => { env().rainbow = 1; window.__w.setEnv(.1, 'sunny'); },
+    w_sunny: () => { env().rainbow = 0; window.__w.setEnv(env().t, 'sunny'); }, w_cloudy: () => window.__w.setEnv(env().t, 'cloudy'), w_rain: () => window.__w.setEnv(env().t, 'rain'), w_snow: () => window.__w.setEnv(env().t, 'snow'), w_pile: () => { env().snow = .85; window.__w.setEnv(env().t, 'snow'); }, w_rainbow: () => { env().rainbow = 1; window.__w.setEnv(.1, 'sunny'); },
     j_go: () => { jenUnlock(); P_.pos.set(JC.x + .5, groundY(JC.x, JC.z + 5) + .01, JC.z + 5.5); D_.pos.set(JC.x + 1.5, P_.pos.y, JC.z + 5.5); yaw = 0; },
     j_next: () => { jenUnlock(); jen().pd = Math.min(JSTAGE.length, (jen().pd || 1) + 1); jen().last = today(); jenCatchUp(); g.toast('제니가 다음 단계를 지어요. 마을에 가면 눈앞에서 지어요'); },
     j_all: () => { jenUnlock(); jen().pd = JSTAGE.length; jenCatchUp(); if (jenBuild) { jenBuild.slice(jen().prog).forEach(placeJ); jen().built++; jen().prog = 0; jenBuild = null; } jenDecor(); g.save(); },
@@ -1619,6 +1723,9 @@ const TIPS = [
   { id: 'cave', t: '⛰ 동굴 안은 어두워요. 횃불을 세우면서 들어가요 🔥', when: () => CAVE.entrance && nearP(CAVE.entrance[0] + .5, CAVE.entrance[2] + .5, 6), done: () => D_ID('torch') },
   { id: 'sleep', t: '🌙 밤이에요! 침대를 누르면 "Good night!" 하고 아침이 돼요. 침대는 제작대에서 만들어요', when: () => isNight(), done: () => D_ID('sleep') },
   { id: 'fly', t: '🕊 점프 버튼을 빠르게 두 번 누르면 하늘을 날 수 있어요!', when: () => R().flyOn && (g.day().play || 0) > 150 && P_.ground && !inWater(), done: () => !!S.seen.fly },
+  { id: 'raincoat', t: '🧥 비가 와요! 제작대에서 노란 양털 3개로 우비를 만들 수 있어요. 룽지 우비도 있어요', when: () => env().w === 'rain', done: () => S.inv.raincoat > 0 },
+  { id: 'snowball', t: '❄️ 눈 덮인 땅을 톡 누르면 눈덩이를 모아요! 들고 친구를 누르면 눈싸움, 가까운 땅에 3개면 눈사람', when: () => snowOn(), done: () => D_ID('snowball') },
+  { id: 'snowman', t: '⛄ 눈사람에 당근을 들고 누르면 코, 나뭇가지(제작대)를 들고 누르면 팔이 생겨요', when: () => (S.snowmen || []).some(s_ => !(s_.nose && s_.arms) && nearP(s_.x + .5, s_.z + .5, 7)), done: () => D_ID('snowman') },
   { id: 'station', t: '🚂 기차를 톡 누르면 세계 지도를 볼 수 있어요! 곧 새 지역으로 떠나요', when: () => nearP(20, 93, 9), done: () => D_ID('station') },
   { id: 'bp', t: '📐 설계도 버튼으로 집을 지어 봐요! 반투명 모양대로 블록을 쌓으면 돼요', when: () => (S.inv.wood || 0) + (S.inv.cobble || 0) + (S.inv.dirt || 0) >= 30 && !S.bp, done: () => D_ID('bp') || !!S.bp }
 ];
@@ -2531,7 +2638,7 @@ function chips() {
 }
 function paintHot() {
   const blocks = Object.keys(B).filter(k => !['air', 'bedrock', 'train', 'furnace', 'table', 'ore', 'gateo', 'doort', 'dooro', 'doorot'].includes(k) && S.inv[k] > 0);
-  const others = ['wheat', 'seeds', 'carrot', 'potato', 'beet_seeds', 'pumpkin_seeds', 'melon_seeds', 'bucket', 'water_bucket', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
+  const others = ['wheat', 'seeds', 'carrot', 'potato', 'beet_seeds', 'pumpkin_seeds', 'melon_seeds', 'bucket', 'water_bucket', 'snowball', 'stick', ...Object.keys(FOOD)].filter((k, i, a) => a.indexOf(k) === i && !B[k] && S.inv[k] > 0);
   const ks = (S.tools.hoe ? ['hoe'] : []).concat(others, blocks);
   if (!ks.includes(sel)) sel = ks[0] || null;
   $('#kM').textContent = mode === 'mine' ? '⛏' : '✋'; { const hb = holding(), pl = hb && B[hb] && !MODELED.has(B[hb]); $('#kJ').textContent = pl ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = pl ? '22px' : ''; } $('#kM').classList.toggle('on', mode === 'place');
@@ -2578,7 +2685,7 @@ function loop() {
   if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickLife(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickLife(dt); tickRainSnow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -2617,5 +2724,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
