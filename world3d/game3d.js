@@ -61,7 +61,8 @@ const ZONES = [
   { id: 'farm', name: '🌾 톰의 농장', x: 93, z: 58, r: 13 },
   { id: 'forest', name: '🪓 숲과 채석장', x: 19, z: 58, r: 12 },
   { id: 'lake', name: '🏞 호수', x: 58, z: 93, r: 12 },
-  { id: 'sun', name: '🌻 해바라기 마을', x: 92, z: 92, r: 13 }
+  { id: 'sun', name: '🌻 해바라기 마을', x: 92, z: 92, r: 13 },
+  { id: 'station', name: '🚂 지오역', x: 20, z: 92, r: 10 }
 ];
 const CAVE_HILL = { x: 99, z: 16 };
 const PATHS = ZONES.slice(1).map(zn => [CX, CZ, zn.x, zn.z]).concat([[CX, CZ, 88, 25]]);
@@ -172,6 +173,16 @@ function generate() {
   const e2 = walk(mids[0][0], mids[0][1], mids[0][2], mids[0][3] + Math.PI / 2, 34, null);
   const e3 = walk(mids[0][0], mids[0][1], mids[0][2], mids[0][3] - Math.PI / 2, 28, null);
   [e1, e2, e3].forEach(([x, y, z]) => { x = Math.floor(x); z = Math.floor(z); let fy = Math.floor(y); while (fy > 1 && !solid(get(x, fy - 1, z))) fy--; if (!get(x, fy, z)) { setRaw(x, fy, z, B.chest); CAVE.ends.push([x, fy, z]); } });
+  // 🚂 지오역 (남서쪽): 승강장 + 지붕 + 터널로 이어지는 선로
+  { const Y = BASE + 1, RZ = 92;
+    for (let x = 1; x <= 30; x++) { setRaw(x, BASE, RZ, B.cobble); for (let z = RZ - 1; z <= RZ + 1; z++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, z, 0); if (height(x, RZ) >= Y + 3) for (let z = RZ - 1; z <= RZ + 1; z++) setRaw(x, Y + 3, z, B.stone); }
+    for (let y = Y; y <= Y + 3; y++) { setRaw(9, y, RZ - 2, B.brick); setRaw(9, y, RZ + 2, B.brick); } for (let z = RZ - 2; z <= RZ + 2; z++) setRaw(9, Y + 3, z, B.brick);
+    for (let y = Y; y <= Y + 2; y++) for (let z = RZ - 1; z <= RZ + 1; z++) setRaw(0, y, z, B.bedrock);
+    for (let x = 13; x <= 27; x++) for (let z = 93; z <= 95; z++) setRaw(x, Y, z, B.cobble);
+    [[13, 93], [20, 93], [27, 93], [13, 95], [27, 95]].forEach(([x, z]) => { setRaw(x, Y + 1, z, B.fence); setRaw(x, Y + 2, z, B.fence); });
+    for (let x = 12; x <= 28; x++) for (let z = 93; z <= 96; z++) setRaw(x, Y + 3, z, B.wood);
+    for (let x = 14; x <= 26; x++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, 96, (y === Y + 1 && x % 4 === 0) ? B.glass : B.brick);
+  }
   // 저장된 변경 적용
   Object.entries(g.S.vox3d || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
@@ -368,7 +379,7 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); testBanner();
+  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); initStation(); testBanner();
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
@@ -564,6 +575,7 @@ function action(sx, sy, hold) {
   if (!holdBlock && ray.intersectObject(dog, true).length) { const hf = holding(); if (hf && FOOD[hf] && worldOpen()) return feedDog(hf); return dogMenu(); }
   if (locked || !g.train.isDone()) { gateCheck(); return; }
   const dp = hitDrop(); if (dp) return pickDrop(dp);
+  if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
   const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
@@ -1172,6 +1184,7 @@ function sfx(type) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain(); o.connect(gn); gn.connect(AC.destination);
     if (type === 'ding') { o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .12); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .7); }
+    else if (type === 'whistle') { o.type = 'square'; o.frequency.setValueAtTime(740, t); o.frequency.setValueAtTime(880, t + .25); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.07, t + .05); gn.gain.setValueAtTime(.07, t + .45); gn.gain.linearRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .72); }
     else if (type === 'owl') { o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(330, t + .35); o.frequency.setValueAtTime(420, t + .55); o.frequency.exponentialRampToValueAtTime(320, t + 1.05); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.18, t + .08); gn.gain.linearRampToValueAtTime(.001, t + .4); gn.gain.linearRampToValueAtTime(.18, t + .62); gn.gain.linearRampToValueAtTime(.001, t + 1.1); o.start(t); o.stop(t + 1.15); }
     else if (type === 'pop') { o.type = 'triangle'; o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(1100, t + .08); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .15); o.start(t); o.stop(t + .15); }
     else if (type === 'whoosh') { o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(700, t + .2); gn.gain.setValueAtTime(.08, t); gn.gain.exponentialRampToValueAtTime(.001, t + .25); o.start(t); o.stop(t + .25); }
@@ -1357,7 +1370,7 @@ function initVillage() {
   VILL.forEach(v => { const m = makeVillager(v); m.position.set(v.x, BASE + 1, v.z); scene.add(m); m.traverse(o => o.userData.vill = v.id);
     villagers.push({ v, m, b: { pos: new THREE.Vector3(v.x, BASE + 1.01, v.z), vel: new THREE.Vector3(), w: .28, h: 1.9, ground: false }, tgt: null, tt: Math.random() * 3 }); });
   // 지역 이름표 + 길 표지판
-  ZONES.forEach(zn => { if (zn.id === 'home' || zn.id === 'sun') return; const lab = makeLabel(zn.name); const y = (zn.id === 'lake' ? BASE + 3 : BASE + 6); lab.position.set(zn.x + .5, y, zn.z + .5); scene.add(lab); });
+  ZONES.forEach(zn => { if (zn.id === 'home' || zn.id === 'sun' || zn.id === 'station') return; const lab = makeLabel(zn.name); const y = (zn.id === 'lake' ? BASE + 3 : BASE + 6); lab.position.set(zn.x + .5, y, zn.z + .5); scene.add(lab); });
   ZONES.slice(1).forEach(zn => { const dx = zn.x - CX, dz = zn.z - CZ, d = Math.hypot(dx, dz), px = CX + dx / d * 16, pz = CZ + dz / d * 16; const lab = makeLabel(`➡ ${zn.name}`); lab.position.set(px + .5, height(Math.round(px), Math.round(pz)) + 2.4, pz + .5); scene.add(lab); });
 }
 // 매번 달라지는 부탁: 물건·개수·말투를 섞어서 외울 수 없게 (모든 조합 원어민 음성)
@@ -1423,6 +1436,63 @@ function talkVillager(a, again) {
 }
 
 
+
+// ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
+const REGIONS = [
+  { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null },
+  { id: 'sea', icon: '🌊', ko: '바다 섬', en: 'Sea Island', need: 'B-2' },
+  { id: 'forest', icon: '🌲', ko: '깊은 숲', en: 'Deep Forest', need: 'B-4' },
+  { id: 'snow', icon: '❄️', ko: '눈 산', en: 'Snowy Mountain', need: 'B-6' },
+  { id: 'desert', icon: '🏜', ko: '사막', en: 'Desert', need: 'B-8' },
+  { id: 'castle', icon: '🏰', ko: '성 마을', en: 'Castle Town', need: 'B-10' }
+];
+const trainParts = [], smoke = []; let trainG = null, smokeT = 0, whistled = false;
+function initStation() {
+  trainG = new THREE.Group(); const Y = BASE + 1, RZ = 92.5;
+  const iron = lam(0x8A8F96), tie = lam(0x6E4A22);
+  for (const dz of [-.28, .28]) { const r_ = box(30, .08, .08, iron); r_.position.set(16, Y + .06, RZ + dz); trainG.add(r_); }
+  for (let x = 1; x <= 30; x++) { const t = box(.2, .06, 1, tie); t.position.set(x + .5, Y + .02, RZ); trainG.add(t); }
+  const car = (x0, len, col, cab) => {
+    const g_ = new THREE.Group(), body = box(len, 1.05, 1.2, lam(col)); body.position.set(0, .82, 0); g_.add(body);
+    const roof = box(len + .1, .14, 1.3, lam(0x3A3A3A)); roof.position.y = 1.42; g_.add(roof);
+    for (let i = 0; i < Math.floor(len / .9); i++) for (const sd of [-.61, .61]) { const w = box(.45, .38, .02, lam(0xBFE3FF)); w.position.set(-len / 2 + .55 + i * .9, .95, sd); g_.add(w); }
+    for (const wx of [-len / 2 + .45, len / 2 - .45]) for (const sd of [-.55, .55]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(.26, .26, .12, 12), lam(0x222222)); wh.rotation.x = Math.PI / 2; wh.position.set(wx, .3, sd); g_.add(wh); }
+    if (cab) { const boiler = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, len * .55, 14), lam(0x2B2B2B)); boiler.rotation.z = Math.PI / 2; boiler.position.set(-len * .18, .95, 0); g_.add(boiler); const ch = new THREE.Mesh(new THREE.CylinderGeometry(.14, .2, .6, 10), lam(0x2B2B2B)); ch.position.set(-len * .32, 1.65, 0); g_.add(ch); g_.userData.chimney = new THREE.Vector3(x0 - len * .32, Y + 2, RZ); const front = box(.1, .5, .9, lam(0xFFE14D)); front.position.set(-len / 2 - .05, .7, 0); g_.add(front); }
+    g_.position.set(x0, Y, RZ); trainG.add(g_); g_.traverse(o => { if (o.isMesh) trainParts.push(o); }); return g_;
+  };
+  const loco = car(15.6, 3.2, 0xE5533D, true); trainG.userData.chimney = loco.userData.chimney;
+  car(19.3, 3, 0x3A8FD8); car(22.8, 3, 0xF2C21B);
+  scene.add(trainG);
+  const l1 = makeLabel('🚂 지오역 · Jio Station'); l1.position.set(20.5, Y + 4.6, 94.5); scene.add(l1);
+  const l2 = makeLabel('Coming soon! 🌊🌲❄️🏜🏰'); l2.position.set(20.5, Y + 3.4, 95.5); l2.scale.multiplyScalar(.8); scene.add(l2);
+}
+function tickStation(dt) {
+  if (!trainG) return; const near = Math.hypot(P_.pos.x - 20, P_.pos.z - 93) < 24;
+  if (near && !whistled) { whistled = true; sfx('whistle'); }
+  if (!near) { if (Math.hypot(P_.pos.x - 20, P_.pos.z - 93) > 40) whistled = false; }
+  if (near && (smokeT -= dt) <= 0) { smokeT = .5; const c = trainG.userData.chimney, m = box(.35, .35, .35, new THREE.MeshLambertMaterial({ color: 0xEEEEEE, transparent: true, opacity: .8 })); m.position.copy(c); m.userData.v = new THREE.Vector3((Math.random() - .5) * .4, 1.2, (Math.random() - .5) * .4); m.userData.life = 2.2; scene.add(m); smoke.push(m); }
+  for (let i = smoke.length - 1; i >= 0; i--) { const m = smoke[i]; m.position.addScaledVector(m.userData.v, dt); m.scale.multiplyScalar(1 + dt * .6); m.material.opacity = Math.max(0, m.userData.life / 2.2 * .8); if ((m.userData.life -= dt) <= 0) { scene.remove(m); m.geometry.dispose(); smoke.splice(i, 1); } }
+}
+function hitTrain() { return ray.intersectObjects(trainParts, false).length > 0; }
+function worldMap() {
+  did('station');
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🌍 세계 지도 · World Map</div>
+    <p class="note">🚂 지오역에서 기차를 타고 새 지역으로 떠나요. 지금은 구름에 가려져 있어요!</p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0">${REGIONS.map(r => {
+      const now = !r.need;
+      return `<div style="position:relative;border:4px solid #111;background:${now ? '#D8F5C8' : '#D9E4EE'};padding:8px 4px;text-align:center;min-height:120px">
+        <div style="font-size:42px;${now ? '' : 'filter:blur(3px) grayscale(.4);opacity:.75'}">${r.icon}</div>
+        <div style="font:400 18px Jua">${now ? r.ko : '❓❓'}</div>
+        <div style="font-size:14px;color:#555">${now ? '📍 지금 여기' : `☁️ ${r.need} 끝내면 열려요`}</div>
+        ${now ? '' : '<div style="position:absolute;top:2px;right:4px;font-size:22px">☁️</div>'}
+        ${now ? `<button class="bk" data-wm="${r.id}" style="min-height:30px;font-size:14px;padding:2px 8px">🔊 ${r.en}</button>` : ''}</div>`; }).join('')}</div>
+    <p class="note">새 지역마다 새 친구가 기다리고 있어요 ❓</p>
+    <div class="nav"><button class="bk" id="wmMap">◀ 초원 지도</button><button class="bk g" id="wmOk">확인 ▶</button></div>`);
+  const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#wmOk').onclick = close; $('#wmMap').onclick = () => mapMenu();
+  document.querySelectorAll('#box [data-wm]').forEach(b => b.onclick = () => g.speak(REGIONS.find(r => r.id === b.dataset.wm).en));
+  g.speak('Coming soon!');
+}
+
 // ───────── 🧪 부모 체험판 도구 ─────────
 function testBanner() {
   if (!g.TEST || $('#testBan')) return;
@@ -1485,6 +1555,7 @@ const TIPS = [
   { id: 'cave', t: '⛰ 동굴 안은 어두워요. 횃불을 세우면서 들어가요 🔥', when: () => CAVE.entrance && nearP(CAVE.entrance[0] + .5, CAVE.entrance[2] + .5, 6), done: () => D_ID('torch') },
   { id: 'sleep', t: '🌙 밤이에요! 침대를 누르면 "Good night!" 하고 아침이 돼요. 침대는 제작대에서 만들어요', when: () => isNight(), done: () => D_ID('sleep') },
   { id: 'fly', t: '🕊 점프 버튼을 빠르게 두 번 누르면 하늘을 날 수 있어요!', when: () => R().flyOn && (g.day().play || 0) > 150 && P_.ground && !inWater(), done: () => !!S.seen.fly },
+  { id: 'station', t: '🚂 기차를 톡 누르면 세계 지도를 볼 수 있어요! 곧 새 지역으로 떠나요', when: () => nearP(20, 93, 9), done: () => D_ID('station') },
   { id: 'bp', t: '📐 설계도 버튼으로 집을 지어 봐요! 반투명 모양대로 블록을 쌓으면 돼요', when: () => (S.inv.wood || 0) + (S.inv.cobble || 0) + (S.inv.dirt || 0) >= 30 && !S.bp, done: () => D_ID('bp') || !!S.bp }
 ];
 let tipCur = null, tipT = 0, tipCool = 8, tipAway = 0;
@@ -2252,7 +2323,7 @@ function mapMenu() {
   x2.beginPath(); x2.moveTo(P_.pos.x * P, P_.pos.z * P); x2.lineTo((P_.pos.x - Math.sin(yaw) * 5) * P, (P_.pos.z - Math.cos(yaw) * 5) * P); x2.strokeStyle = '#E5533D'; x2.lineWidth = 3; x2.stroke();
   x2.font = 'bold 13px Jua, sans-serif'; x2.lineWidth = 4; x2.strokeStyle = '#fff'; x2.strokeText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11); x2.fillStyle = '#E5533D'; x2.fillText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11);
   const dests = ZONES.map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
-  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗺 지오월드 지도</div>
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗺 지오월드 지도</div><div class="row"><button class="bk b" id="wmGo">🌍 세계 지도 보기</button></div>
     <img src="${cv.toDataURL()}" style="width:100%;max-width:420px;border:4px solid #111;image-rendering:pixelated;display:block;margin:0 auto">
     <p class="note">빨간 점이 지오예요. 가고 싶은 곳을 누르면 ${g.esc(S.dogName)}가 앞장서서 길을 안내해요 🐶</p>
     <div class="row">${dests.map((d, i) => `<button class="bk ${S.guide && S.guide.name === d.name ? 'y' : ''}" data-gd="${i}" style="font-size:16px;min-height:44px;padding:4px 10px">${d.name}</button>`).join('')}</div>
@@ -2260,6 +2331,7 @@ function mapMenu() {
   document.querySelector('#box [data-c]').onclick = () => g.closeModal();
   document.querySelectorAll('#box [data-gd]').forEach(b => b.onclick = () => { const d = dests[+b.dataset.gd]; if (d.lock) { const n = Math.max(0, R().sunHelp - cnt().help); return g.toast(`🔒 마을 사람 부탁을 ${n}번 더 들어주면 열려요!`); } S.guide = d; g.save(); g.closeModal(); hud(); dogSay(`${d.name}? 따라와! 멍!`); });
   if ($('#gdX')) $('#gdX').onclick = () => { S.guide = null; g.save(); g.closeModal(); hud(); };
+  if ($('#wmGo')) $('#wmGo').onclick = () => worldMap();
 }
 function guideText() { if (!S.guide) return ''; const d = Math.round(Math.hypot(S.guide.x - P_.pos.x, S.guide.z - P_.pos.z)); return `🐶 ${S.dogName}를 따라가요 → ${S.guide.name} (${d}걸음)`; }
 function tickGuide() {
@@ -2442,7 +2514,7 @@ function loop() {
   if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
-  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
+  tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen()) {
@@ -2481,5 +2553,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
