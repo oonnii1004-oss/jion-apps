@@ -82,13 +82,18 @@ function render() {
     $('#fu').onclick = () => send({ unlock: 1 }, '잠금 풀기를 보냈어요');
   }
   if (page === 2) {
+    const T17 = ['현재', '현재진행', '과거', '과거진행', '현재완료', '과거완료', 'will', 'be going to', 'would', 'may', 'might', 'can', 'could', 'must', 'have to', "don't have to", 'should'];
+    if (!window.PT) window.PT = new Set(String((st.rules || {}).pasT || '1').split(','));
+    const PT = window.PT;
     const R = st.rules || {}, n = (k, l, u) => `<label>${l}<span><input type="number" inputmode="numeric" data-k="${k}" value="${esc(R[k])}"> ${u}</span></label>`;
     $('#page').innerHTML = `<div class="card"><div class="h2">🏫 학기 중</div>${n('gameWk', '평일 게임 시간', '분')}${n('rechargeMax', '평일 보너스 최대', '분')}${n('gameWe', '주말 게임 시간', '분')}${n('rechargeMaxWe', '주말 보너스 최대', '분')}</div>
       <div class="card"><div class="h2">🏖 방학</div><label>시작일<input type="date" data-k="vacStart" value="${esc(R.vacStart || '')}"></label><label>끝일<input type="date" data-k="vacEnd" value="${esc(R.vacEnd || '')}"></label>
       ${n('gameVac', '방학 평일 게임 시간', '분')}${n('rechargeMaxVac', '방학 평일 보너스 최대', '분')}${n('gameVacWe', '방학 주말 게임 시간', '분')}${n('rechargeMaxVacWe', '방학 주말 보너스 최대', '분')}</div>
       <div class="card"><div class="h2">⭐ 보너스</div>${n('bonusN', '월드 영어 미션', '개마다 +5분')}<p class="note">0분 = 무제한</p></div>
+      <div class="card"><div class="h2">🔁 수동태 연습 시제</div><p class="note">여러 개 고를 수 있어요. 🎲 전체 = 상황에 맞게</p><div class="row" style="flex-wrap:wrap;gap:5px">${T17.map((t, i) => `<button class="bk ${PT.has('all') || PT.has(String(i + 1)) ? 'g' : ''}" data-pt="${i + 1}" style="font-size:14px;padding:4px 8px">${i + 1} ${t}</button>`).join('')}<button class="bk ${PT.has('all') ? 'y' : ''}" data-pt="all" style="font-size:14px;padding:4px 8px">🎲 전체</button></div></div>
       <div class="row"><button class="bk g" id="save" style="font-size:22px">💾 태블릿에 저장</button></div>`;
-    $('#save').onclick = () => { const rules = {}; document.querySelectorAll('[data-k]').forEach(e => { const k = e.dataset.k; if (e.type === 'date') rules[k] = e.value || ''; else { const v = Math.round(+e.value); if (!isNaN(v) && v >= 0) rules[k] = v; } }); send({ rules }, '설정을 보냈어요'); };
+    $('#save').onclick = () => { const rules = {}; document.querySelectorAll('[data-k]').forEach(e => { const k = e.dataset.k; if (e.type === 'date') rules[k] = e.value || ''; else { const v = Math.round(+e.value); if (!isNaN(v) && v >= 0) rules[k] = v; } }); rules.pasT = PT.has('all') ? 'all' : [...PT].sort((a, b) => a - b).join(',') || '1'; send({ rules }, '설정을 보냈어요'); };
+    document.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const t = b.dataset.pt; if (t === 'all') { if (PT.has('all')) { PT.clear(); PT.add('1'); } else { PT.clear(); PT.add('all'); } } else { PT.delete('all'); PT.has(t) ? PT.delete(t) : PT.add(t); if (!PT.size) PT.add(t); } render(); });
   }
   if (page === 3) {
     const canUndo = st.backupT && Date.now() - st.backupT < 7 * 864e5;

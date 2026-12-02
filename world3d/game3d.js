@@ -728,6 +728,7 @@ function recipeMenu(title, note, list, st, kind) {
   });
 }
 function furnaceMenu(h) {
+  lifeMoment('cookStart');
   const list = [
     { name: '구운 감자', img: g.img('baked_potato'), from: 'potato', to: 'baked_potato', id: 'baked_potato' },
     { name: '달걀 프라이', img: g.img('fried_egg'), from: 'egg', to: 'fried_egg', id: 'fried_egg' },
@@ -1146,7 +1147,7 @@ function discover(r) {
   return true;
 }
 let potAt = null;
-function potMenu(h) { potAt = h || potAt;
+function potMenu(h) { potAt = h || potAt; lifeMoment('cookStart');
   const put = {};
   const paint = () => {
     const sum = Object.values(put).reduce((a, b) => a + b, 0);
@@ -1467,7 +1468,7 @@ const LIFE = {
   bed: { ko: '🌙 잘 시간', d: "It's late. I'm sleepy.", c: [["It's time for bed.", "Good night, Rungji!"], ["It's time for bed. Let's go home!", "Good night, Rungji! See you tomorrow!"]] },
   bye: { ko: '👋 마무리', d: 'We have to go home soon.', c: [["Okay!", "See you tomorrow!"], ["Okay! I had so much fun today!", "See you tomorrow, Rungji!"]] }
 };
-const lifeLv = k => { const n = (S.life || {})[k] || 0; return n >= 6 && LIFE[k].c[2] ? 3 : n >= 3 ? 2 : 1; };
+const lifeLv = k => { const n = (S.life || {})[k] || 0; return n >= 3 && LIFE[k].c[1] ? 2 : 1; };
 let lifeQ = [], lifeCur = null, lifeT = 0, lifeEl = null, greetT = 3;
 function lifeMoment(k) {
   const d = g.day(); d.life = d.life || {};
@@ -1494,12 +1495,13 @@ function tickLife(dt) {
   lifeBubble().innerHTML = `🐶 🗣 <b>말해 볼까?</b>`; sfx('pop');
 }
 function lifeConvo(k) {
-  const L = LIFE[k], lv = lifeLv(k), cards = L.c[lv - 1];
+  const L = LIFE[k], lv = lifeLv(k), cards = L.c[lv - 1].slice();
+  if (L.pas) { const p = typeof L.pas === 'function' ? L.pas() : L.pas; cards.push(pasForm(pickTense(p.phase), p.s, p.pp)); }
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐶 ${g.esc(S.dogName)} · ${L.ko} <span style="font-size:16px">${'⭐'.repeat(lv)}</span></div>
     <div class="en" style="font-size:26px">"${g.esc(L.d)}"</div>
     <div class="row"><button class="bk" id="lHear">🔊 다시 듣기</button></div>
     <p class="note">🗣 대답을 하나 골라서 소리 내어 말해요</p>
-    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${cards.map((c, i) => `<button class="bk" data-lc="${i}" style="font:700 22px 'Gowun Dodum',sans-serif;min-width:260px">${g.esc(c)}</button>`).join('')}</div>`);
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${cards.map((c, i) => `<button class="bk ${L.pas && i === cards.length - 1 ? 'b' : ''}" data-lc="${i}" style="font:700 22px 'Gowun Dodum',sans-serif;min-width:260px">${L.pas && i === cards.length - 1 ? '🔁 ' : ''}${g.esc(c)}</button>`).join('')}</div>`);
   document.querySelector('#box [data-c]').onclick = () => g.closeModal();
   $('#lHear').onclick = () => dspeak(L.d);
   document.querySelectorAll('#box [data-lc]').forEach(b => b.onclick = () => {
@@ -1621,7 +1623,7 @@ function snowAction(h, hold, sx, sy) {   // action()에서 먼저 불러요. 처
 // ───────── ✂ 양털 깎기 ─────────
 // 가위를 들고 양을 누르면 양털 1~3개. 털 깎인 양은 맨몸이 되고 3분 뒤 다시 자라요 (마인크래프트처럼)
 const REGROW = 180000;
-LIFE.shear = { ko: '✂ 양털 깎기', d: 'Wow! Look at the sheep!', c: [["The sheep is sheared!", "I got some wool!"], ["The sheep is sheared! It looks so funny!", "I got some soft wool!"]] };
+LIFE.shear = { ko: '✂ 양털 깎기', d: 'Wow! Look at the sheep!', c: [["I got some wool!", "It looks so funny!"], ["I got some soft wool!", "The sheep looks so funny!"]] };
 function sheepLook(a) {
   if (a.d.k !== 'sheep') return;
   a.m.traverse(o => { const w = o.userData.woolBody; if (!w) return; const bald = !!a.d.sheared; o.material = bald ? w.skin : w.wool; o.scale.set(bald ? .8 : 1, bald ? .82 : 1, bald ? .9 : 1); });
@@ -1720,6 +1722,26 @@ function martCheckout() {
     });
   });
 }
+
+
+// 🔁 수동태 카드: 엄마가 고른 시제(부모설정·리모컨)로 만들어요. 🎲 전체 = 장면에 맞는 시제만 (전 · 하는 중 · 다 한 뒤)
+const PHASE_T = { before: [7, 8, 10, 11, 12, 13, 14, 15, 16, 17], during: [2], after: [1, 3, 5] };
+function pasForm(t, s_, pp) {
+  return [null, `${s_} is ${pp}.`, `${s_} is being ${pp}.`, `${s_} was ${pp}.`, `${s_} was being ${pp}.`, `${s_} has been ${pp}.`, `${s_} had been ${pp}.`, `${s_} will be ${pp}.`, `${s_} is going to be ${pp}.`, `${s_} would be ${pp}.`, `${s_} may be ${pp}.`, `${s_} might be ${pp}.`, `${s_} can be ${pp}.`, `${s_} could be ${pp}.`, `${s_} must be ${pp}.`, `${s_} has to be ${pp}.`, `${s_} doesn't have to be ${pp}.`, `${s_} should be ${pp}.`][t];
+}
+function pickTense(phase) {
+  const v = String(R().pasT || '1'), fit = PHASE_T[phase] || [1];
+  if (v === 'all') return g.shuf(fit)[0];
+  const set = v.split(',').map(Number).filter(n => n >= 1 && n <= 17); if (!set.length) return 1;
+  const ok = set.filter(t => fit.includes(t)); return g.shuf(ok.length ? ok : set)[0];
+}
+const JNOUN = ['The tent', 'The house', 'The pen', 'The garden', 'The well', 'The chicken house', 'The lamp post', 'The picnic table', 'The gate'];
+LIFE.cook.pas = { phase: 'after', s: 'The food', pp: 'cooked' };
+LIFE.snowman.pas = { phase: 'after', s: 'The snowman', pp: 'made' };
+LIFE.shear.pas = { phase: 'after', s: 'The sheep', pp: 'sheared' };
+LIFE.cookStart = { ko: '🍳 요리 시작', d: 'What are you going to make?', c: [["I'm going to cook!", "Let's cook something!"], ["I'm going to cook something yummy!", "Let's cook together!"]], pas: { phase: 'before', s: 'The food', pp: 'cooked' } };
+LIFE.jenBuild = { ko: '🔨 제니 집짓기', d: 'Look! Jenny is busy!', c: [["Wow, it's so cool!", "Jenny is working hard!"], ["Wow, it's so cool! I want one too!", "Jenny is working hard! Let's help her!"]], pas: () => ({ phase: 'during', s: JNOUN[Math.min(JNOUN.length - 1, (jen() && jen().built) || 0)], pp: 'built' }) };
+delete LIFE.cook.c[2]; LIFE.cook.c.length = 2; LIFE.snowman.c.length = 2;
 
 // ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
 const REGIONS = [
@@ -2201,7 +2223,7 @@ function tickJenny(a, dt) {
   const arm = a.m.userData.arm; arm.rotation.x *= .85;
   if (jenBuild && dp < 30 && !g.paused) {   // 🔨 짓는 중: 작업 자리로 가서 한 칸씩
     const st = JSTAGE[jen().built], sp = st.spot, dx = sp[0] - a.b.pos.x, dz = sp[1] - a.b.pos.z, d = Math.hypot(dx, dz);
-    if (jen().said !== jen().built && dp < 16 && st.en) { jen().said = jen().built; g.save(); jspeak(st.en); jenBubble(st.en); }
+    if (jen().said !== jen().built && dp < 16 && st.en) { jen().said = jen().built; g.save(); jspeak(st.en); jenBubble(st.en); setTimeout(() => lifeMoment('jenBuild'), 3500); }
     if (d > .5) { a.b.vel.x = dx / d * 1.6; a.b.vel.z = dz / d * 1.6; a.m.rotation.y = Math.atan2(dx, dz); jenStuck += dt; if (jenStuck > 5) { a.b.pos.set(sp[0], height(Math.floor(sp[0]), Math.floor(sp[1])) + 1.01, sp[1]); jenStuck = 0; } }
     else {
       a.b.vel.x = a.b.vel.z = 0; jenStuck = 0; jenT -= dt;
@@ -2842,5 +2864,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

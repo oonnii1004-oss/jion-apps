@@ -137,7 +137,8 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1 };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1' };
+const TENSES17 = ['현재', '현재진행', '과거', '과거진행', '현재완료', '과거완료', 'will', 'be going to', 'would', 'may', 'might', 'can', 'could', 'must', 'have to', "don't have to", 'should'];
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
 // ───────── 저장 ─────────
@@ -410,6 +411,8 @@ function parent(tab) {
   const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ...(api.sync ? [['remote', '📱 리모컨']] : []), ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
   if (tab === 'set') body = `${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk b" id="testGo">${TEST ? '↩ 지오 화면으로' : '🧪 체험판 열기'}</button><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button>${api.jenTest ? `<button class="bk" id="jenT">${api.jenTest(true) ? '✔ 🌻 제니 마을 열림' : '🌻 제니 마을 바로 열기 (확인용)'}</button>` : ''}</div>` : ''}<div class="set">
+    <div class="h2" style="font-size:19px;text-align:left">🔁 수동태 연습 시제</div><p class="note" style="text-align:left">생활영어에서 나오는 수동태 문장(요리·눈사람·양털·제니 집짓기)의 시제예요. 여러 개를 고를 수 있고, <b>전체</b>는 상황에 맞는 시제가 나와요.</p>
+    <div class="row" style="justify-content:flex-start;gap:5px;flex-wrap:wrap">${TENSES17.map((t, i) => { const sel = String(R_.pasT) === 'all' || String(R_.pasT).split(',').includes(String(i + 1)); return `<button class="bk ${sel ? 'g' : ''}" data-pt="${i + 1}" style="min-height:36px;font-size:14px;padding:2px 8px">${i + 1} ${t}</button>`; }).join('')}<button class="bk ${String(R_.pasT) === 'all' ? 'y' : ''}" data-pt="all" style="min-height:36px;font-size:14px;padding:2px 8px">🎲 전체 (상황에 맞게)</button></div>
     ${api.checkin ? `<div class="h2" style="font-size:19px;text-align:left">📚 수업 체크인</div>
     ${onoff('checkinOn', '훈련 전에 수업 체크인 (적기 미션 + 사진)')}
     <label>수업 있는 요일<span>${['일', '월', '화', '수', '목', '금', '토'].map((n, i) => `<label style="display:inline-flex;align-items:center;gap:2px;margin-left:6px;min-height:0;border:0;padding:0;background:none"><input type="checkbox" data-day="${i}" ${String(R_.classDays).includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</span></label>
@@ -501,6 +504,7 @@ function parent(tab) {
   const on = (id, f) => { const e = $(id); if (e) e.onchange = ev => { f(ev.target); save(); }; };
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
   if ($('#jenT')) $('#jenT').onclick = () => { if (api.jenTest(true)) return; api.jenTest(); toast('🌻 해바라기 마을을 열었어요. ✕를 누르면 룽지가 길을 안내해요'); parent('set'); };
+  box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const t = b.dataset.pt, cur = String(R().pasT); let v; if (t === 'all') v = cur === 'all' ? '1' : 'all'; else { const set = new Set(cur === 'all' ? [] : cur.split(',').filter(Boolean)); set.has(t) ? set.delete(t) : set.add(t); v = [...set].sort((a, b) => a - b).join(',') || t; } S.rules = Object.assign({}, S.rules, { pasT: v }); save(); parent('set'); });
   if ($('#testGo')) $('#testGo').onclick = () => { location.href = location.pathname + (TEST ? '' : '?test=1'); };
   if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
@@ -546,7 +550,7 @@ function gameLimit() {
   return base + (d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
 }
 
-const api = { TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 // 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
 function resetAllTest() { localStorage.removeItem(KEY); }
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }
