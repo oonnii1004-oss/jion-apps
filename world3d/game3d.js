@@ -6,7 +6,8 @@ const REGION = g.S.region || 'meadow', MEADOW = REGION === 'meadow';
 const VS = () => { if (MEADOW) return g.S.vox3d || (g.S.vox3d = {}); g.S.rvox = g.S.rvox || {}; return g.S.rvox[REGION] || (g.S.rvox[REGION] = {}); };
 
 // ───────── 블록 ─────────
-const SX = 112, SZ = 112, SY = 26, CH = 14;
+const SZ0 = 112, EXT = MEADOW && (g.TEST || !!g.R().playTown);   // 🎈 놀이 동네: 초원을 남쪽으로 넓혀요 (체험판 또는 부모 설정)
+const SX = 112, SZ = EXT ? 168 : SZ0, SY = 26, CH = 14;
 const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25, gate: 26, gateo: 27, torch: 28, bed: 29, chest: 30, door: 31, doort: 32, dooro: 33, doorot: 34, wool_r: 35, wool_o: 36, wool_y: 37, wool_g: 38, wool_b: 39, chair: 40, dtable: 41, bookshelf: 42, flowerpot: 43, painting: 44, lamp: 45, rug: 46, dogbed: 47, clock: 48, wflow: 49, wardrobe: 50, bugjar: 51 };
 const isWater = id => id === B.water || id === B.wflow;   // 💧 wflow = 흘러온 물
 const BN = Object.fromEntries(Object.entries(B).map(([k, v]) => [v, k]));
@@ -73,12 +74,15 @@ const segDist = (x, z, [ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, 
 const pathDist = (x, z) => Math.min(...PATHS.map(p => segDist(x, z, p)));
 const zonePathDist = (x, z) => Math.min(...PATHS.slice(0, ZONES.length - 1).map(p => segDist(x, z, p)));   // 동굴 길은 빼고
 const HCACHE = new Int16Array(SX * SZ).fill(-1);
+let H_NEW = false; const TOWN_ROAD = [58, 100, 58, 150];
 const height = (x, z) => {
   const ci = x + z * SX; if (x >= 0 && z >= 0 && x < SX && z < SZ && HCACHE[ci] >= 0) return HCACHE[ci];
   let k = 1; for (const zn of ZONES) k = Math.min(k, Math.max(0, Math.min(1, (Math.hypot(x - zn.x, z - zn.z) - zn.r) / 8)));
   k = Math.min(k, Math.max(0, Math.min(1, (pathDist(x, z) - 2) / 5)));
   const hills = 2.2 * Math.sin(x / 7) + 1.8 * Math.cos(z / 6) + 1.6 * Math.sin((x + z) / 11) + 2;
-  const edge = Math.max(0, 10 - Math.min(x, z, SX - 1 - x, SZ - 1 - z)) / 10;
+  const ext = H_NEW && z >= 104;   // 넓힌 땅은 새 가장자리 기준 + 놀이 동네·큰길은 평평하게
+  if (ext) { const ox = Math.max(36 - x, x - 80, 0), oz = Math.max(116 - z, z - 146, 0); k = Math.min(k, Math.max(0, Math.min(1, (Math.hypot(ox, oz) - 1) / 7)), Math.max(0, Math.min(1, (segDist(x, z, TOWN_ROAD) - 2) / 5))); }
+  const edge = Math.max(0, 10 - Math.min(x, z, SX - 1 - x, (ext ? SZ : SZ0) - 1 - z)) / 10;
   const bump = Math.max(0, 1 - Math.hypot(x - CAVE_HILL.x, z - CAVE_HILL.z) / 17);
   const h = Math.min(SY - 6, BASE + Math.round(Math.max(0, k * hills + edge * edge * 7 + bump * 8)));
   if (x >= 0 && z >= 0 && x < SX && z < SZ) HCACHE[ci] = h; return h;
@@ -90,7 +94,7 @@ const nearZone = (x, z, pad) => ZONES.some(zn => Math.hypot(x - zn.x, z - zn.z) 
 function generate() {
   if (!MEADOW) { try { genRegion(REGION); } catch (e) { console.error(e); g.S.region = null; g.save(); location.reload(); } return; }
   vox.fill(0); let s = 20261201; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
+  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ0; z++) {   // 원래 초원 (넓혀도 똑같이 만들어져요)
     const h = height(x, z);
     for (let y = 0; y <= h; y++) setRaw(x, y, z, y === 0 ? B.bedrock : y === h ? B.grass : y > h - 3 ? B.dirt : (r() < .03 ? [B.copper, B.iron, B.gold, B.diamond, B.emerald][Math.floor(r() * 5)] : B.stone));
     if (pathDist(x, z) < 1.3 && !nearZone(x, z, -3)) setRaw(x, h, z, B.dirt);   // 흙길
@@ -106,7 +110,7 @@ function generate() {
   const fz = zoneOf('forest'); let tries = 0, made = 0;
   while (made < 26 && tries++ < 400) { const a = r() * 6.283, d = 4 + r() * 9, x = Math.round(fz.x + Math.cos(a) * d), z = Math.round(fz.z + Math.sin(a) * d); if (x >= 17 && x <= 28 && z >= 50 && z <= 61) continue; if (get(x, height(x, z) + 1, z) || pathDist(x, z) < 3) continue; tree(x, z); made++; }
   tries = 0; made = 0;
-  while (made < 22 && tries++ < 600) { const x = 6 + Math.floor(r() * (SX - 12)), z = 6 + Math.floor(r() * (SZ - 12)); if (nearZone(x, z, 3) || pathDist(x, z) < 4 || Math.hypot(x - CAVE_HILL.x, z - CAVE_HILL.z) < 14 || get(x, height(x, z) + 1, z)) continue; tree(x, z); made++; }
+  while (made < 22 && tries++ < 600) { const x = 6 + Math.floor(r() * (SX - 12)), z = 6 + Math.floor(r() * (SZ0 - 12)); if (nearZone(x, z, 3) || pathDist(x, z) < 4 || Math.hypot(x - CAVE_HILL.x, z - CAVE_HILL.z) < 14 || get(x, height(x, z) + 1, z)) continue; tree(x, z); made++; }
   [[22, 24], [35, 22], [20, 37], [37, 38], [14, 28], [44, 30]].forEach(([x, z]) => tree(x + OX, z + OZ));   // 집터 주변 나무 (예전 자리)
   // ⛰ 채석장 (숲 서쪽): 풀을 걷어낸 돌산
   for (let x = 2; x <= 11; x++) for (let z = 50; z <= 70; z++) { const h = height(x, z); if (h > BASE + 1) { setRaw(x, h, z, B.stone); setRaw(x, h - 1, z, B.stone); setRaw(x, h - 2, z, B.stone); } }
@@ -187,7 +191,7 @@ function generate() {
     for (let x = 62; x <= 65; x++) { setRaw(x, Y, 23, B.wood); setRaw(x, Y, 27, B.wood); }
     setRaw(61, Y, 23, B.wood); setRaw(65, Y + 2, 25, B.torch);
   }
-  genFashion();
+  genFashion(); if (EXT) genExt();
   // 저장된 변경 적용
   Object.entries(VS()).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
@@ -379,7 +383,7 @@ function init() {
   { const PX = MEADOW ? S.px3d : (S.rpx || {})[REGION]; if (PX) P_.pos.set(PX[0], PX[1], PX[2]); }
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (MEADOW && !S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); drawSnowmen(); initMart(); initFashion(); initFreeButterflies(); jarNotice(); } else regionInit();
+  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); drawSnowmen(); initMart(); initFashion(); if (EXT) initPlayground(); initFreeButterflies(); jarNotice(); } else regionInit();
   initEnv(); initStation(); initCoats(); initSnowBtn(); testBanner();
   if (S.arrive) { const ar = regionOf(S.arrive); delete S.arrive; g.save(); setTimeout(() => { g.toast(`🚉 ${ar.icon} ${ar.ko}에 도착했어요!`); dogSay(MEADOW ? '집에 왔다! 🏡' : `${ar.ko}다! 신기한 게 가득해 ✨`); }, 1200); }
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
@@ -582,6 +586,7 @@ function action(sx, sy, hold) {
   if (holding() === 'snowball' || smParts.length) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy, true)) return; }
   { const mk = hitMart(); if (mk) return martTap(mk); }
   { const fs = MEADOW && hitFashion(); if (fs) return fashionTap(fs); }
+  { const pg = MEADOW && EXT && hitPG(); if (pg) return pgTap(pg); }
   if (!MEADOW) { const st = hitStudent(); if (st != null) return talkStudent(st); const bg = hitBug(); if (bg != null) return catchBug(bg); if (cauldron && ray.intersectObject(cauldron, true).length) return P_.pos.distanceTo(cauldron.position) > 5 ? say('마법 솥에 가까이 가자 🧪') : potionClass(); }
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
@@ -2195,7 +2200,7 @@ function regionInit() {
 }
 let sparkT = 0;
 function tickRegion(dt) {
-  tickFreeBf(dt); tickPotion(dt); tickOwl(dt);
+  tickPlayground(dt); tickFreeBf(dt); tickPotion(dt); tickOwl(dt);
   if (MEADOW) return;
   tickSchool(dt);
   if (lunaG) { lunaG.rotation.y = Math.atan2(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z); if (lunaG.userData.mark) lunaG.userData.mark.visible = !S.rungjiMagic || mg().prac !== today(); }
@@ -2731,6 +2736,134 @@ function letterBox() {
   document.querySelectorAll('#box [data-lt]').forEach(b => b.onclick = () => letterOpen(Ls[+b.dataset.lt], letterBox));
 }
 
+// ───────── 🎈 놀이 동네: 초원 남쪽으로 넓힌 땅 ─────────
+const TOWN = { id: 'town', name: '🎈 놀이 동네', x: 58, z: 131, r: 14 };
+function genExt() {
+  H_NEW = true; for (let x = 0; x < SX; x++) for (let z = 104; z < SZ; z++) HCACHE[x + z * SX] = -1;
+  let s2 = 20261203; const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+  for (let x = 0; x < SX; x++) for (let z = 104; z < SZ; z++) {
+    for (let y = 0; y < SY; y++) setRaw(x, y, z, 0);
+    const h = height(x, z);
+    for (let y = 0; y <= h; y++) setRaw(x, y, z, y === 0 ? B.bedrock : y === h ? B.grass : y > h - 3 ? B.dirt : (r2() < .03 ? [B.copper, B.iron, B.gold, B.diamond, B.emerald][Math.floor(r2() * 5)] : B.stone));
+    if (segDist(x, z, TOWN_ROAD) < 1.3 && h === BASE) setRaw(x, h, z, B.dirt);
+  }
+  for (let z = 100; z < 104; z++) for (let x = 57; x <= 59; x++) { const h = height(x, z); if (get(x, h, z) === B.grass) setRaw(x, h, z, B.dirt); }
+  let made = 0, tries = 0;
+  while (made < 14 && tries++ < 400) { const x = 6 + Math.floor(r2() * (SX - 12)), z = 108 + Math.floor(r2() * (SZ - 114)); if ((x > 32 && x < 84 && z > 112 && z < 150) || segDist(x, z, TOWN_ROAD) < 5) continue; if (get(x, height(x, z) + 1, z)) continue; tree(x, z); made++; }
+  // 광장 + 꽃밭 + 가로등
+  for (let x = 55; x <= 61; x++) for (let z = 117; z <= 121; z++) setRaw(x, BASE, z, (x + z) % 2 ? B.cobble : B.stone);
+  [[55, 117], [61, 117], [55, 121], [61, 121]].forEach(([x, z]) => { setRaw(x, BASE + 1, z, B.log); setRaw(x, BASE + 2, z, B.torch); });
+  genPlayground();
+}
+// ───────── 🛝 놀이터 (초원 집터 동남쪽) ─────────
+const PG = { id: 'playground', name: '🛝 놀이터', x: 48, z: 131, r: 9 };
+const POFF = new THREE.Vector3(-27, 0, 59);   // 놀이기구는 예전 설계 좌표 + 이만큼 (🎈 놀이 동네 안)
+const PG_EQ = {
+  slide: { ko: '미끄럼틀', en: "Let's go down the slide!", snow: "Let's go sledding!", wee: 'Wheee!' },
+  swing: { ko: '그네', en: 'Push me, please!', wee: 'Higher, higher!' },
+  seesaw: { ko: '시소', en: 'Up and down!', wee: 'Up and down!' },
+  gym: { ko: '정글짐', en: 'I can climb!', wee: 'I did it!' },
+  sand: { ko: '모래놀이', en: "Let's make a sandcastle!", wee: 'Ta-da!' }
+};
+function genPlayground() {   // 놀이 동네 땅 위에 (genExt가 이미 평평하게 골라 둔 곳)
+  for (let x = 47; x <= 53; x++) for (let z = 133; z <= 137; z++) setRaw(x, BASE, z, B.sand);   // 모래놀이터
+  for (let x = 40; x <= 56; x++) for (let z = 124; z <= 138; z++) { const edge = x === 40 || x === 56 || z === 124 || z === 138, gap = (x >= 46 && x <= 48) || (z >= 129 && z <= 131); if (edge && !gap) setRaw(x, BASE + 1, z, B.leaves); }
+}
+const pgParts = [];
+let pgSlide = null, pgSwing = [], pgSaw = null, pgGym = null, castleG = null, puddles = [];
+function initPlayground() {
+  const Y = BASE + 1, G_ = new THREE.Group(); G_.position.copy(POFF); scene.add(G_);
+  const M = c => lam(c), add = (m, x, y, z, eq) => { m.position.set(x, y, z); G_.add(m); if (eq) { m.userData.pg = eq; pgParts.push(m); } return m; };
+  // 🛝 미끄럼틀: 사다리(서쪽) → 발판 → 미끄럼(동쪽으로)
+  pgSlide = { top: new THREE.Vector3(70.5, Y + 2.15, 68).add(POFF), low: new THREE.Vector3(74.4, Y + .25, 68).add(POFF), lad: new THREE.Vector3(69.2, Y, 68).add(POFF) };
+  [[-.55, -.55], [.55, -.55], [-.55, .55], [.55, .55]].forEach(([a, b]) => add(box(.12, 2, .12, M(0x3F8FE0)), 70.5 + a, Y + 1, 68 + b, 'slide'));
+  add(box(1.3, .14, 1.3, M(0xFFD93D)), 70.5, Y + 2, 68, 'slide');
+  [-.45, .45].forEach(b => add(box(.08, 2.2, .08, M(0xE5333D)), 69.8, Y + 1.1, 68 + b, 'slide')); for (let i = 1; i < 5; i++) add(box(.08, .06, .9, M(0xE5333D)), 69.8, Y + i * .44, 68, 'slide');
+  const ramp = add(box(3.6, .1, 1.0, M(0xE5333D)), 72.6, Y + 1.1, 68, 'slide'); ramp.rotation.z = -Math.atan2(1.85, 3.3); [-.5, .5].forEach(b => { const r = add(box(3.6, .25, .06, M(0xFF8FB8)), 72.6, Y + 1.22, 68 + b, 'slide'); r.rotation.z = ramp.rotation.z; });
+  // 🎠 그네 두 개
+  [74.5, 78.5].forEach(x => [-1, 1].forEach(s => { const p = add(box(.12, 2.8, .12, M(0x8A5A2B)), x, Y + 1.4, 66.6 + s * .2, 'swing'); p.rotation.x = s * .18; }));
+  add(box(4.2, .14, .14, M(0x8A5A2B)), 76.5, Y + 2.75, 66.6, 'swing');
+  [75.6, 77.4].forEach((x, i) => { const piv = new THREE.Group(); piv.position.set(x, Y + 2.7, 66.6); [-.28, .28].forEach(dx => { const r = box(.03, 2.1, .03, M(0x555555)); r.position.set(dx, -1.05, 0); piv.add(r); }); const seat = box(.7, .08, .36, M(i ? 0x4CB84A : 0xFF8FB8)); seat.position.y = -2.1; piv.add(seat); piv.traverse(o => { if (o.isMesh) { o.userData.pg = 'swing'; pgParts.push(o); } }); G_.add(piv); pgSwing.push(piv); });
+  // ⚖️ 시소
+  add(box(.4, .5, .4, M(0x8A5A2B)), 80.5, Y + .25, 69.5, 'seesaw');
+  pgSaw = new THREE.Group(); pgSaw.position.set(80.5, Y + .55, 69.5); const plank = box(4, .12, .4, M(0xF0A030)); pgSaw.add(plank); [-1.8, 1.8].forEach(x => { const hd = box(.08, .3, .5, M(0xE5333D)); hd.position.set(x, .2, 0); pgSaw.add(hd); }); pgSaw.traverse(o => { if (o.isMesh) { o.userData.pg = 'seesaw'; pgParts.push(o); } }); G_.add(pgSaw);
+  // 🧗 정글짐 (2×2×2)
+  const gc = [0xE5333D, 0xFFD93D, 0x3F8FE0, 0x4CB84A]; let ci = 0;
+  for (let i = 0; i <= 2; i++) for (let j = 0; j <= 2; j++) { add(box(.08, 2.2, .08, M(gc[ci++ % 4])), 69.5 + i, Y + 1.1, 74.5 + j, 'gym'); }
+  for (let h = 1; h <= 2; h++) for (let i = 0; i <= 2; i++) { add(box(2.08, .07, .07, M(gc[(h + i) % 4])), 70.5, Y + h * 1.05, 74.5 + i, 'gym'); add(box(.07, .07, 2.08, M(gc[(h + i + 1) % 4])), 69.5 + i, Y + h * 1.05, 75.5, 'gym'); }
+  pgGym = new THREE.Vector3(70.5, Y + 2.15, 75.5).add(POFF);
+  // 🏖 모래놀이 (모래성은 남아요)
+  const sandHit = add(box(7, .1, 5, new THREE.MeshBasicMaterial({ visible: false })), 77.5, Y + .05, 76.5, 'sand');
+  castleG = new THREE.Group(); G_.add(castleG); drawCastles();
+  // 🌧 물웅덩이 (비 오는 날)
+  [[72.5, 71.5], [79.5, 73], [75.5, 70.2]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CircleGeometry(.7, 14), new THREE.MeshBasicMaterial({ color: 0x6FA8DC, transparent: true, opacity: .75 })); p.rotation.x = -Math.PI / 2; p.position.set(x, Y + .03, z); p.userData.pg = 'puddle'; G_.add(p); pgParts.push(p); puddles.push(p); });
+  const lab = makeLabel('🛝 놀이터 · Playground'); lab.position.set(48.5, Y + 4.2, 131); scene.add(lab);
+  const tl = makeLabel('🎈 놀이 동네 · Play Town'); tl.position.set(58.5, Y + 4.5, 119); scene.add(tl);
+  const rl = makeLabel('⬇ 🎈 놀이 동네 · Play Town'); rl.position.set(58.5, height(58, 103) + 2.6, 103.5); scene.add(rl);
+  const cl = makeLabel('🧸 키즈카페 · Coming soon!'); cl.position.set(69.5, Y + 3, 128); scene.add(cl);
+}
+function drawCastles() {
+  while (castleG.children.length) castleG.remove(castleG.children[0]);
+  const sm = lam(0xE8C878), dm = lam(0xC9A85A), Y = BASE + 1;
+  (S.castles || []).forEach(([x, z], i) => { const c = new THREE.Group(); const b = box(.6, .35, .6, sm); b.position.y = .17; c.add(b); [[-.24, -.24], [.24, -.24], [-.24, .24], [.24, .24]].forEach(([a, d]) => { const t = box(.16, .3, .16, dm); t.position.set(a, .45, d); c.add(t); }); const tw = box(.26, .34, .26, sm); tw.position.y = .52; c.add(tw); const fl = box(.02, .22, .02, lam(0x555555)); fl.position.y = .8; c.add(fl); const fg = box(.14, .08, .02, lam([0xE5333D, 0x3F8FE0, 0xFFD93D][i % 3])); fg.position.set(.07, .86, 0); c.add(fg); c.position.set(x, Y, z); castleG.add(c); });
+}
+function hitPG() { if (!pgParts.length) return null; const hs = ray.intersectObjects(pgParts, false); if (!hs.length) return null; const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; return hs[0].object.userData.pg; }
+// 놀이 (탈 동안은 지오를 자동으로 움직여요)
+let ride = null;
+const pgDay = () => { S.pg = S.pg || { d: '', done: {}, st: 0 }; if (S.pg.d !== today()) { S.pg.d = today(); S.pg.done = {}; S.pg.stamped = 0; } return S.pg; };
+const phaseNowPG = () => { const t = env().t; return isNight() ? 'night' : t < .42 ? 'am' : 'play'; };
+function pgTap(eq) {
+  if (ride) return;
+  if (eq === 'puddle') { if (env().w !== 'rain') return; if (Math.hypot(P_.pos.x - PG.x, P_.pos.z - PG.z) > 12) return say('놀이터로 가까이 가자!'); return splash(); }
+  if (Math.hypot(P_.pos.x - PG.x, P_.pos.z - PG.z) > 13) return say('놀이터로 가까이 가자! 🛝');
+  if (isNight()) return say('밤이에요. 놀이터는 내일 또 와요 🌙');
+  const E_ = PG_EQ[eq], line = eq === 'slide' && env().snow > .3 ? E_.snow : E_.en, d = pgDay();
+  const go = () => { g.closeModal(); startRide(eq); };
+  if (d.done[eq]) { g.speak(E_.wee); return startRide(eq); }
+  g.openModal(`<div class="h2">🛝 ${E_.ko}</div><div id="pgBox"></div>`);
+  g.sayBox($('#pgBox'), { en: line, ko: '', pron: '', id: 'pg' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { const dd = g.day(); dd.wMis = (dd.wMis || 0) + 1; checkBonus(); d.done[eq] = 1; dinc('pg'); g.save(); hud(); go(); } });
+}
+function splash() { sfx('pop'); g.wordSay('Splash!'); P_.vel.y = 5; for (let i = 0; i < 12; i++) { const p = new THREE.Vector3(P_.pos.x + (Math.random() - .5), P_.pos.y + .1, P_.pos.z + (Math.random() - .5)); puff(p, 'smoke'); } }
+function startRide(eq) {
+  const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), friend = false;
+  let T = 0, len = 0, f;
+  if (eq === 'slide') { const s = pgSlide, sled = env().snow > .3; let sm = null; if (sled) { sm = box(.7, .1, .45, lam(0xE5333D)); scene.add(sm); }
+    len = 3.4; f = t => { if (t < 1) { P_.pos.copy(s.lad).add(V(0, ease(t) * 2.15, 0)); yaw = -Math.PI / 2; } else if (t < 1.4) P_.pos.copy(s.top).add(V(-.6 + (t - 1) * 1.5, 0, 0)); else if (t < 2.6) { const k = (t - 1.4) / 1.2; P_.pos.lerpVectors(s.top, s.low, k); if (Math.random() < .3) puff(P_.pos, sled ? 'smoke' : 'spark'); } else P_.pos.copy(s.low).add(V((t - 2.6) * 1.2, -.24, 0));
+      if (sm) { sm.position.copy(P_.pos); sm.position.y += .05; sm.rotation.z = t > 1.4 && t < 2.6 ? -Math.atan2(1.85, 3.3) : 0; }
+      if (t > 1.6 && t < 3.3) { const k = Math.max(0, Math.min(1, (t - 2.0) / 1.2)); D_.pos.lerpVectors(s.top, s.low, k); D_.vel.set(0, 0, 0); } };
+    setTimeout(() => g.speak(sled ? 'Wheee!' : PG_EQ.slide.wee), 1500); ride = { f, len, end: () => { if (sm) scene.remove(sm); } }; }
+  if (eq === 'swing') { const piv = pgSwing[0]; len = 6; const pw = piv.getWorldPosition(new THREE.Vector3());
+    f = t => { const a = Math.sin(t * 2.6) * Math.min(.7, .2 + t * .15) * (t > 5 ? (6 - t) : 1); piv.rotation.x = a; const p = V(0, -2.05, 0).applyAxisAngle(V(1, 0, 0), a).add(pw); P_.pos.set(p.x, p.y - .55, p.z); yaw = Math.PI; girl.rotation.y = 0; D_.pos.set(pw.x + .2, BASE + 1.01, pw.z - 1.3); D_.vel.set(0, 0, 0); };
+    setTimeout(() => g.speak(PG_EQ.swing.wee), 2600); ride = { f, len, end: () => { piv.rotation.x = 0; } }; }
+  if (eq === 'seesaw') { len = 6; f = t => { const a = Math.sin(t * 2.4) * .28 * (t > 5 ? 6 - t : 1); pgSaw.rotation.z = a; pgSaw.updateMatrixWorld(); const L_ = pgSaw.localToWorld(V(-1.75, .15, 0)), R_ = pgSaw.localToWorld(V(1.75, .15, 0));
+      P_.pos.set(L_.x, L_.y - .05, L_.z); yaw = -Math.PI / 2; girl.rotation.y = Math.PI / 2;
+      D_.pos.set(R_.x, R_.y, R_.z); D_.vel.set(0, 0, 0); };
+    setTimeout(() => g.speak(PG_EQ.seesaw.wee), 1200); ride = { f, len, end: () => { pgSaw.rotation.z = 0; } }; }
+  if (eq === 'gym') { len = 3.6; const st = V(68.9, BASE + 1, 75.5).add(POFF); f = t => { if (t < 1.6) { const k = ease(t / 1.6); P_.pos.set(st.x + k * 1.6, st.y + k * 2.15, st.z); } else if (t < 3) { P_.pos.copy(pgGym); if (t > 2 && t < 2.1) for (let i = 0; i < 10; i++) puff(V(pgGym.x, pgGym.y + 1.6, pgGym.z), 'spark'); } else { const k = (t - 3) / .6; P_.pos.set(pgGym.x + 1.4 * k, pgGym.y - 2.15 * k * k, pgGym.z); } };
+    setTimeout(() => g.speak(PG_EQ.gym.wee), 2000); ride = { f, len }; }
+  if (eq === 'sand') { len = 2.2; const spot = V(Math.min(79.6 + POFF.x, Math.max(74.4 + POFF.x, P_.pos.x)), BASE + 1, Math.min(77.6 + POFF.z, Math.max(74.4 + POFF.z, P_.pos.z))); f = t => { if (Math.random() < .25) puff(V(spot.x, spot.y + .2, spot.z), 'smoke'); };
+    ride = { f, len, end: () => { const C = S.castles = S.castles || []; const cx = Math.floor(spot.x) + .5 - POFF.x, cz = Math.floor(spot.z) + .5 - POFF.z; if (!C.some(([a, b]) => Math.hypot(a - cx, b - cz) < .9)) { C.push([cx, cz]); if (C.length > 6) C.shift(); } g.save(); drawCastles(); g.speak(PG_EQ.sand.wee); for (let i = 0; i < 10; i++) puff(V(cx + POFF.x, BASE + 2, cz + POFF.z), 'spark'); } }; }
+  ride.T = 0; ride.eq = eq;
+}
+function tickRide(dt) {
+  if (!ride) return; ride.T += dt; P_.vel.set(0, 0, 0); ride.f(Math.min(ride.T, ride.len)); if (ride.eq === 'slide' || ride.eq === 'gym') girl.rotation.y = Math.PI / 2;
+  if (ride.T >= ride.len) { const r = ride; ride = null; if (r.end) r.end(); P_.pos.y += .02; pgStamp(); }
+}
+function pgStamp() {
+  const d = pgDay(); if (d.stamped || Object.keys(PG_EQ).some(k => !d.done[k])) return;
+  d.stamped = 1; S.pg.st = (S.pg.st || 0) + 1; const full = S.pg.st >= 7; if (full) { S.pg.st = 0; g.give('emerald', 5); g.give('diamond', 2); } g.save(); paintHot(); sfx('ding');
+  const n = full ? 7 : S.pg.st;
+  g.openModal(`<div class="h2">🎫 놀이터 도장!</div><p style="font:400 18px Jua">오늘 놀이기구 5가지를 다 탔어요!</p>
+    <div style="display:flex;gap:6px;justify-content:center;margin:8px 0">${Array.from({ length: 7 }, (_, i) => `<div style="width:42px;height:42px;border:3px solid #111;border-radius:50%;background:${i < n ? '#FFE14D' : '#fff'};font-size:24px;line-height:38px">${i < n ? '🛝' : ''}</div>`).join('')}</div>
+    ${full ? '<p style="font:400 20px Jua;color:#E0A800">🎁 도장 7개 완성! 에메랄드 5 + 다이아 2</p>' : `<p class="note">도장 7개를 모으면 선물이 있어요 (${n}/7)</p>`}
+    <div class="nav"><button class="bk g" id="psOk">좋아요 ▶</button></div>`);
+  $('#psOk').onclick = () => g.closeModal();
+}
+function tickPlayground(dt) {
+  if (!MEADOW || !EXT) return; tickRide(dt);
+  const rain = env().w === 'rain'; puddles.forEach(p => p.visible = rain);
+}
+
 // ───────── 👗 지오 꾸미기: 옷 · 머리 · 거울 ─────────
 const CCOL = { red: 0xE5333D, pink: 0xFF8FB8, yellow: 0xFFD93D, green: 0x4CB84A, blue: 0x3F8FE0, purple: 0xB06BD8, white: 0xF4F1EA, black: 0x2B2B2B };
 const CCOL_KO = { red: '빨강', pink: '분홍', yellow: '노랑', green: '초록', blue: '파랑', purple: '보라', white: '하양', black: '검정' };
@@ -3056,7 +3189,7 @@ function testPanel() {
     ${row('🌦 날씨', bt('w_sunny', '☀️ 맑음') + bt('w_cloudy', '☁️ 흐림') + bt('w_rain', '🌧 비') + bt('w_snow', '❄️ 눈') + bt('w_rainbow', '🌈 무지개') + bt('w_pile', '❄️ 눈 쌓기'))}
     ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
     ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
-    ${row('🛍 패션 거리', bt('f_go', '👗 패션 거리로 가기', 'g'))}
+    ${row('🛍 패션 거리 · 🎈 놀이 동네', bt('f_go', '👗 패션 거리로 가기', 'g') + (EXT ? bt('p_go', '🛝 놀이터로 가기', 'g') : ''))}
     ${row('🌍 지역 · 🔮 마법', bt('r_magic', '✨ 마법 마을로 바로 가기') + bt('r_home', '🌾 초원으로 바로 가기') + bt('r_lv', '🔮 마법 레벨 +1') + bt('r_spells', '📖 주문 모두 배우기') + bt('r_mana', '🔮 마나 채우기') + bt('r_bt', '🐞 마법 곤충 +5') + bt('r_cat', '🐛 애벌레 +1') + bt('r_day', '🫙 병 하루 지나기') + bt('r_pot', '🧪 물약 수업 다시') + bt('r_owl', '🦉 편지 다시 받기'))}
     ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
     ${row('✨ 룽지의 마법', bt('m_learn', S.rungjiMagic ? '✔ 룽지가 마법을 배웠어요 (끄기)' : '✨ 룽지 마법 배우기 (미리 보기)') + bt('m_now', '💬 지금 룽지가 말 걸기'))}
@@ -3066,6 +3199,7 @@ function testPanel() {
   const A = {
     t_dawn: () => window.__w.setEnv(.03), t_day: () => window.__w.setEnv(.3), t_dusk: () => window.__w.setEnv(.73), t_night: () => window.__w.setEnv(.88),
     w_sunny: () => { env().rainbow = 0; window.__w.setEnv(env().t, 'sunny'); }, w_cloudy: () => window.__w.setEnv(env().t, 'cloudy'), w_rain: () => window.__w.setEnv(env().t, 'rain'), w_snow: () => window.__w.setEnv(env().t, 'snow'), w_pile: () => { env().snow = .85; window.__w.setEnv(env().t, 'snow'); }, w_rainbow: () => { env().rainbow = 1; window.__w.setEnv(.1, 'sunny'); },
+    p_go: () => { if (!EXT) return; P_.pos.set(48.5, BASE + 1.01, 130.5); D_.pos.set(49.5, BASE + 1.01, 131.5); yaw = 0; },
     f_go: () => { P_.pos.set(27.5, BASE + 1.01, 27.5); D_.pos.set(28.5, BASE + 1.01, 28.5); yaw = 0; },
     j_go: () => { jenUnlock(); P_.pos.set(JC.x + .5, groundY(JC.x, JC.z + 5) + .01, JC.z + 5.5); D_.pos.set(JC.x + 1.5, P_.pos.y, JC.z + 5.5); yaw = 0; },
     j_next: () => { jenUnlock(); jen().pd = Math.min(JSTAGE.length, (jen().pd || 1) + 1); jen().last = today(); jenCatchUp(); g.toast('제니가 다음 단계를 지어요. 마을에 가면 눈앞에서 지어요'); },
@@ -3900,13 +4034,13 @@ function mapMenu() {
   for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) { let y = SY - 1; while (y > 0 && !get(x, y, z)) y--; const id = get(x, y, z); x2.fillStyle = TOPC[id] || '#C9A15E'; x2.fillRect(x * P, z * P, P, P); }
   x2.font = 'bold 15px Jua, sans-serif'; x2.textAlign = 'center'; x2.lineWidth = 4; x2.strokeStyle = '#fff';
   const txt = (t, x, z) => { x2.strokeText(t, x * P, z * P); x2.fillStyle = '#2B2118'; x2.fillText(t, x * P, z * P); };
-  ZONES.concat([FASHION]).forEach(zn => txt(zn.name, zn.x, zn.z - 2));
+  ZONES.concat(EXT ? [FASHION, TOWN] : [FASHION]).forEach(zn => txt(zn.name, zn.x, zn.z - 2));
   if (CAVE.entrance) txt('⛏ 동굴', CAVE.entrance[0], CAVE.entrance[2] - 2);
   villagers.forEach(a => txt(a.v.id === 'jenny' ? '👧' : '🧑', a.b.pos.x, a.b.pos.z + 1));
   x2.fillStyle = '#E5533D'; x2.beginPath(); x2.arc(P_.pos.x * P, P_.pos.z * P, 7, 0, 7); x2.fill(); x2.strokeStyle = '#111'; x2.lineWidth = 2; x2.stroke();
   x2.beginPath(); x2.moveTo(P_.pos.x * P, P_.pos.z * P); x2.lineTo((P_.pos.x - Math.sin(yaw) * 5) * P, (P_.pos.z - Math.cos(yaw) * 5) * P); x2.strokeStyle = '#E5533D'; x2.lineWidth = 3; x2.stroke();
   x2.font = 'bold 13px Jua, sans-serif'; x2.lineWidth = 4; x2.strokeStyle = '#fff'; x2.strokeText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11); x2.fillStyle = '#E5533D'; x2.fillText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11);
-  const dests = ZONES.concat([FASHION]).map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
+  const dests = ZONES.concat(EXT ? [FASHION, TOWN] : [FASHION]).map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗺 지오월드 지도</div><div class="row"><button class="bk b" id="wmGo">🌍 세계 지도 보기</button></div>
     <img src="${cv.toDataURL()}" style="width:100%;max-width:420px;border:4px solid #111;image-rendering:pixelated;display:block;margin:0 auto">
     <p class="note">빨간 점이 지오예요. 가고 싶은 곳을 누르면 ${g.esc(S.dogName)}가 앞장서서 길을 안내해요 🐶</p>
@@ -4192,5 +4326,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
