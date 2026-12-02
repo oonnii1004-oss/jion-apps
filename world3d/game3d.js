@@ -1494,7 +1494,8 @@ function lifeBubble() {
   return lifeEl;
 }
 function hideLife() { lifeCur = null; if (lifeEl) lifeEl.style.display = 'none'; }
-let lifeMark = null, magic = null, lastWork = -1e9;
+let lifeMark = null, magic = null, lastWork = -1e9, lastTalkEnd = -1e9;
+{ const cm = g.closeModal; g.closeModal = (...a) => { lastTalkEnd = performance.now(); return cm(...a); }; }
 function tickLife(dt) {
   if (!worldOpen()) { if (lifeCur) { lifeCur = null; endMagic(false); dogBubbleT = .1; } return; }
   if ((greetT -= dt) <= 0 && greetT > -1) { greetT = -5; lifeMoment('greet'); }
@@ -1511,7 +1512,8 @@ function tickLife(dt) {
   if (g.paused || !lifeQ.length) return;
   { const lim = R().dogTalk, d = g.day(); d.life = d.life || {};   // 🐶 룽지가 먼저 거는 대화: 부모가 정한 하루 횟수만 (0 = 끄기)
     if (lim <= 0 || (d.dogTalkN || 0) >= lim) { lifeQ.forEach(k => d.life[k] = 1); lifeQ.length = 0; g.save(); return; }
-    if (performance.now() - lastWork < 20000) return;   // 짓거나 캐는 중이면 기다렸다가
+    if (performance.now() - lastWork < 20000 || performance.now() - lastTalkEnd < 20000) return;   // 짓거나 캐는 중, 친구와 이야기한 직후엔 기다렸다가
+    if (jenA && (JF.mode === 'follow' || JF.mode === 'hide' || jenA.b.pos.distanceTo(P_.pos) < 8)) return;   // 제니와 노는 중엔 끼어들지 않아요
     d.dogTalkN = (d.dogTalkN || 0) + 1; g.save(); }
   lifeCur = lifeQ.shift(); lifeT = 0;
   const L = LIFE[lifeCur]; dogSay(`💬 ${L.d}  👆 톡!`, { life: true, stay: true }); dspeak(L.d); sfx('pop');
