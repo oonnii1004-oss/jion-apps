@@ -2557,15 +2557,15 @@ function tickPotion(dt) {
 // 🦉 부엉이 우편: 하루 첫 접속에 편지 한 통 · 미션 · 끝내면 선물
 const magicOpen = () => { const r = regionOf('magic'); return r.built && regionOpen(r); };
 const OWL_MS = [
-  { id: 'ladybug', n: 3, en: 'Please find three ladybugs today.', ko: '오늘 무당벌레 세 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_ladybug') },
-  { id: 'butterfly', n: 2, en: 'Please find two butterflies today.', ko: '오늘 나비 두 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_butterfly') },
-  { id: 'bee', n: 2, en: 'Please find two bees today.', ko: '오늘 벌 두 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_bee') },
-  { id: 'potion', n: 1, en: 'Please make a magic potion today.', ko: '오늘 마법 물약을 하나 만들어 줘.', ok: magicOpen, p: () => dc('potion') },
-  { id: 'train', n: 1, en: 'Please ride the tense train today.', ko: '오늘 시제 기차를 타 줘.', ok: () => true, p: () => dc('train') },
-  { id: 'wear', n: 1, en: 'Please wear something new today.', ko: '오늘 새 옷으로 갈아입어 줘.', ok: () => true, p: () => dc('wear') },
-  { id: 'hair', n: 1, en: 'Please try a new hairstyle today.', ko: '오늘 새 머리 모양을 해 봐.', ok: () => true, p: () => dc('hair') },
-  { id: 'cook', n: 1, en: 'Please cook something yummy today.', ko: '오늘 맛있는 요리를 하나 해 줘.', ok: () => true, p: () => dc('cook') },
-  { id: 'dog', n: 1, en: 'Please help Rungji today.', ko: '오늘 룽지의 부탁을 들어줘.', ok: () => true, p: () => (todayReq().q.done ? 1 : 0) }
+  { id: 'ladybug', ch: [['Please find', '찾아 줘'], ['three ladybugs', '무당벌레 세 마리를'], ['today.', '오늘']], n: 3, en: 'Please find three ladybugs today.', ko: '오늘 무당벌레 세 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_ladybug') },
+  { id: 'butterfly', ch: [['Please find', '찾아 줘'], ['two butterflies', '나비 두 마리를'], ['today.', '오늘']], n: 2, en: 'Please find two butterflies today.', ko: '오늘 나비 두 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_butterfly') },
+  { id: 'bee', ch: [['Please find', '찾아 줘'], ['two bees', '벌 두 마리를'], ['today.', '오늘']], n: 2, en: 'Please find two bees today.', ko: '오늘 벌 두 마리를 찾아 줘.', ok: magicOpen, p: () => dc('bug_bee') },
+  { id: 'potion', ch: [['Please make', '만들어 줘'], ['a magic potion', '마법 물약 하나를'], ['today.', '오늘']], n: 1, en: 'Please make a magic potion today.', ko: '오늘 마법 물약을 하나 만들어 줘.', ok: magicOpen, p: () => dc('potion') },
+  { id: 'train', ch: [['Please ride', '타 줘'], ['the tense train', '시제 기차를'], ['today.', '오늘']], n: 1, en: 'Please ride the tense train today.', ko: '오늘 시제 기차를 타 줘.', ok: () => true, p: () => dc('train') },
+  { id: 'wear', ch: [['Please wear', '입어 줘'], ['something new', '새로운 무언가를'], ['today.', '오늘']], n: 1, en: 'Please wear something new today.', ko: '오늘 새 옷으로 갈아입어 줘.', ok: () => true, p: () => dc('wear') },
+  { id: 'hair', ch: [['Please try', '해 봐'], ['a new hairstyle', '새 머리 모양을'], ['today.', '오늘']], n: 1, en: 'Please try a new hairstyle today.', ko: '오늘 새 머리 모양을 해 봐.', ok: () => true, p: () => dc('hair') },
+  { id: 'cook', ch: [['Please cook', '요리해 줘'], ['something yummy', '맛있는 무언가를'], ['today.', '오늘']], n: 1, en: 'Please cook something yummy today.', ko: '오늘 맛있는 요리를 하나 해 줘.', ok: () => true, p: () => dc('cook') },
+  { id: 'dog', ch: [['Please help', '도와줘'], ['Rungji', '룽지를'], ['today.', '오늘']], n: 1, en: 'Please help Rungji today.', ko: '오늘 룽지의 부탁을 들어줘.', ok: () => true, p: () => (todayReq().q.done ? 1 : 0) }
 ];
 const letterToday = () => (S.letters || []).find(l => l.d === today());
 const owlM = id => OWL_MS.find(m => m.id === id);
@@ -2608,18 +2608,19 @@ function letterText(L) { const m = owlM(L.id); return { en: m.en, ko: m.ko }; }
 function letterOpen(L, back) {
   if (!L) return; const m = owlM(L.id); let kor = false; const prog = Math.min(m.n, m.p()), isToday = L.d === today();
   const read = () => lspeak(`Dear Jio. ${m.en} Love, Luna.`);
+  const chunk = (e, k_, fs) => `<span data-ck="${g.esc(e)}" style="display:inline-block;vertical-align:top;cursor:pointer;margin:2px 3px;padding:${kor ? '2px 5px' : '0'};${kor ? 'border:2px dashed #C9A227;border-radius:6px;background:#FFFDF4;' : ''}text-align:center"><span style="font:700 ${fs}px 'Gowun Dodum'">${g.esc(e)}</span>${kor ? `<br><span style="font:400 15px Jua;color:#8A4A10">${k_}</span>` : ''}</span>`;
   const paint = () => {
     g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🦉 부엉이 편지 ${isToday ? '· 오늘' : '· ' + L.d.slice(5).replace('-', '/')}</div>
-      <div style="background:#FFF8E7;border:4px solid #C9A227;border-radius:8px;padding:14px 16px;text-align:left;max-width:440px;margin:0 auto;box-shadow:4px 4px 0 rgba(0,0,0,.2)">
-        <div style="font:700 22px 'Gowun Dodum'">Dear Jio,</div>
-        <div style="font:700 26px 'Gowun Dodum';margin:10px 0 10px 12px;line-height:1.35">${g.esc(m.en)}</div>
-        <div style="font:700 20px 'Gowun Dodum';text-align:right">Love, Luna 🦉</div>
-        ${kor ? `<div style="border-top:2px dashed #C9A227;margin-top:8px;padding-top:6px;font:400 17px Jua;color:#6A4A10">지오에게, ${m.ko} — 루나가</div>` : ''}</div>
-      <div class="row"><button class="bk y" id="ltHear">🔊 읽어 주기</button><button class="bk" id="ltKo">${kor ? '🙈 한국어 숨기기' : '🇰🇷 한국어로 보기'}</button></div>
+      <div style="background:#FFF8E7;border:4px solid #C9A227;border-radius:8px;padding:14px 16px;text-align:left;max-width:460px;margin:0 auto;box-shadow:4px 4px 0 rgba(0,0,0,.2)">
+        <div>${chunk('Dear Jio,', '지오에게', 22)}</div>
+        <div style="margin:10px 0 10px 12px;line-height:1.35">${m.ch.map(([e, k_]) => chunk(e, k_, 26)).join(' ')}</div>
+        <div style="text-align:right">${chunk('Love,', '사랑을 담아', 20)} ${chunk('Luna', '루나가', 20)} 🦉</div></div>
+      <p class="note" style="margin:4px">👆 덩어리를 톡 하면 그 부분만 들려줘요</p>
+      <div class="row"><button class="bk y" id="ltHear">🔊 읽어 주기</button><button class="bk" id="ltKo">${kor ? '🙈 직독직해 숨기기' : '🔍 직독직해'}</button></div>
       ${isToday ? `<p style="font:400 19px Jua">${L.done ? '✅ 미션 완료!' + (L.paid ? ' 선물도 받았어요 🎁' : ' 부엉이가 선물을 가져올 거예요 🎁') : `🎯 오늘의 미션 ${prog} / ${m.n}`}</p>` : `<p class="note">${L.done ? '✅ 완료한 미션' : '지난 편지'}</p>`}
       <div class="nav"><button class="bk" id="ltBox">◀ 📬 편지함</button><button class="bk g" id="ltOk">확인 ▶</button></div>`);
     document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#ltOk').onclick = () => back ? back() : g.closeModal();
-    $('#ltHear').onclick = read; $('#ltKo').onclick = () => { kor = !kor; paint(); }; $('#ltBox').onclick = () => letterBox();
+    $('#ltHear').onclick = read; document.querySelectorAll('#box [data-ck]').forEach(c => c.onclick = () => g.speak(c.dataset.ck.replace(/[.,]/g, ''))); $('#ltKo').onclick = () => { kor = !kor; paint(); }; $('#ltBox').onclick = () => letterBox();
   };
   paint(); if (isToday && !L.read) { L.read = 1; g.save(); } setTimeout(read, 300);
 }
