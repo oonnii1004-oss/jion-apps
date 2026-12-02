@@ -183,6 +183,15 @@ function generate() {
     for (let x = 12; x <= 28; x++) for (let z = 93; z <= 96; z++) setRaw(x, Y + 3, z, B.wood);
     for (let x = 14; x <= 26; x++) for (let y = Y; y <= Y + 2; y++) setRaw(x, y, 96, (y === Y + 1 && x % 4 === 0) ? B.glass : B.brick);
   }
+  // 🛒 지오 마트 (빵집 마을 남동쪽): 줄무늬 지붕 · 선반 2줄 · 계산대
+  { const Y = BASE + 1;
+    for (let x = 59; x <= 66; x++) for (let z = 22; z <= 28; z++) { setRaw(x, BASE, z, (x > 59 && x < 66 && z > 22 && z < 28) ? B.wood : B.cobble); for (let y = Y; y <= Y + 4; y++) setRaw(x, y, z, 0); }
+    for (let x = 59; x <= 66; x++) for (let z = 22; z <= 28; z++) for (let y = Y; y <= Y + 2; y++) if (x === 59 || x === 66 || z === 22 || z === 28) setRaw(x, y, z, B.brick);
+    for (let x = 58; x <= 67; x++) for (let z = 21; z <= 29; z++) setRaw(x, Y + 3, z, x % 2 ? B.wool_r : B.wool);
+    [24, 25].forEach(z => { setRaw(59, Y, z, 0); setRaw(59, Y + 1, z, 0); }); [22.9, 27].forEach(() => {}); setRaw(59, Y + 1, 23, B.glass); setRaw(59, Y + 1, 27, B.glass); setRaw(66, Y + 1, 25, B.glass);
+    for (let x = 62; x <= 65; x++) { setRaw(x, Y, 23, B.wood); setRaw(x, Y, 27, B.wood); }
+    setRaw(61, Y, 23, B.wood); setRaw(65, Y + 2, 25, B.torch);
+  }
   // 저장된 변경 적용
   Object.entries(g.S.vox3d || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
@@ -379,7 +388,7 @@ function init() {
   if (S.px3d) P_.pos.set(S.px3d[0], S.px3d[1], S.px3d[2]);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (!S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); initStation(); initCoats(); drawSnowmen(); testBanner();
+  initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); initEnv(); initStation(); initCoats(); drawSnowmen(); initMart(); testBanner();
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
   if (!S.fieldLoot) { S.fieldLoot = 1; S.chests = S.chests || {}; const fl = [{ emerald: 3, melon_seeds: 4, cookie: 4 }, { emerald: 3, iron: 3, apple: 5, torch: 4 }]; FIELD_CHESTS.forEach((p, i) => { S.chests[p.join(',')] = fl[i % 2]; }); g.save(); }
@@ -577,6 +586,7 @@ function action(sx, sy, hold) {
   if (locked || !g.train.isDone()) { gateCheck(); return; }
   const dp = hitDrop(); if (dp) return pickDrop(dp);
   if (holding() === 'snowball' || smParts.length || (mode === 'mine' && snowOn())) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy)) return; }
+  { const mk = hitMart(); if (mk) return martTap(mk); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
   const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
@@ -1631,6 +1641,86 @@ function tickRegrow(dt) {
   animals.forEach(a => { if (a.d.sheared && Date.now() - a.d.sheared > REGROW) { delete a.d.sheared; sheepLook(a); g.save(); if (a.b.pos.distanceTo(P_.pos) < 10) say('양털이 다시 자랐어요! 🐑'); } });
 }
 
+// ───────── 🛒 지오 마트 (빵집 마을) ─────────
+// 계산대의 Amy에게 가면 룽지가 영어로 장보기 목록을 말해요 → 선반에서 찾아 담기 → 계산대에서 "How much is it?" · "Here you are!"
+const MART_ITEMS = { milk: 'milk', egg: 'eggs', bread: 'bread', apple: 'apples', carrot: 'carrots', potato: 'potatoes', cookie: 'cookies', melon: 'melons' };
+const MART_LISTS = [['milk', 'egg'], ['apple', 'bread'], ['carrot', 'potato', 'milk'], ['egg', 'bread', 'apple'], ['cookie', 'milk'], ['potato', 'egg'], ['bread', 'milk', 'carrot'], ['apple', 'cookie', 'egg'], ['carrot', 'apple'], ['milk', 'bread', 'potato']];
+const NUMW = ['zero', 'one', 'two', 'three', 'four', 'five'];
+const listSentence = l => { const w = l.map(k => MART_ITEMS[k]); return 'We need ' + (w.length === 2 ? `${w[0]} and ${w[1]}` : `${w[0]}, ${w[1]}, and ${w[2]}`) + '.'; };
+const priceSentence = n => `It's ${NUMW[n]} emerald${n > 1 ? 's' : ''}.`;
+const mspeak = t => g.speak(t, false, 'amy_');
+const martDisp = [], martClerk = []; let amyG = null;
+function initMart() {
+  const Y = BASE + 1, put = (k, x, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62), new THREE.MeshBasicMaterial({ map: texOf(g.img(k)), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+    m.position.set(x, Y + 1.35, z); m.userData.mk = k; scene.add(m); martDisp.push(m);
+    const l = makeLabel(MART_ITEMS[k]); l.position.set(x, Y + .95, z); l.scale.multiplyScalar(.55); scene.add(l);
+  };
+  ['milk', 'egg', 'bread', 'apple'].forEach((k, i) => put(k, 62.5 + i, 23.5));
+  ['carrot', 'potato', 'cookie', 'melon'].forEach((k, i) => put(k, 62.5 + i, 27.5));
+  amyG = makeVillager({ robe: 0xE5533D, hat: 0x3A8FD8, ko: '🛒 계산원', name: 'Amy' }); amyG.position.set(60.5, Y, 23.6); amyG.rotation.y = Math.PI / 2; scene.add(amyG); amyG.traverse(o => { if (o.isMesh) martClerk.push(o); });
+  const lm = makeLabel('🛒 Jio Mart'); lm.position.set(62.5, Y + 4.4, 25); scene.add(lm);
+}
+function hitMart() {
+  const hs = ray.intersectObjects(martDisp.concat(martClerk), false); if (!hs.length) return null;
+  return hs[0].object.userData.mk || 'amy';
+}
+const martList = () => S.mart && S.mart.list != null ? MART_LISTS[S.mart.list] : null;
+function martText() { const l = martList(); if (!l) return ''; return '🛒 ' + l.map(k => `${MART_ITEMS[k]} ${S.mart.got.includes(k) ? '✅' : '⬜'}`).join(' · '); }
+function martTap(k) {
+  if (Math.hypot(P_.pos.x - 62.5, P_.pos.z - 25) > 7) return say('마트 안으로 들어가자! 🛒');
+  if (k === 'amy') return martClerkTalk();
+  const l = martList();
+  if (!l) return say('먼저 계산대의 Amy를 눌러서 장보기를 시작해요 🛒');
+  if (!l.includes(k)) { dspeak("We don't need that!"); return dogSay("We don't need that! 🙅"); }
+  if (S.mart.got.includes(k)) return say(`${MART_ITEMS[k]}은 벌써 담았어요 🛒`);
+  S.mart.got.push(k); g.save(); g.speak(MART_ITEMS[k]); sfx('pop'); say(`🛒 ${MART_ITEMS[k]} ✅`); hud();
+  if (S.mart.got.length === l.length) setTimeout(() => dogSay('다 찾았어! 계산대로 가자 🛒'), 700);
+}
+function martClerkTalk() {
+  const l = martList();
+  if (!l) {
+    let i; do { i = Math.floor(Math.random() * MART_LISTS.length); } while (S.martLast === i && MART_LISTS.length > 1);
+    S.mart = { list: i, got: [] }; S.martLast = i; g.save(); hud();
+    const sen = listSentence(MART_LISTS[i]); mspeak('Hello! Welcome to Jio Mart!'); setTimeout(() => dspeak(sen), 1800);
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🛒 Jio Mart</div>
+      <p style="font:400 18px Jua">Amy: "Hello! Welcome to Jio Mart!"</p>
+      <p>🐶 ${g.esc(S.dogName)}가 장보기 목록을 말해요. 잘 듣고 선반에서 찾아 담아요!</p>
+      <div class="en" style="font-size:26px">"${g.esc(sen)}"</div>
+      <div class="row"><button class="bk" id="mHear">🔊 다시 듣기</button><button class="bk y" id="mHint">💡 그림 힌트</button></div><div id="mPics"></div>
+      <div class="nav"><button class="bk g" id="mGo">🛒 장보기 시작!</button></div>`);
+    document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#mGo').onclick = () => g.closeModal(); $('#mHear').onclick = () => dspeak(sen);
+    $('#mHint').onclick = () => { $('#mPics').innerHTML = `<div class="row">${MART_LISTS[i].map(k => `<img src="${g.img(k)}" style="width:48px;height:48px;image-rendering:pixelated;border:3px solid #111;background:#fff">`).join('')}</div>`; };
+    return;
+  }
+  if (S.mart.got.length < l.length) {
+    const sen = listSentence(l); dspeak(sen);
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🛒 아직 다 못 찾았어요 (${S.mart.got.length}/${l.length})</div><div class="en" style="font-size:24px">"${g.esc(sen)}"</div><p>${martText()}</p>
+      <div class="nav"><button class="bk" id="mHear">🔊 다시 듣기</button><button class="bk r" id="mQuit">장보기 그만</button><button class="bk g" id="mOk">계속 찾기 ▶</button></div>`);
+    document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#mOk').onclick = () => g.closeModal(); $('#mHear').onclick = () => dspeak(sen);
+    $('#mQuit').onclick = () => { S.mart = {}; g.save(); hud(); g.closeModal(); };
+    return;
+  }
+  martCheckout();
+}
+function martCheckout() {
+  const l = martList(), n = l.length, price = priceSentence(n);
+  const step = (title, line, en, then) => {
+    mspeak(line);
+    g.openModal(`<div class="h2">🛒 ${title}</div><p style="font:400 20px Jua">Amy: "${g.esc(line)}"</p><div id="mcBox"></div>`);
+    g.sayBox($('#mcBox'), { en, ko: '', pron: '', id: 'mart' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); hud(); then(); } });
+  };
+  step('계산하기', 'Did you find everything?', 'Yes! How much is it?', () => {
+    if ((S.inv.emerald || 0) < n) { mspeak(price); g.closeModal(); dspeak('Oh no! We need more emeralds.'); return dogSay(`에메랄드가 ${n}개 필요해! 마을 사람 부탁을 들어주고 다시 오자 💎`); }
+    step(`${n}💎`, price, 'Here you are!', () => {
+      S.inv.emerald -= n; l.forEach(k => g.give(k, k === 'egg' ? 3 : 2)); S.mart = {}; did('mart'); g.save(); paintHot(); hud();
+      mspeak('Thank you! Have a nice day!'); sfx('ding');
+      g.openModal(`<div class="h2">🛍 장보기 끝!</div><p style="font:400 20px Jua">Amy: "Thank you! Have a nice day!"</p><div class="row">${l.map(k => `<img src="${g.img(k)}" style="width:52px;height:52px;image-rendering:pixelated;border:3px solid #111;background:#fff">`).join('')}</div><p>🎒 가방에 쏙 들어갔어요 · 💎 -${n}</p><div class="nav"><button class="bk g" id="mEnd">확인 ▶</button></div>`);
+      $('#mEnd').onclick = () => { g.closeModal(); dogSay('장보기 성공! 🛒🐶'); };
+    });
+  });
+}
+
 // ───────── 🚂 지오역 · 🌍 세계 지도 (맛보기) ─────────
 const REGIONS = [
   { id: 'meadow', icon: '🌾', ko: '초원', en: 'Meadow', need: null },
@@ -1753,6 +1843,7 @@ const TIPS = [
   { id: 'snowball', t: '❄️ 눈 덮인 땅을 톡 누르면 눈덩이를 모아요! 들고 친구를 누르면 눈싸움, 가까운 땅에 3개면 눈사람', when: () => snowOn(), done: () => D_ID('snowball') },
   { id: 'snowman', t: '⛄ 눈사람에 당근을 들고 누르면 코, 나뭇가지(제작대)를 들고 누르면 팔이 생겨요', when: () => (S.snowmen || []).some(s_ => !(s_.nose && s_.arms) && nearP(s_.x + .5, s_.z + .5, 7)), done: () => D_ID('snowman') },
   { id: 'shear', t: '✂ 제작대에서 철 2개로 가위를 만들어 양털을 깎아 봐요! 털은 3분 뒤 다시 자라요', when: () => !!nearAnimal(6, a => a.d.k === 'sheep'), done: () => D_ID('shear') },
+  { id: 'mart', t: '🛒 지오 마트! 계산대의 Amy를 누르면 룽지가 영어로 장보기 목록을 말해요. 잘 듣고 선반에서 찾아요', when: () => nearP(62.5, 25, 8), done: () => D_ID('mart') },
   { id: 'station', t: '🚂 기차를 톡 누르면 세계 지도를 볼 수 있어요! 곧 새 지역으로 떠나요', when: () => nearP(20, 93, 9), done: () => D_ID('station') },
   { id: 'bp', t: '📐 설계도 버튼으로 집을 지어 봐요! 반투명 모양대로 블록을 쌓으면 돼요', when: () => (S.inv.wood || 0) + (S.inv.cobble || 0) + (S.inv.dirt || 0) >= 30 && !S.bp, done: () => D_ID('bp') || !!S.bp }
 ];
@@ -2646,7 +2737,7 @@ function goHome() { if (S.home3d && get(S.home3d[0], S.home3d[1], S.home3d[2]) =
 // ── HUD ──
 function hud() {
   const v = g.train.curVerb(), tr = g.train.state(), nSteps = g.train.steps().length;
-  $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `🌍 지오월드 · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
+  $('#hud').innerHTML = `<div id="quest">${worldOpen() ? `<div id="qReq" style="font-size:14px;color:#8A4A10">${g.esc(reqText())}</div>${S.bp ? `<div id="qBp" style="font-size:14px;color:#2468A0">${g.esc(bpText())}</div>` : ''}${martList() ? `<div style="font-size:14px;color:#B0302A">${g.esc(martText())}</div>` : ''}${S.guide ? `<div id="qGuide" style="font-size:14px;color:#3F8A2A">${g.esc(guideText())}</div>` : ''}` : ''}<b>${locked ? '🌅 오늘 모험 끝' : worldOpen() ? `🌍 지오월드 · ${envChip()}` : g.checkin.need() ? '📚 수업 체크인부터!' : '🏋 오늘의 훈련부터!'}</b> · ${locked ? '훈련장은 계속 열려 있어요' : worldOpen() ? `오늘의 동사 <b>${g.esc(v.base)}</b> · 나무·화로·광석·제작대를 눌러 영어 미션! 동물에게 먹이도 줘 봐요` : g.checkin.need() ? '수업 듣고 한 줄 적기 → 훈련장 → 월드' : `훈련 ${Math.min(tr.step, nSteps)}/${nSteps}단계 · 훈련을 끝내면 월드가 열려요`}</div>
     <span class="chip" id="cSay"></span><span class="chip" id="cPick"></span><span class="chip" id="cFood"></span><span class="chip" id="cTime" style="display:none"></span><span class="chip" id="cJar" style="display:none;transition:transform .2s"></span>
     <span class="chip">🔥 ${S.streak}</span><span class="chip">✏ ${S.wStreak || 0}</span>
     <div class="menu"><button class="bk g" data-m="home">🏠</button><button class="bk" data-m="train">🏋</button><button class="bk" data-m="bag">🎒</button><button class="bk y" data-m="book">📖</button><button class="bk" data-m="bp">📐</button><button class="bk g" data-m="map">🗺</button><button class="bk b" data-m="radio">📻</button>${g.TEST ? '<button class="bk b" data-m="test">🧪</button>' : ''}<button class="bk" data-m="parent">👪</button><a class="bk" href="../world/" style="text-decoration:none;display:inline-flex;align-items:center">2D</a></div>`;
@@ -2751,5 +2842,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
