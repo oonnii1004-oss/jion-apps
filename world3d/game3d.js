@@ -588,7 +588,7 @@ function action(sx, sy, hold) {
   { const fs = MEADOW && hitFashion(); if (fs) return fashionTap(fs); }
   { const pg = MEADOW && EXT && hitPG(); if (pg) return pgTap(pg); }
   if (hitDragon()) return dragonTap();
-  if (!MEADOW && REGION === 'magic') { const mp = hitMagicPlus(); if (mp) return magicPlusTap(mp); const yd = hitYard(); if (yd != null) return feedYard(yd); }
+  if (!MEADOW && REGION === 'magic') { const mp = hitMagicPlus(); if (mp) return magicPlusTap(mp); const kp = hitKeeper(); if (kp != null) return keeperTap(kp); const yd = hitYard(); if (yd != null) return feedYard(yd); }
   if (!MEADOW) { const th = hitTreasure(); if (th === 'board') return boardTap(); if (th === 'x') return digX(); }
   if (!MEADOW) { const st = hitStudent(); if (st != null) return talkStudent(st); const bg = hitBug(); if (bg != null) return catchBug(bg); if (cauldron && ray.intersectObject(cauldron, true).length) return P_.pos.distanceTo(cauldron.position) > 5 ? say('마법 솥에 가까이 가자 🧪') : potionClass(); }
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
@@ -1960,7 +1960,8 @@ function hMagic(x, z) {
   const k1 = Math.max(0, Math.min(1, (Math.hypot(x - 56, z - 58) - 30) / 12));
   const k2 = Math.max(0, Math.min(1, (segDist(x, z, [20, 92, 56, 62]) - 2) / 5));
   const k3 = Math.max(0, Math.min(1, (Math.hypot(x - 20, z - 93) - 11) / 6));
-  const k = Math.min(k1, k2, k3), edge = Math.max(0, 10 - Math.min(x, z, SX - 1 - x, SZ - 1 - z)) / 10;
+  const k4 = Math.max(0, Math.min(1, (hFlatShops(x, z) - 1) / 4));
+  const k = Math.min(k1, k2, k3, k4), edge = Math.max(0, 10 - Math.min(x, z, SX - 1 - x, SZ - 1 - z)) / 10;
   return Math.min(SY - 6, BASE + Math.round(Math.max(0, k * (2 * Math.sin(x / 6) + 2 * Math.cos(z / 7) + 2.5) + edge * edge * 7)));
 }
 const MAGIC_CHEST = [66, BASE + 1, 50];
@@ -1991,7 +1992,7 @@ function genRegion(r) {
   setRaw(53, Y, 44, B.lamp); setRaw(59, Y, 44, B.lamp);
   // 🏠 마을 집들
   const hut = (x0, z0, wall, roof) => { for (let x = x0; x <= x0 + 4; x++) for (let z = z0; z <= z0 + 4; z++) { const hh = hf(x, z); for (let y = hh + 1; y <= hh + 3; y++) if (x === x0 || x === x0 + 4 || z === z0 || z === z0 + 4) setRaw(x, y, z, (x === x0 + 2 && z === z0 + 4 && y <= hh + 2) ? 0 : wall); setRaw(x, hh + 4, z, roof); } };
-  hut(34, 56, B.wool_y, B.wool_r); hut(74, 58, B.wool_g, B.wool_b); hut(38, 74, B.wool_b, B.wool_r); hut(70, 74, B.wool, B.wool_b);
+  hut(34, 56, B.wool_y, B.wool_r); hut(74, 58, B.wool_g, B.wool_b); hut(70, 74, B.wool, B.wool_b);
   // 🌳 마법 나무 · 💎 수정
   [[30, 44], [42, 34], [72, 36], [82, 48], [84, 70], [64, 84], [44, 88], [28, 66], [80, 88], [36, 50], [90, 58], [48, 28]].forEach(([x, z], i) => {
     const hh = hf(x, z); for (let y = hh + 1; y <= hh + 4; y++) setRaw(x, y, z, B.log);
@@ -2003,7 +2004,7 @@ function genRegion(r) {
   setRaw(MAGIC_CHEST[0], MAGIC_CHEST[1], MAGIC_CHEST[2], B.chest);
   // 🔥 길가 횃불
   for (let t = .1; t < 1; t += .15) { const x = Math.round(20 + 36 * t) + 2, z = Math.round(92 - 30 * t) + 2; const hh = hf(x, z); if (!get(x, hh + 1, z)) setRaw(x, hh + 1, z, B.torch); }
-  genMagicPlus(hf); genTreasureWorld(hf);
+  genVillage(hf); genMagicPlus(hf); genTreasureWorld(hf);
   genStation(hf);
   const VSr = VS(); Object.entries(VSr).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); if (protAt(x, y, z)) { delete VSr[k]; return; } setRaw(x, y, z, v); });
 }
@@ -2219,7 +2220,7 @@ let sparkT = 0;
 function tickRegion(dt) {
   tickPlayground(dt); tickFreeBf(dt); if (MEADOW) tickDragon(dt); tickPotion(dt); tickOwl(dt);
   if (MEADOW) return;
-  tickSchool(dt); tickTreasure(dt); tickMagicPlus(dt);
+  tickSchool(dt); tickTreasure(dt); tickMagicPlus(dt); tickVillage(dt);
   if (lunaG) { lunaG.rotation.y = Math.atan2(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z); if (lunaG.userData.mark) lunaG.userData.mark.visible = !S.rungjiMagic || mg().prac !== today(); }
   if ((sparkT -= dt) <= 0) { sparkT = .25; puff(new THREE.Vector3(P_.pos.x + (Math.random() - .5) * 14, P_.pos.y + 1 + Math.random() * 3, P_.pos.z + (Math.random() - .5) * 14), 'spark'); }
 }
@@ -2293,7 +2294,7 @@ function schoolInit() {
     for (let d = 2; d < L; d += 2.5) [-1, 1].forEach(sd => { const x = ax + (bx - ax) * d / L + nx * sd * 1.9, z = az + (bz - az) * d / L + nz * sd * 1.9, h = hMagic(Math.floor(x), Math.floor(z)); if (get(Math.floor(x), h + 1, Math.floor(z))) return; const s = box(.12, .12, .12, starM); s.position.set(x, h + 1.15, z); grp.add(s); floaters.push({ o: s, k: 'twinkle', p: Math.random() * 6 }); }); });
   bugsInit(grp);   // 🐞 곤충들
   const dl = makeLabel('🚪 Magic School · 루나 선생님은 안에 있어요'); dl.position.set(56.5, Y + 3.7, 47); scene.add(dl);
-  friendsInit(); treasureInit(); magicPlusInit();
+  friendsInit(); treasureInit(); magicPlusInit(); villageInit();
 }
 function tickSchool(dt) {
   const t = performance.now() / 1000;
@@ -2895,25 +2896,112 @@ function tickTreasure(dt) {
 }
 
 // ───────── ✨ 마법 마을 ③: 🪄 상점 · 🦄 동물 마당 · 🌟 천문대 · 🧹 빗자루 · 🐉 아기 용 · 🏆 하우스 컵 + 마을 꾸미기 ─────────
-const SHOP_B = [41, 47, 41, 47], YARD_B = [18, 32, 28, 42], NEST = [66.5, 41.5], OBS = [56, BASE + 17, 41];
+const YARD_B = [18, 32, 28, 42], NEST = [66.5, 41.5], OBS = [80, BASE + 15, 38];
 function genMagicPlus(hf) {
   const Y = BASE + 1;
   const hut = (x0, z0, wall, roof) => { for (let x = x0; x <= x0 + 4; x++) for (let z = z0; z <= z0 + 4; z++) { const hh = hf(x, z); for (let y = hh + 1; y <= hh + 3; y++) if (x === x0 || x === x0 + 4 || z === z0 || z === z0 + 4) setRaw(x, y, z, (x === x0 + 2 && z === z0 + 4 && y <= hh + 2) ? 0 : wall); setRaw(x, hh + 4, z, roof); } };
   hut(86, 28, B.wool_y, B.wool_b); hut(90, 86, B.wool_g, B.wool_r);
-  // 🪄 지팡이 가게 (학교 서쪽)
-  { const [x0, x1, z0, z1] = SHOP_B; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { setRaw(x, BASE, z, B.wood); for (let y = Y; y <= Y + 3; y++) setRaw(x, y, z, (x === x0 || x === x1 || z === z0 || z === z1) ? (y === Y + 3 ? B.wool_b : B.wool) : 0); }
-    for (let x = x0 - 1; x <= x1 + 1; x++) for (let z = z0 - 1; z <= z1 + 1; z++) setRaw(x, Y + 4, z, (x + z) % 2 ? B.wool_b : B.wool_r);
-    for (let i = 0; i < 3; i++) for (let x = x0 + i; x <= x1 - i; x++) for (let z = z0 + i; z <= z1 - i; z++) setRaw(x, Y + 5 + i, z, B.wool_b);
-    setRaw(44, Y, 47, 0); setRaw(44, Y + 1, 47, 0); setRaw(42, Y + 1, 47, B.glass); setRaw(46, Y + 1, 47, B.glass);
-    for (let x = 42; x <= 46; x++) setRaw(x, Y, 42, B.bookshelf); setRaw(42, Y + 2, 45, B.lamp); setRaw(46, Y + 2, 45, B.lamp); }
   // 🦄 마법 동물 마당 (북서쪽): 울타리 + 풀밭
   { const [x0, x1, z0, z1] = YARD_B; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const h = hf(x, z); for (let y = h + 1; y < SY; y++) setRaw(x, y, z, 0); if (x === x0 || x === x1 || z === z0 || z === z1) { if (!(z === z1 && x >= 24 && x <= 26)) setRaw(x, h + 1, z, B.fence); } } }
   // 🥚 용의 둥지 (학교 동쪽)
   { const [nx, nz] = NEST, x = Math.floor(nx), z = Math.floor(nz), h = hf(x, z); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (dx || dz) setRaw(x + dx, h + 1, z + dz, B.log); }
-  // 🌟 천문대: 탑 꼭대기 위 발판
-  { const [ox, oy, oz] = OBS; for (let x = ox - 2; x <= ox + 2; x++) for (let z = oz - 2; z <= oz + 2; z++) { setRaw(x, oy - 1, z, B.wool_b); if (Math.abs(x - ox) === 2 || Math.abs(z - oz) === 2) setRaw(x, oy, z, B.fence); } }
 }
-function magicPlusProt() { return [{ k: 'wshop', ko: '지팡이 가게', b: [40, 48, 40, 48], y: [BASE, BASE + 9] }, { k: 'yard', ko: '동물 마당', b: YARD_B, y: [BASE, BASE + 6] }, { k: 'obs', ko: '천문대', b: [53, 59, 38, 44], y: [BASE + 14, BASE + 19] }, { k: 'huts5', ko: '마을 집', b: [86, 90, 28, 32], y: [BASE, BASE + 14] }, { k: 'huts6', ko: '마을 집', b: [90, 94, 86, 90], y: [BASE, BASE + 14] }]; }
+function magicPlusProt() { return [{ k: 'yard', ko: '동물 마당', b: YARD_B, y: [BASE, BASE + 6] }, { k: 'obs', ko: '하늘섬 천문대', b: [74, 86, 32, 44], y: [BASE + 9, BASE + 17] }, ...villageProt(), { k: 'huts5', ko: '마을 집', b: [86, 90, 28, 32], y: [BASE, BASE + 14] }, { k: 'huts6', ko: '마을 집', b: [90, 94, 86, 90], y: [BASE, BASE + 14] }]; }
+// ───────── 🏰 마법 마을 새 단장: 마법 거리 · 성 · 무지개 다리 · 하늘섬 · 버섯 숲 ─────────
+const MSHOPS = [
+  { k: 'wand', b: [25, 31, 73, 79], door: 's', wall: B.wool_b, roof: B.wool_r, tilt: 1, ko: "🪄 Oliver's Wand Shop" },
+  { k: 'candy', b: [31, 36, 86, 91], door: 'n', wall: B.wool, roof: B.wool_r, tilt: -1, ko: '🍭 Candy Shop', who: { robe: 0xFF6FA0, hat: 0xC0306A, name: 'Molly', en: 'Sweet, sweet candy! Coming soon!', voice: 'molly_' } },
+  { k: 'owl', b: [39, 45, 79, 85], door: 'n', wall: B.wool_y, roof: B.wool_g, tilt: 1, ko: '🦉 Owl Shop', who: { robe: 0x8A5A2B, hat: 0x4A3018, name: 'Ben', en: 'Hoot hoot! Coming soon!', voice: 'ben_' } },
+  { k: 'potion', b: [34, 40, 66, 72], door: 's', wall: B.wool_g, roof: B.wool_b, tilt: -1, ko: '🧪 Potion Shop', who: { robe: 0x2E8A6A, hat: 0x1A4A3A, name: 'Ivy', en: 'Bubble, bubble! Coming soon!', voice: 'ivy_' } }
+];
+const OLIVER_P = [28.5, 75.2], LAKE = [47, 64, 49, 52], TOWERS = [[50, 35], [62, 35], [50, 47], [62, 47]];
+const MUSH = [[13, 30, 5, 3, 'r'], [15, 43, 6, 3, 'b'], [35, 29, 5, 2, 'r'], [24, 23, 7, 3, 'b'], [10, 37, 4, 2, 'y'], [27, 48, 4, 2, 'r']];
+const rectD = (x, z, [x0, x1, z0, z1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+function hFlatShops(x, z) { return Math.min(...MSHOPS.map(s => rectD(x, z, s.b))); }
+function genShop(s) {
+  const [x0, x1, z0, z1] = s.b, Y = BASE + 1, dx = Math.round((x0 + x1) / 2), dz = Math.round((z0 + z1) / 2);
+  for (let x = x0 - 1; x <= x1 + 1; x++) for (let z = z0 - 1; z <= z1 + 1; z++) for (let y = Y; y < SY; y++) setRaw(x, y, z, 0);
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    setRaw(x, BASE, z, B.wood); const edge = x === x0 || x === x1 || z === z0 || z === z1, corner = (x === x0 || x === x1) && (z === z0 || z === z1);
+    if (edge) for (let y = Y; y <= Y + 3; y++) setRaw(x, y, z, corner ? B.log : (y === Y + 1 && (x === dx - 2 || x === dx + 2 || z === dz - 2 || z === dz + 2)) ? B.glass : s.wall);
+  }
+  const door = s.door === 's' ? [[dx, z1]] : s.door === 'n' ? [[dx, z0]] : s.door === 'e' ? [[x1, dz]] : [[x0, dz]];
+  door.forEach(([x, z]) => { setRaw(x, Y, z, 0); setRaw(x, Y + 1, z, 0); });
+  // 삐뚤빼뚤 뾰족 지붕
+  for (let i = 0; i < 6; i++) { const sh = Math.floor(i / 2) * s.tilt, a = x0 - 1 + i, b = x1 + 1 - i, c = z0 - 1 + i, d = z1 + 1 - i; if (a > b || c > d) { setRaw(dx + sh, Y + 4 + i, dz, s.roof); break; }
+    for (let x = a; x <= b; x++) for (let z = c; z <= d; z++) setRaw(x + sh, Y + 4 + i, z, (i === 0 && (x === a || x === b || z === c || z === d)) ? s.wall : s.roof); }
+  setRaw(dx + 2 * s.tilt, Y + 10, dz, B.gold);
+  setRaw(x0 + 1, Y + 2, z0 + 1, B.lamp); setRaw(x1 - 1, Y + 2, z1 - 1, B.lamp);
+  if (s.k === 'wand') for (let x = x0 + 1; x <= x1 - 1; x++) setRaw(x, Y, z0 + 1, B.bookshelf);
+  if (s.k === 'potion') { setRaw(x0 + 1, Y, z0 + 1, B.bookshelf); setRaw(x1 - 1, Y, z0 + 1, B.bookshelf); }
+}
+function genVillage(hf) {
+  const Y = BASE + 1;
+  MSHOPS.forEach(genShop);
+  // 🏰 성 탑 4개 (학교 네 귀퉁이)
+  TOWERS.forEach(([cx, cz], ti) => {
+    for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (let y = Y; y <= Y + 11; y++) setRaw(x, y, z, (y - Y) % 4 === 3 ? B.wool : B.cobble);
+    [[cx, cz - 1], [cx, cz + 1], [cx - 1, cz], [cx + 1, cz]].forEach(([x, z]) => { setRaw(x, Y + 6, z, B.glass); setRaw(x, Y + 9, z, B.glass); });
+    for (let i = 0; i < 3; i++) for (let x = cx - 2 + i; x <= cx + 2 - i; x++) for (let z = cz - 2 + i; z <= cz + 2 - i; z++) setRaw(x, Y + 12 + i, z, ti % 2 ? B.wool_r : B.wool_b);
+    setRaw(cx, Y + 15, cz, B.gold);
+  });
+  // 🌊 성 앞 호수 + 🌈 무지개 다리
+  { const [x0, x1, z0, z1] = LAKE; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { if (x >= 55 && x <= 57) continue; setRaw(x, BASE, z, B.water); setRaw(x, BASE - 1, z, B.water); for (let y = Y; y < Y + 3; y++) setRaw(x, y, z, 0); }
+    for (let z = z0 - 1; z <= z1 + 1; z++) { setRaw(55, BASE, z, B.wool_r); setRaw(56, BASE, z, B.wool_y); setRaw(57, BASE, z, B.wool_b); }
+    for (let z = z0; z <= z1; z++) { setRaw(54, Y, z, B.fence); setRaw(58, Y, z, B.fence); } }
+  // 🍄 버섯 숲 (동물 마당 둘레)
+  MUSH.forEach(([x, z, hgt, r, c]) => { const h = hf(x, z), cap = { r: B.wool_r, b: B.wool_b, y: B.wool_y }[c];
+    for (let y = h + 1; y <= h + hgt; y++) setRaw(x, y, z, B.wool);
+    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const d = Math.hypot(dx, dz); if (d > r + .4) continue; setRaw(x + dx, h + hgt + 1, z + dz, (dx * 3 + dz * 5) % 4 === 0 && d > .5 ? B.wool : cap); if (d < r - .6) setRaw(x + dx, h + hgt + 2, z + dz, cap); } });
+  // 🌟 하늘섬 (천문대)
+  { const [ox, oy, oz] = OBS; for (let x = ox - 5; x <= ox + 5; x++) for (let z = oz - 5; z <= oz + 5; z++) { const d = Math.hypot(x - ox, z - oz);
+      if (d <= 4.6) setRaw(x, oy - 1, z, B.grass); if (d <= 3.8) setRaw(x, oy - 2, z, B.dirt); if (d <= 2.8) setRaw(x, oy - 3, z, B.stone); if (d <= 1.6) setRaw(x, oy - 4, z, B.stone); if (d < .8) setRaw(x, oy - 5, z, B.diamond);
+      if (d > 3.9 && d <= 4.6) setRaw(x, oy, z, B.fence); } }
+}
+const villageProt = () => [...MSHOPS.map(s => ({ k: 'shop_' + s.k, ko: s.ko.replace(/^\S+ /, ''), b: [s.b[0] - 1, s.b[1] + 1, s.b[2] - 1, s.b[3] + 1], y: [BASE, BASE + 12] })),
+  ...TOWERS.map(([x, z], i) => ({ k: 'tower' + i, ko: '성 탑', b: [x - 2, x + 2, z - 2, z + 2], y: [BASE + 1, BASE + 17] })), { k: 'bridge', ko: '무지개 다리', b: [54, 58, 48, 53], y: [BASE, BASE + 1] },
+  ...MUSH.map(([x, z, h, r], i) => ({ k: 'mush' + i, ko: '큰 버섯', b: [x - r, x + r, z - r, z + r], y: [BASE + 1, BASE + 14] }))];
+// 살아 움직이는 것들: 가게 간판 소품 · 떠 있는 등불 · 무지개 · 빗자루 탄 학생 · 큰 용 · 날아다니는 부엉이 · 반딧불이
+let skyFly = [], bigDragon = null, keepers = [];
+function villageInit() {
+  const Y = BASE + 1, G_ = new THREE.Group(); scene.add(G_); scene.fog.near = 30; scene.fog.far = 112;
+  const MB = c => new THREE.MeshBasicMaterial({ color: c });
+  MSHOPS.forEach(s => { const [x0, x1, z0, z1] = s.b, cx = (x0 + x1 + 1) / 2, cz = (z0 + z1 + 1) / 2, fz = s.door === 's' ? z1 + 1.3 : z0 - .3;
+    const l = makeLabel(s.ko); l.position.set(cx, Y + 4.6, fz); l.scale.multiplyScalar(1.3); G_.add(l);
+    const prop = new THREE.Group(); prop.position.set(cx + (s.door === 's' ? -2 : 2), Y + 3.4, fz); G_.add(prop);
+    if (s.k === 'wand') { const st = box(.18, 2.4, .18, lam(0x5A3A1A)); st.rotation.z = .5; const tp = new THREE.Mesh(new THREE.OctahedronGeometry(.35), MB(0xFFE14D)); tp.position.set(-.6, 1.1, 0); prop.add(st, tp); floaters.push({ o: tp, k: 'spin', y: 1.1, p: 0 }); }
+    if (s.k === 'candy') { const st = box(.12, 1.6, .12, lam(0xFFFFFF)); const cd = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, .2, 16), MB(0xFF6FA0)); cd.rotation.x = Math.PI / 2; cd.position.y = 1.1; const sw = new THREE.Mesh(new THREE.TorusGeometry(.42, .08, 6, 16), MB(0xFFFFFF)); sw.position.set(0, 1.1, .11); prop.add(st, cd, sw); }
+    if (s.k === 'owl') { const o = makeOwl(); o.scale.setScalar(1.8); o.position.y = .2; prop.add(o); prop.userData.wings = o.userData.wings; }
+    if (s.k === 'potion') { const bt = new THREE.Mesh(new THREE.SphereGeometry(.6, 12, 10), new THREE.MeshBasicMaterial({ color: 0x7CFF6B, transparent: true, opacity: .8 })); bt.position.y = .7; const nk = box(.3, .5, .3, MB(0xBFE6FF)); nk.position.y = 1.45; const ck = box(.32, .2, .32, lam(0x8A5A2B)); ck.position.y = 1.75; prop.add(bt, nk, ck); }
+    if (s.who) { const v = makeVillager({ robe: s.who.robe, hat: s.who.hat, ko: '', name: s.who.name }); v.position.set(cx, Y, s.door === 's' ? z0 + 2.5 : z1 - 1.5); v.rotation.y = s.door === 's' ? 0 : Math.PI; G_.add(v); v.traverse(o => { if (o.isMesh) o.userData.keeper = keepers.length; }); keepers.push({ s, v }); }
+  });
+  // 🏮 마법 거리 위에 떠 있는 등불
+  for (let t = .08; t < .92; t += .07) { const x = 20 + 36 * t, z = 92 - 30 * t, sd = Math.round(t * 100 / 7) % 2 ? 1 : -1, lx = x + sd * 1.9 * .64, lz = z + sd * 1.9 * .77;
+    const ln = new THREE.Group(), lb = box(.32, .42, .32, MB([0xFFC24D, 0xFF8FD8, 0x9CF0FF][Math.round(t * 100 / 7) % 3])), cap = box(.38, .08, .38, lam(0x5A3A1A)); cap.position.y = .25; ln.add(lb, cap);
+    const yy = Y + 3.6 + (Math.round(t * 100) % 3) * .4; ln.position.set(lx, yy, lz); G_.add(ln); floaters.push({ o: ln, k: 'bob', y: yy, p: t * 9 }); }
+  // 🌈 다리 위 무지개 아치
+  [0xFF5A5A, 0xFFA84D, 0xFFE14D, 0x6CD46A, 0x4DA6FF, 0xA77BFF].forEach((c, i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(5.2 - i * .28, .14, 6, 40, Math.PI), MB(c)); r.position.set(56.5, BASE + .9, 50.5); G_.add(r); });
+  // 🧹 하늘을 나는 학생들
+  [[0xE05A9A, 15, Y + 11, .35], [0x3F6FD8, 19, Y + 13, -.28], [0x3FAF6B, 23, Y + 10, .22]].forEach(([c, r, y, sp], i) => {
+    const m = new THREE.Group(), rb = box(.45, .6, .3, lam(c)), hd = box(.36, .36, .36, lam(0xE8B890)), ht = new THREE.Mesh(new THREE.ConeGeometry(.24, .5, 8), lam(0x2A1850)), st = box(.06, .06, 1.5, lam(0x8A5A2B)), bb = box(.26, .26, .34, lam(0xE8C35A));
+    rb.position.y = .5; hd.position.y = 1.0; ht.position.y = 1.4; st.position.y = .2; bb.position.set(0, .2, -.85); m.add(rb, hd, ht, st, bb); G_.add(m); skyFly.push({ m, k: 'broom', c: [56.5, 46], r, y, a: i * 2, sp }); });
+  // 🦉 숲 위를 나는 부엉이
+  [[25, 36, 9, Y + 7, .5], [80, 70, 12, Y + 8, -.4]].forEach(([x, z, r, y, sp], i) => { const o = makeOwl(); o.scale.setScalar(.9); G_.add(o); skyFly.push({ m: o, k: 'owl', c: [x, z], r, y, a: i * 3, sp }); });
+  // 🐉 성 탑 위의 큰 용
+  bigDragon = makeDragon(); bigDragon.scale.setScalar(3.2); bigDragon.position.set(62.5, Y + 16, 47.5); bigDragon.rotation.y = .3; G_.add(bigDragon);
+  // ✨ 버섯 숲 반딧불이
+  for (let i = 0; i < 26; i++) { const x = 10 + Math.random() * 30, z = 20 + Math.random() * 32, y = hMagic(Math.floor(x), Math.floor(z)) + 1.2 + Math.random() * 2.5; const f = box(.1, .1, .1, MB(0xEFFF7A)); f.position.set(x, y, z); G_.add(f); floaters.push({ o: f, k: 'twinkle', p: i }); }
+  const fl = makeLabel('🍄 버섯 숲 · Mushroom Forest'); fl.position.set(25, BASE + 8, 25); G_.add(fl);
+}
+function tickVillage(dt) {
+  const t = performance.now() / 1000;
+  skyFly.forEach(f => { f.a += f.sp * dt * (f.k === 'owl' ? 1 : 1); const s = Math.sign(f.sp); f.m.position.set(f.c[0] + Math.cos(f.a) * f.r, f.y + Math.sin(t * 1.5 + f.a) * .6, f.c[1] + Math.sin(f.a) * f.r); f.m.rotation.y = -f.a + (s > 0 ? Math.PI : 0);
+    if (f.k === 'owl') f.m.userData.wings.forEach(w => w.rotation.z = w.userData.s * Math.sin(t * 10) * .8); });
+  if (bigDragon) { bigDragon.userData.wings.forEach(w => w.rotation.z = w.userData.s * (.3 + Math.sin(t * 1.6) * .5)); bigDragon.userData.tail.rotation.y = Math.sin(t * .8) * .5; bigDragon.rotation.y = .3 + Math.sin(t * .3) * .4; if (Math.random() < dt * .7) puff(new THREE.Vector3(bigDragon.position.x + Math.sin(bigDragon.rotation.y) * 2.4, bigDragon.position.y + 2.6, bigDragon.position.z + Math.cos(bigDragon.rotation.y) * 2.4), 'spark'); }
+}
+function hitKeeper() { if (!keepers.length) return null; const objs = []; keepers.forEach(k => k.v.traverse(o => { if (o.isMesh) objs.push(o); })); const hs = ray.intersectObjects(objs, false); return hs.length ? hs[0].object.userData.keeper : null; }
+function keeperTap(i) { const { s, v } = keepers[i]; if (v.position.distanceTo(P_.pos) > 7) return say('가게 안으로 들어가자!'); g.speak(s.who.en, false, s.who.voice); say(`${s.ko.split(' ')[0]} ${s.who.name}: "${s.who.en}" · 곧 문을 열어요!`); }
+
 // ───── 🏆 하우스 컵 ─────
 const HOUSES = { owl: { ko: '🦉 부엉이 하우스', en: 'Owl House', c: '#3F6FD8' }, fox: { ko: '🦊 여우 하우스', en: 'Fox House', c: '#E5733D' } };
 const weekKey = () => { const d = new Date(today() + 'T00:00'); const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return mon.toISOString().slice(0, 10); };
@@ -3119,8 +3207,7 @@ function magicPlusInit() {
     const f = new THREE.Group(), st = box(.04, .3, .04, lam(0x4CB84A)), pe = box(.2, .08, .2, new THREE.MeshBasicMaterial({ color: cols[n % 5] })), ce = box(.08, .09, .08, new THREE.MeshBasicMaterial({ color: 0xFFE14D })); st.position.y = .15; pe.position.y = .32; ce.position.y = .33; f.add(st, pe, ce); f.position.set(x + .2 + Math.random() * .6, h + 1, z + .2 + Math.random() * .6); mpFlowers.add(f); n++; }
   // 🪄 올리버 할아버지
   oliverG = makeVillager({ robe: 0x2E4A8A, hat: 0x1A2A55, ko: '🪄 지팡이 가게', name: 'Oliver' }); const beard = box(.3, .3, .08, lam(0xFFFFFF)); beard.position.set(0, 1.25, .22); const cone = new THREE.Mesh(new THREE.ConeGeometry(.32, .7, 8), lam(0x1A2A55)); cone.position.y = 2.2; oliverG.add(beard, cone);
-  oliverG.position.set(44.5, Y, 43.5); scene.add(oliverG); oliverG.traverse(o => { if (o.isMesh) { o.userData.oliver = 1; shopParts.push(o); } });
-  const sl = makeLabel("🪄 Oliver's Wand Shop"); sl.position.set(44.5, Y + 8.6, 44); scene.add(sl);
+  oliverG.position.set(OLIVER_P[0], Y, OLIVER_P[1]); scene.add(oliverG); oliverG.traverse(o => { if (o.isMesh) { o.userData.oliver = 1; shopParts.push(o); } });
   // 🏆 하우스 컵 게시판 (학교 안 동쪽 벽)
   { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; cupMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ map: tx })); cupMesh.userData.cv = cv; cupMesh.position.set(60.9, Y + 2, 42); cupMesh.rotation.y = -Math.PI / 2; cupMesh.userData.cup = 1; scene.add(cupMesh); drawCup(); }
   // 🌟 천문대: 학교 안 마법 발판 → 탑 꼭대기 / 망원경
@@ -3138,7 +3225,7 @@ function magicPlusInit() {
 function hitMagicPlus() { const hs = ray.intersectObjects(shopParts.concat(cupMesh ? [cupMesh] : []), false); if (!hs.length) return null; const u = hs[0].object.userData; return u.oliver ? 'oliver' : u.pad ? 'pad_' + u.pad : u.tel ? 'tel' : u.broom ? 'broom' : u.cup ? 'cup' : null; }
 function magicPlusTap(k) {
   const near = (x, y, z, r) => P_.pos.distanceTo(new THREE.Vector3(x, y, z)) < r;
-  if (k === 'oliver') return near(44.5, BASE + 1, 43.5, 6) ? shopOliver() : say('가게 안으로 들어가자! 🪄');
+  if (k === 'oliver') return near(OLIVER_P[0], BASE + 1, OLIVER_P[1], 7) ? shopOliver() : say('가게 안으로 들어가자! 🪄');
   if (k === 'pad_up') { if (!near(59.5, BASE + 1, 44.5, 4)) return say('반짝이는 발판에 가까이 가자 ✨'); sfx('magic'); g.wordSay('Wow!'); P_.pos.set(OBS[0] + .5, OBS[1] + .01, OBS[2] + 2); P_.vel.set(0, 0, 0); return; }
   if (k === 'pad_down') { sfx('magic'); P_.pos.set(59.5, BASE + 1.01, 43.5); P_.vel.set(0, 0, 0); return; }
   if (k === 'tel') return near(OBS[0], OBS[1], OBS[2], 5) ? starGame() : say('천문대에 올라가서 망원경을 봐요 🌟');
