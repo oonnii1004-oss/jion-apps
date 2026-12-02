@@ -2154,7 +2154,7 @@ function worldMap() {
       return `<div style="position:relative;border:4px solid #111;background:${here ? '#D8F5C8' : ready ? '#FFF8E0' : '#D9E4EE'};padding:8px 4px;text-align:center;min-height:128px">
         <div style="font-size:40px;${open ? '' : 'filter:blur(3px) grayscale(.4);opacity:.75'}">${r.icon}</div>
         <div style="font:400 18px Jua">${open ? r.ko : '❓❓'}</div>
-        <div style="font-size:13px;color:#555">${here ? '📍 지금 여기' : !open ? `☁️ ${r.need} 끝내면 열려요` : !r.built ? '🚧 곧 만들어져요' : ''}</div>
+        <div style="font-size:13px;color:#555">${here ? '📍 지금 여기' : !open ? `☁️ ${r.need} 끝내면 열려요` : !r.built ? '🚧 Coming soon!' : ''}</div>
         ${ready && !here ? `<button class="bk g" data-go="${r.id}" style="min-height:34px;font-size:15px;padding:2px 8px">🚂 출발!</button>` : ''}
         ${open ? `<button class="bk" data-wm="${r.id}" style="min-height:28px;font-size:13px;padding:1px 6px;margin-top:3px">🔊 ${r.en}</button>` : ''}</div>`; }).join('')}</div>
     <p class="note">새 지역마다 새 친구가 기다리고 있어요 ❓</p>
