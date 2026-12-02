@@ -137,7 +137,7 @@ const ITEMS = { wood: '나무', stone: '돌', brick: '벽돌', glass: '유리', 
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1', tipSec: 8, magicOn: 1, magicSec: 5, magicMax: 90 };
 const TENSES17 = ['현재', '현재진행', '과거', '과거진행', '현재완료', '과거완료', 'will', 'be going to', 'would', 'may', 'might', 'can', 'could', 'must', 'have to', "don't have to", 'should'];
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
@@ -194,9 +194,14 @@ try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {}
 const slug = t => t.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') + (/\?\s*$/.test(t) ? '_q' : '');
 let AUD = null;
 function ttsFallback(text, rate) { return new Promise(res => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate; if (VOICE) u.voice = VOICE; let d = false; const f = () => { if (!d) { d = true; res(); } }; u.onend = f; u.onerror = f; speechSynthesis.speak(u); setTimeout(f, 8000); } catch (e) { res(); } }); }
+let LISTENING = false;
+const audioBusy = () => { try { if (AUD && !AUD.paused && !AUD.ended) return true; if (window.speechSynthesis && speechSynthesis.speaking) return true; } catch (e) {} return false; };
+// 🔊 짧은 단어·감탄사: 다른 소리·대화창·지오가 말하는 중이면 조용히 건너뛰어요 (겹침 방지)
+function wordSay(t) { if (LISTENING || api.paused || audioBusy()) return; speak(t); }
 const stopAudio = () => { try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
 function speak(text, slow, pre) {
   const rate = (S.rate || 1) * (slow ? 0.72 : 1);
+  if (LISTENING) return Promise.resolve();   // 지오가 말하는 중엔 소리 없음
   return new Promise(res => {
     stopAudio();
     const a = new Audio((window.AUDIO_BASE || 'audio/') + (pre || '') + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
@@ -207,7 +212,8 @@ function speak(text, slow, pre) {
 }
 const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
 let REC = null;
-function listen(target) {
+function listen(target) { LISTENING = true; stopAudio(); return listen0(target).finally(() => { LISTENING = false; }); }
+function listen0(target) {
   return new Promise(res => {
     if (!SRc) return res({ best: 0, err: 'none' });
     try { if (REC) REC.abort(); } catch (e) {}
@@ -463,6 +469,10 @@ function parent(tab) {
     ${onoff('autoJump', '자동 점프 (한 칸 턱을 걸어서 올라가기)')}
     ${onoff('flyOn', '하늘 날기 (점프 버튼 빠르게 두 번)')}
     ${onoff('tipsOn', '💡 도움말 말풍선 (할 수 있는 것 알려주기)')}
+    ${num('tipSec', '💡 팁 카드 보이는 시간', '초')}
+    ${onoff('magicOn', '✨ 룽지의 마법 공간 (대답 안 하면 결계)')}
+    ${num('magicSec', '✨ 마법 공간이 생기기까지', '초')}
+    ${num('magicMax', '✨ 마법 공간 최대 유지 (안전장치)', '초')}
     ${num('energyPer', '문장 1개당 곡괭이 충전', '블록')}
     ${num('energyCap', '곡괭이 최대치', '블록')}
     ${num('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}
@@ -550,7 +560,7 @@ function gameLimit() {
   return base + (d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
 }
 
-const api = { TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { wordSay, audioBusy, isListening: () => LISTENING, TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 // 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
 function resetAllTest() { localStorage.removeItem(KEY); }
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }

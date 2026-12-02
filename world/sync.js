@@ -4,7 +4,7 @@
   if (g.TEST) return;   // 🧪 체험판은 리모컨·리포트와 연결하지 않아요
   const DB = 'https://jio-world-4f01a-default-rtdb.asia-southeast1.firebasedatabase.app/jion/';
   const REMOTE = location.origin + location.pathname.replace(/\/(world3d|world)\/.*$/, '/') + 'remote/';
-  const RKEYS = ['gameWk', 'gameWe', 'gameVac', 'gameVacWe', 'rechargeMax', 'rechargeMaxWe', 'rechargeMaxVac', 'rechargeMaxVacWe', 'vacStart', 'vacEnd', 'rechargeOn', 'bonusN', 'pasT'];
+  const RKEYS = ['gameWk', 'gameWe', 'gameVac', 'gameVacWe', 'rechargeMax', 'rechargeMaxWe', 'rechargeMaxVac', 'rechargeMaxVacWe', 'vacStart', 'vacEnd', 'rechargeOn', 'bonusN', 'pasT', 'magicOn', 'magicSec', 'magicMax', 'tipSec'];
   const S = () => g.S, code = () => S().fam;
   let lastOk = 0, busy = false;
   function makeCode() {

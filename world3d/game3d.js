@@ -582,6 +582,7 @@ function action(sx, sy, hold) {
   if (ray.intersectObject(coach, true).length) return openTraining();
   const holdBlock = !!(holding() && B[holding()]);   // 블록을 들고 있으면 룽지·동물을 지나 땅을 눌러요
   const dogHit = ray.intersectObject(dog, true)[0], aniHit = ray.intersectObjects(animals.map(a_ => a_.m), true)[0];   // 룽지와 동물이 겹치면 더 가까운 쪽
+  if (lifeCur && dogHit) return lifeConvo(lifeCur);   // 💬 룽지가 말을 걸었을 땐 룽지를 누르면 대답 카드
   if (!holdBlock && holding() !== 'shears' && dogHit && !(aniHit && aniHit.distance < dogHit.distance)) { const hf = holding(); if (hf && FOOD[hf] && worldOpen()) return feedDog(hf); return dogMenu(); }
   if (locked || !g.train.isDone()) { gateCheck(); return; }
   const dp = hitDrop(); if (dp) return pickDrop(dp);
@@ -627,7 +628,7 @@ function action(sx, sy, hold) {
     if (h.id === B.chest) { const key = h.x + ',' + h.y + ',' + h.z, box_ = (S.chests || {})[key]; if (box_) { Object.entries(box_).forEach(([k, n]) => g.give(k, n)); delete S.chests[key]; say('상자 안의 물건을 가방에 담았어!'); } }
     setBlock(h.x, h.y, h.z, B.air); S.energy--;
     if (FURNID.has(h.id)) { const k = fkey(h.x, h.y, h.z); if (S.tfood && S.tfood[k]) { g.give(S.tfood[k]); delete S.tfood[k]; } ['rot', 'flower', 'paint', 'lampOff', 'rugc'].forEach(m => { if (S[m]) delete S[m][k]; }); }
-    const item = DOORS.has(h.id) ? 'door' : (h.id === B.gate || h.id === B.gateo) ? 'gate' : (h.id === B.grass || h.id === B.farmland) ? 'dirt' : h.id === B.stone ? 'cobble' : BN[h.id]; g.give(item); { const c = cnt(); c.mine[item] = (c.mine[item] || 0) + 1; }
+    const item = DOORS.has(h.id) ? 'door' : (h.id === B.gate || h.id === B.gateo) ? 'gate' : (h.id === B.grass || h.id === B.farmland) ? 'dirt' : h.id === B.stone ? 'cobble' : BN[h.id]; g.give(item); g.wordSay(ENN[item] || item); { const c = cnt(); c.mine[item] = (c.mine[item] || 0) + 1; }
     if (h.id === B.grass || h.id === B.dirt) { const r = Math.random(), f = [[.3, 'seeds'], [.37, 'carrot'], [.44, 'potato'], [.49, 'beet_seeds'], [.52, 'pumpkin_seeds'], [.55, 'melon_seeds']].find(([p]) => r < p); if (f) { g.give(f[1]); say(`${g.ITEMS[f[1]]} 발견!`); } }
     if (h.id === B.leaves && Math.random() < .2) { g.give('apple'); say('사과 발견! 🍎'); }
     g.save(); swing(); burst(h, h.id); hud(); paintHot(); if (S.bp) drawGhosts();
@@ -682,7 +683,7 @@ function bossFight(v, st) {
     setTimeout(() => smallGift(v, () => bigGiftCheck(v)), 600);
   });
 }
-function reward(h, item, pct) { luckTry(); const n = 2 + (pct >= 98 ? 1 : 0); g.give(item, n); g.save(); swing(); burst(h, B[item] || h.id); say(`${NAMEKO[item] || g.ITEMS[item]} +${n}!`); hud(); paintHot(); }
+function reward(h, item, pct) { luckTry(); setTimeout(() => g.wordSay('Wow!'), 300); const n = 2 + (pct >= 98 ? 1 : 0); g.give(item, n); g.save(); swing(); burst(h, B[item] || h.id); say(`${NAMEKO[item] || g.ITEMS[item]} +${n}!`); hud(); paintHot(); }
 function chopTree(h, pct) {
   did('log');
   let n = 0, leaves = 0; const seen = new Set(), q = [[h.x, h.y, h.z]];
@@ -1110,7 +1111,7 @@ function tapCrop(key) {
   if (st < 3) return say(`${cp.ko} 자라는 중… 약 ${cropLeft(key)}분 남았어요`);
   delete S.crops3d[key]; drawCrop(key);
   const got = cp.drop(); got.forEach(([it, n]) => g.give(it, n)); { const c = cnt(); c.harv[got[0][0]] = (c.harv[got[0][0]] || 0) + got[0][1]; } g.save(); paintHot(); swing();
-  say(`수확! ${got.map(([it, n]) => `${g.ITEMS[it]} +${n}`).join(' · ')}`); did('harvest'); luckTry();
+  say(`수확! ${got.map(([it, n]) => `${g.ITEMS[it]} +${n}`).join(' · ')}`); g.wordSay(ENN[got[0][0]] || got[0][0]); did('harvest'); luckTry();
   const [x, y, z] = key.split(',').map(Number); burst({ x, y: y - .5, z }, B.leaves);
 }
 function hitCrop() { const hs = ray.intersectObject(cropGroup, true); if (!hs.length) return null; const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; return hs[0].object.userData.cropKey; }
@@ -1202,6 +1203,7 @@ function sfx(type) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain(); o.connect(gn); gn.connect(AC.destination);
     if (type === 'ding') { o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .12); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .7); }
+    else if (type === 'magic') { o.type = 'triangle'; [660, 880, 1100, 1320, 1760].forEach((f, i) => o.frequency.setValueAtTime(f, t + i * .07)); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.2, t + .03); gn.gain.exponentialRampToValueAtTime(.001, t + .8); o.start(t); o.stop(t + .82); }
     else if (type === 'whistle') { o.type = 'square'; o.frequency.setValueAtTime(740, t); o.frequency.setValueAtTime(880, t + .25); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.07, t + .05); gn.gain.setValueAtTime(.07, t + .45); gn.gain.linearRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .72); }
     else if (type === 'owl') { o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(330, t + .35); o.frequency.setValueAtTime(420, t + .55); o.frequency.exponentialRampToValueAtTime(320, t + 1.05); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.18, t + .08); gn.gain.linearRampToValueAtTime(.001, t + .4); gn.gain.linearRampToValueAtTime(.18, t + .62); gn.gain.linearRampToValueAtTime(.001, t + 1.1); o.start(t); o.stop(t + 1.15); }
     else if (type === 'pop') { o.type = 'triangle'; o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(1100, t + .08); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .15); o.start(t); o.stop(t + .15); }
@@ -1229,6 +1231,7 @@ function craftFx(st, kind, need, outs, sentence, onPick) {
     const n = kind === 'table' ? 0 : Math.floor(cookT / 120);
     for (let i = 0; i < n; i++) setTimeout(() => { puff(top, 'smoke'); if (i % 2) puff(top.clone().add(new THREE.Vector3(0, -.3, 0)), 'fire'); }, i * 120);
     if (kind !== 'table') say(kind === 'furnace' ? '굽는 중… 🔥' : '보글보글 끓는 중… 🍲');
+    if (Object.keys(need).length) g.wordSay(kind === 'furnace' ? 'Bake!' : kind === 'pot' ? 'Cook!' : 'Make!');
   }, t0);
   setTimeout(() => {
     for (let i = 0; i < 14; i++) puff(top, 'spark');
@@ -1252,7 +1255,6 @@ function pickDrop(d) {
   scene.remove(d.m); d.m.geometry.dispose();
   if (d.k) { g.give(d.k, d.n); sel = d.k; mode = 'place'; }
   g.save(); paintHot(); hud(); sfx('pop');
-  if (d.en) setTimeout(() => g.speak(d.en), 150);
   say(`${d.en}${d.k ? ' · ' + g.ITEMS[d.k] : ''} +${d.n || 1}! 🎒`);
   if (d.k && FOOD[d.k] && Math.random() < .7) setTimeout(() => dogSay(RUNGJI_YUM[Math.floor(Math.random() * RUNGJI_YUM.length)]), 900);
   d.onPick && d.onPick();
@@ -1480,19 +1482,56 @@ function lifeBubble() {
   return lifeEl;
 }
 function hideLife() { lifeCur = null; if (lifeEl) lifeEl.style.display = 'none'; }
+let lifeMark = null, magic = null;
 function tickLife(dt) {
-  if (!worldOpen()) { if (lifeCur) hideLife(); return; }
+  if (!worldOpen()) { if (lifeCur) { lifeCur = null; endMagic(false); } return; }
   if ((greetT -= dt) <= 0 && greetT > -1) { greetT = -5; lifeMoment('greet'); }
   if (S.hunger <= 3) lifeMoment('hungry');
+  if (!lifeMark) { lifeMark = makeLabel('💬 톡!'); lifeMark.position.set(0, 1.35, 0); lifeMark.visible = false; dog.add(lifeMark); }
+  lifeMark.visible = !!lifeCur; if (lifeCur) lifeMark.position.y = 1.35 + Math.sin(performance.now() / 200) * .06;
   if (lifeCur) {
-    const el = lifeBubble(); el.style.display = g.paused ? 'none' : '';
-    if (!g.paused && (lifeT -= dt) <= 0) hideLife();
+    if (g.paused) return;
+    lifeT += dt;
+    const wait = Math.max(1, R().magicSec || 5);
+    if (S.rungjiMagic) { if (!magic && R().magicOn && lifeT > wait) startMagic(); }   // ✨ 마법 마을에서 마법을 배운 뒤
+    else if (lifeT > wait) { lifeT = 0; blockJio(); }   // 배우기 전: 앞으로 달려와 가로막고 다시 말해요
+    if (magic) { magic.t += dt; magic.g.rotation.y += dt * .6; if (magic.t > Math.max(10, R().magicMax || 90)) { endMagic(false); lifeCur = null; dogSay('마법이 풀렸어! 다음에 꼭 얘기하자 🐶'); } }
     return;
   }
   if (g.paused || !lifeQ.length) return;
-  lifeCur = lifeQ.shift(); lifeT = 25;
-  const L = LIFE[lifeCur]; dogSay(L.d); dspeak(L.d);
-  lifeBubble().innerHTML = `🐶 🗣 <b>말해 볼까?</b>`; sfx('pop');
+  lifeCur = lifeQ.shift(); lifeT = 0;
+  const L = LIFE[lifeCur]; dogSay(`💬 ${L.d}`); dspeak(L.d); sfx('pop');
+}
+function blockJio() {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), mv = Math.hypot(P_.vel.x, P_.vel.z) > .3 ? Math.atan2(P_.vel.x, P_.vel.z) : Math.atan2(-fx, -fz);
+  D_.pos.set(P_.pos.x + Math.sin(mv) * 1.4, P_.pos.y + .2, P_.pos.z + Math.cos(mv) * 1.4); D_.vel.set(0, 3, 0);
+  for (let i = 0; i < 6; i++) puff(new THREE.Vector3(D_.pos.x, D_.pos.y + .3, D_.pos.z), 'spark');
+  const L = LIFE[lifeCur]; dogSay(`멍멍! 💬 ${L.d} (나를 톡!)`); dspeak(L.d); sfx('pop');
+}
+// ✨ 룽지의 마법 공간: 대답을 안 하면 반짝! 투명한 결계 안에 지오와 룽지만. 대화를 마치면 펑!
+function startMagic() {
+  if (flying) setFly(false);
+  const c = new THREE.Vector3(P_.pos.x, P_.pos.y, P_.pos.z), R_ = 3.2, gp = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(R_, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xBFE6FF, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R_ - .2, R_, 56), new THREE.MeshBasicMaterial({ color: 0xFFE14D, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06;
+  const rune = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.22, 6), new THREE.MeshBasicMaterial({ color: 0xFFF3A0, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); rune.rotation.x = -Math.PI / 2; rune.position.y = .07;
+  gp.add(dome, ring, rune);
+  for (let i = 0; i < 10; i++) { const st = box(.12, .12, .12, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xFFE14D : 0xFFFFFF })); const a_ = i / 10 * Math.PI * 2; st.position.set(Math.cos(a_) * (R_ - .1), .6 + (i % 3) * .6, Math.sin(a_) * (R_ - .1)); gp.add(st); }
+  gp.position.copy(c); scene.add(gp); magic = { c, R: R_, g: gp, t: 0 };
+  D_.pos.set(P_.pos.x + 1.1, P_.pos.y + .3, P_.pos.z); D_.vel.set(0, 0, 0);
+  const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,1),rgba(255,225,77,.85) 45%,rgba(120,180,255,.6));opacity:0;transition:opacity .25s'; document.body.appendChild(f);
+  requestAnimationFrame(() => { f.style.opacity = '1'; setTimeout(() => { f.style.transition = 'opacity .7s'; f.style.opacity = '0'; }, 280); setTimeout(() => f.remove(), 1100); });
+  sfx('magic'); for (let i = 0; i < 24; i++) { const a_ = i / 24 * Math.PI * 2; puff(new THREE.Vector3(c.x + Math.cos(a_) * R_, c.y + .5, c.z + Math.sin(a_) * R_), 'spark'); }
+  const el = $('#bonusFx'); el.innerHTML = '✨ 룽지의 마법 공간!<small>룽지를 톡 눌러서 대답해 줘요 🐾</small>'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  setTimeout(() => { if (lifeCur) { const L = LIFE[lifeCur]; dogSay(`💬 ${L.d} (나를 톡!)`); dspeak(L.d); } }, 900);
+}
+function endMagic(pop) {
+  if (!magic) return; const c = magic.c, R_ = magic.R; scene.remove(magic.g); magic = null;
+  if (pop) { sfx('pop'); for (let i = 0; i < 18; i++) { const a_ = i / 18 * Math.PI * 2; puff(new THREE.Vector3(c.x + Math.cos(a_) * R_, c.y + 1, c.z + Math.sin(a_) * R_), 'spark'); } say('펑! ✨'); }
+}
+function magicClamp(b) {
+  if (!magic) return; const dx = b.pos.x - magic.c.x, dz = b.pos.z - magic.c.z, d = Math.hypot(dx, dz), m = magic.R - .45;
+  if (d > m) { b.pos.x = magic.c.x + dx / d * m; b.pos.z = magic.c.z + dz / d * m; }
 }
 function lifeConvo(k) {
   const L = LIFE[k], lv = lifeLv(k), cards = L.c[lv - 1].slice();
@@ -1510,7 +1549,7 @@ function lifeConvo(k) {
     g.sayBox($('#lcBox'), { en, ko: '', pron: '', id: 'life' }, {
       free: true, nextLabel: '◀ 다른 대답', skip: () => lifeConvo(k),
       pass: () => {
-        const d = g.day(); d.life = d.life || {}; d.life[k] = 1; d.wMis = (d.wMis || 0) + 1;
+        const d = g.day(); d.life = d.life || {}; d.life[k] = 1; d.wMis = (d.wMis || 0) + 1; if (lifeCur === k) { lifeCur = null; endMagic(true); }
         S.life = S.life || {}; const before = lifeLv(k); S.life[k] = (S.life[k] || 0) + 1; g.save(); checkBonus(); hud();
         g.closeModal(); hearts({ b: { pos: D_.pos, h: .9 } }, 6); dogSay('멍멍! 잘했어! 🐶');
         if (lifeLv(k) > before) setTimeout(() => g.toast(`⭐ ${L.ko} 대화가 ${lifeLv(k)}단계로 올라갔어요! 다음엔 조금 더 긴 문장이에요`), 900);
@@ -1563,7 +1602,7 @@ function tickSnowballs(dt) {
     else if (Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z) < .5 && p.y > P_.pos.y && p.y < P_.pos.y + 1.9) hit = 'jio';
     if (hit || solid(get(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) || B_.t > 3) {
       snowPuff(p); scene.remove(B_.m); balls.splice(i, 1);
-      if (hit === 'jio') { say('앗 차가워! ❄️😆'); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,.55);z-index:4;pointer-events:none;transition:opacity .6s'; document.body.appendChild(f); setTimeout(() => f.style.opacity = '0', 80); setTimeout(() => f.remove(), 700); }
+      if (hit === 'jio') { say('앗 차가워! ❄️😆'); g.wordSay('Oops!'); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,.55);z-index:4;pointer-events:none;transition:opacity .6s'; document.body.appendChild(f); setTimeout(() => f.style.opacity = '0', 80); setTimeout(() => f.remove(), 700); }
       else if (hit) {
         did('throw'); g.speak('Got you!'); say('Got you! ❄️'); hearts({ b: { pos: hit.b.pos, h: 2 } }, 4);
         const isJ = hit.v.id === 'jenny'; setTimeout(() => { isJ ? (jspeak('My turn!'), jenBubble('My turn! ❄️')) : g.speak('My turn!');
@@ -1635,7 +1674,7 @@ function shearSheep(a) {
   if (d.sheared) return say(`털이 다시 자라는 중이에요 🐑 (약 ${Math.max(1, Math.ceil((REGROW - (Date.now() - d.sheared)) / 60000))}분)`);
   const n = 1 + Math.floor(Math.random() * 3); g.give('wool', n); d.sheared = Date.now(); g.save(); sheepLook(a); paintHot(); swing(); sfx('pop');
   for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), new THREE.MeshBasicMaterial({ color: 0xF4F4F4 })); m.position.set(a.b.pos.x, a.b.pos.y + 1, a.b.pos.z); m.userData.v = new THREE.Vector3((Math.random() - .5) * 4, 2 + Math.random() * 2, (Math.random() - .5) * 4); m.userData.life = .8; scene.add(m); parts.push(m); }
-  say(`Snip snip! ✂ 양털 +${n}`); did('shear'); setTimeout(() => lifeMoment('shear'), 1200);
+  say(`Snip snip! ✂ 양털 +${n}`); g.wordSay('wool'); did('shear'); setTimeout(() => lifeMoment('shear'), 1200);
 }
 let regrowT = 0;
 function tickRegrow(dt) {
@@ -1816,6 +1855,7 @@ function testPanel() {
     ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
     ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
     ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
+    ${row('✨ 룽지의 마법', bt('m_learn', S.rungjiMagic ? '✔ 룽지가 마법을 배웠어요 (끄기)' : '✨ 룽지 마법 배우기 (미리 보기)') + bt('m_now', '💬 지금 룽지가 말 걸기'))}
     ${row('🗂 체험판', bt('x_reset', '🔄 체험판 처음부터', 'r') + bt('x_exit', '↩ 지오 화면으로'))}
     </div><div class="nav"><button class="bk g" id="tsOk">닫기 ▶</button></div>`);
   const close = () => g.closeModal(); document.querySelector('#box [data-c]').onclick = close; $('#tsOk').onclick = close;
@@ -1830,6 +1870,8 @@ function testPanel() {
     b_rev: () => { const d = g.day(); d.wMis = Math.max(d.wMis || 0, 10); g.save(); setTimeout(bonusReveal, 50); return true; },
     b_clover: () => { g.day().luckPend = 5; luckAge = 181; luckArm = false; },
     b_surprise: () => { setTimeout(() => { g.openModal(`<div class="h2" style="font-size:32px">🎉 깜짝 보너스 게임!</div><div style="font:400 60px Jua">🍀</div><p style="font:400 22px Jua">오늘 정말 잘해서 행운이 찾아왔어요!<br><b style="color:#E0A800;font-size:34px">+5분</b></p><p class="note">(체험판 미리 보기: 지오 게임이 끝난 뒤 리모컨으로 행운을 보내면 이 화면이 떠요)</p><div class="nav"><button class="bk g" id="lkGo">▶ 더 놀기!</button></div>`); $('#lkGo').onclick = () => g.closeModal(); }, 50); return true; },
+    m_learn: () => { S.rungjiMagic = S.rungjiMagic ? 0 : 1; g.save(); g.toast(S.rungjiMagic ? '✨ 이제 룽지를 안 누르면 마법 공간이 생겨요' : '마법 배우기 전 상태 (가로막기)'); },
+    m_now: () => { const d = g.day(); d.life = {}; lifeMoment('eat'); },
     h_reset: () => { S.tipN = {}; S.did = {}; g.save(); g.toast('💡 팁을 처음부터 다시 보여줘요'); },
     x_reset: () => { if (!confirm('체험판만 처음부터 다시 할까요? (지오 기록은 그대로예요)')) return true; g.resetAllTest(); location.reload(); return true; },
     x_exit: () => { location.href = location.pathname; return true; }
@@ -1869,10 +1911,10 @@ const TIPS = [
   { id: 'station', t: '🚂 기차를 톡 누르면 세계 지도를 볼 수 있어요! 곧 새 지역으로 떠나요', when: () => nearP(20, 93, 9), done: () => D_ID('station') },
   { id: 'bp', t: '📐 설계도 버튼으로 집을 지어 봐요! 반투명 모양대로 블록을 쌓으면 돼요', when: () => (S.inv.wood || 0) + (S.inv.cobble || 0) + (S.inv.dirt || 0) >= 30 && !S.bp, done: () => D_ID('bp') || !!S.bp }
 ];
-let tipCur = null, tipT = 0, tipCool = 8, tipAway = 0;
+let tipCur = null, tipT = 0, tipCool = 8, tipAway = 0, tipShown = 0;
 function tipEl() { let el = $('#tip'); if (!el) { el = document.createElement('div'); el.id = 'tip'; el.style.cssText = 'position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:6;max-width:min(560px,80vw);background:#FFF8E0;border:4px solid #111;box-shadow:4px 4px 0 rgba(0,0,0,.35);padding:8px 40px 8px 12px;font:400 19px Jua,sans-serif;line-height:1.35;display:none;pointer-events:none'; document.body.appendChild(el); } return el; }
 function showTip(tp) {
-  tipCur = tp; tipAway = 0; S.tipN = S.tipN || {}; S.tipN[tp.id] = (S.tipN[tp.id] || 0) + 1; g.save();
+  tipCur = tp; tipAway = 0; tipShown = 0; S.tipN = S.tipN || {}; S.tipN[tp.id] = (S.tipN[tp.id] || 0) + 1; g.save();
   const el = tipEl(); el.innerHTML = `🐶 <b>${g.esc(S.dogName)}의 팁</b> · ${g.esc(typeof tp.t === 'function' ? tp.t() : tp.t)}<button id="tipX" style="pointer-events:auto;position:absolute;right:4px;top:4px;width:30px;height:30px;border:3px solid #111;background:#fff;font:400 16px Jua">✕</button>`;
   el.style.background = '#FFF8E0'; el.style.display = ''; $('#tipX').onclick = () => hideTip();
 }
@@ -1883,7 +1925,7 @@ function hideTip(good) {
 function tickTips(dt) {
   if ((tipT -= dt) > 0) return; tipT = 1;
   if (!R().tipsOn || !worldOpen()) { if (tipCur) hideTip(); return; }
-  if (tipCur) { if (tipCur.done()) return hideTip(true); if (!tipCur.when()) { if ((tipAway += 1) > 12) hideTip(); } else tipAway = 0; return; }
+  if (tipCur) { if (tipCur.done()) return hideTip(true); if ((tipShown += 1) >= Math.max(2, R().tipSec || 8)) return hideTip(); if (!tipCur.when()) { if ((tipAway += 1) > 12) hideTip(); } else tipAway = 0; return; }
   if (g.paused || (tipCool -= 1) > 0) return;
   const tp = TIPS.find(t => !t.done() && ((S.tipN || {})[t.id] || 0) < 3 && t.when()); if (tp) showTip(tp);
 }
@@ -1911,7 +1953,7 @@ function bonusReveal() {
     <div class="nav"><button class="bk g" id="bvGo" style="font-size:24px">▶ 보너스 게임 시작!</button></div>`);
   let k = 0; const iv = setInterval(() => { k++; const v = Math.min(tot, k); const e = $('#bvN'); if (e) e.textContent = `+${v}분`; sfx('pop'); if (v >= tot) { clearInterval(iv); sfx('ding'); } }, Math.max(60, 900 / Math.max(1, tot)));
   $('#bvGo').onclick = () => { clearInterval(iv); g.closeModal(); dogSay('보너스 타임이다! 신난다 🐶✨'); for (let i = 0; i < 3; i++) setTimeout(() => hearts({ b: { pos: P_.pos, h: 1.8 } }, 5), i * 200); hud(); };
-  dogSay('와! 저금통이 열렸어! 🐷');
+  dogSay('와! 저금통이 열렸어! 🐷'); g.wordSay('Yay!');
 }
 let luckArm = false, luckAge = 0, clover = null;
 const luckTry = () => { if (g.day().luckPend > 0) luckArm = true; };   // 잘한 순간: 미션 통과·수확·부탁·광석
@@ -1922,7 +1964,7 @@ function giveLuck(from) {
   flyers.push({ s: s_, a, b: new THREE.Vector3(P_.pos.x, P_.pos.y + 3.2, P_.pos.z), t: 0, dur: 1.1 });
   const el = $('#bonusFx'); el.innerHTML = `🍀 행운 보너스! +${n}분<small>${d.bonusOpen ? '오늘 정말 잘해서 더 놀 수 있어요!' : '오늘 정말 잘하고 있어요! 🐷 저금통에 쏙'}</small>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   sfx('ding'); setTimeout(() => sfx('ding'), 250); for (let i = 0; i < 4; i++) setTimeout(() => hearts({ b: { pos: P_.pos, h: 1.8 } }, 5), i * 180);
-  dogSay('우와! 황금 클로버다! 행운이야 🍀'); hud();
+  dogSay('우와! 황금 클로버다! 행운이야 🍀'); g.wordSay('Wow!'); hud();
 }
 function tickLuck(dt) {
   const d = g.day();
@@ -2807,6 +2849,7 @@ function loop() {
   else if (wet) { if (jHeld || (P_.hitWall && (vx || vz))) P_.vel.y = 3.4; P_.vel.y = Math.max(P_.vel.y, -1.8); }   // 🏊 헤엄: 점프 = 위로, 가만히 = 천천히 가라앉기
   if (!sitting) moveBody(P_, dt, flying ? 0 : wet ? 7 : 25);
   if (flying && P_.ground && !jHeld) { setFly(false); }
+  magicClamp(P_);
   tickBreath(dt);
   if ((stuckChk -= dt) <= 0) { stuckChk = .5; if (unstickBody(P_)) say('끼어 있어서 빼 줬어!'); unstickBody(D_); }
   if ((vx || vz) && P_.hitWall && P_.ground && autoJ && !flying) P_.vel.y = 8.6;
@@ -2823,7 +2866,7 @@ function loop() {
   if (dd > .5) { D_.vel.x = dx / dd * Math.min(6, dd * 3); D_.vel.z = dz / dd * Math.min(6, dd * 3); } else { D_.vel.x = D_.vel.z = 0; }
   moveBody(D_, dt); if (D_.hitWall && D_.ground) D_.vel.y = 8; if (P_.pos.y - D_.pos.y > 1.2 && D_.ground && dd < 3) D_.vel.y = 9;
   if (dd > 12 || (!flying && D_.pos.y < P_.pos.y - 4)) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
-  dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
+  magicClamp(D_); dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
   tickAnimals(dt); tickCrops(dt); tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickStation(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
@@ -2864,5 +2907,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
