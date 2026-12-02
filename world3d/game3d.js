@@ -7,14 +7,14 @@ const VS = () => { if (MEADOW) return g.S.vox3d || (g.S.vox3d = {}); g.S.rvox = 
 
 // ───────── 블록 ─────────
 const SX = 112, SZ = 112, SY = 26, CH = 14;
-const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25, gate: 26, gateo: 27, torch: 28, bed: 29, chest: 30, door: 31, doort: 32, dooro: 33, doorot: 34, wool_r: 35, wool_o: 36, wool_y: 37, wool_g: 38, wool_b: 39, chair: 40, dtable: 41, bookshelf: 42, flowerpot: 43, painting: 44, lamp: 45, rug: 46, dogbed: 47, clock: 48, wflow: 49 };
+const B = { air: 0, grass: 1, dirt: 2, stone: 3, bedrock: 4, log: 5, leaves: 6, wood: 7, cobble: 8, brick: 9, glass: 10, furnace: 11, table: 12, ore: 13, sand: 14, copper: 15, iron: 16, gold: 17, diamond: 18, emerald: 19, train: 20, wool: 21, fence: 22, farmland: 23, water: 24, pot: 25, gate: 26, gateo: 27, torch: 28, bed: 29, chest: 30, door: 31, doort: 32, dooro: 33, doorot: 34, wool_r: 35, wool_o: 36, wool_y: 37, wool_g: 38, wool_b: 39, chair: 40, dtable: 41, bookshelf: 42, flowerpot: 43, painting: 44, lamp: 45, rug: 46, dogbed: 47, clock: 48, wflow: 49, wardrobe: 50 };
 const isWater = id => id === B.water || id === B.wflow;   // 💧 wflow = 흘러온 물
 const BN = Object.fromEntries(Object.entries(B).map(([k, v]) => [v, k]));
-const NAMEKO = { grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대', fence: '울타리', farmland: '밭', pot: '요리 냄비', gate: '울타리 문', gateo: '울타리 문', torch: '횃불', bed: '침대', chest: '상자', door: '문', doort: '문', dooro: '문', doorot: '문', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', chair: '의자', dtable: '식탁', bookshelf: '책장', flowerpot: '화분', painting: '그림 액자', lamp: '램프', rug: '카펫', dogbed: '룽지 방석', clock: '시계' };
+const NAMEKO = { wardrobe: '옷장', grass: '잔디', dirt: '흙', stone: '돌', log: '통나무', leaves: '나뭇잎', wood: '나무', cobble: '조약돌', brick: '벽돌', glass: '유리', sand: '모래', copper: '구리', iron: '철', gold: '금', diamond: '다이아', emerald: '에메랄드', wool: '양털', furnace: '화로', table: '제작대', fence: '울타리', farmland: '밭', pot: '요리 냄비', gate: '울타리 문', gateo: '울타리 문', torch: '횃불', bed: '침대', chest: '상자', door: '문', doort: '문', dooro: '문', doorot: '문', wool_r: '빨간 양털', wool_o: '주황 양털', wool_y: '노란 양털', wool_g: '초록 양털', wool_b: '파란 양털', chair: '의자', dtable: '식탁', bookshelf: '책장', flowerpot: '화분', painting: '그림 액자', lamp: '램프', rug: '카펫', dogbed: '룽지 방석', clock: '시계' };
 const TRANS = new Set([B.glass, B.leaves, B.fence, B.water, B.wflow, B.gate, B.gateo]);
 const FENCEY = new Set([B.fence, B.gate, B.gateo]);   // 울타리·문은 블록 대신 기둥·가로대 모델로 그려요
 const DOORS = new Set([B.door, B.doort, B.dooro, B.doorot]);
-const FURN = ['chair', 'dtable', 'bookshelf', 'flowerpot', 'painting', 'lamp', 'rug', 'dogbed', 'clock'];   // 🛋 가구
+const FURN = ['chair', 'dtable', 'bookshelf', 'flowerpot', 'painting', 'lamp', 'rug', 'dogbed', 'clock', 'wardrobe'];   // 🛋 가구
 const FURNID = new Set(FURN.map(k => B[k]));
 const MODELED = new Set([...FENCEY, ...DOORS, B.torch, B.bed, B.chest, ...FURNID]);   // 블록 대신 모델로 그리는 것들
 [B.torch, B.bed, B.chest, ...DOORS, ...FURNID].forEach(id => TRANS.add(id));
@@ -187,6 +187,7 @@ function generate() {
     for (let x = 62; x <= 65; x++) { setRaw(x, Y, 23, B.wood); setRaw(x, Y, 27, B.wood); }
     setRaw(61, Y, 23, B.wood); setRaw(65, Y + 2, 25, B.torch);
   }
+  genFashion();
   // 저장된 변경 적용
   Object.entries(VS()).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setRaw(x, y, z, v); });
 }
@@ -282,22 +283,7 @@ function dirty(x, z) { const a = Math.floor(x / CH), b = Math.floor(z / CH); dir
 function faceTexture(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); draw((col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); }); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; }
 const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), Array.isArray(mat) ? mat : mat);
 const lam = col => new THREE.MeshLambertMaterial({ color: col });
-function makeGirl() {
-  const root = new THREE.Group(), skin = lam(0xF6D2B0), hair = lam(0x5A3420), dress = lam(0xB06BD8), leg = lam(0xF6D2B0), shoe = lam(0xE5533D);
-  const face = faceTexture(P => { P('#F6D2B0', 0, 0, 16, 16); P('#5A3420', 0, 0, 16, 4); P('#5A3420', 0, 4, 3, 3); P('#2B1D14', 3, 7, 3, 3); P('#2B1D14', 10, 7, 3, 3); P('#fff', 3, 7, 1, 1); P('#fff', 10, 7, 1, 1); P('#FF9AA8', 2, 11, 2, 1); P('#FF9AA8', 12, 11, 2, 1); P('#D9606E', 6, 12, 4, 1); });
-  const head = box(.5, .5, .5, [skin, skin, hair, skin, new THREE.MeshLambertMaterial({ map: face }), hair]); head.position.y = 1.45;
-  const hairBack = box(.54, .75, .2, hair); hairBack.position.set(0, 1.35, -.2);
-  const bow = box(.22, .14, .1, lam(0xFF6FA0)); bow.position.set(.18, 1.72, -.1);
-  const body = box(.46, .45, .3, dress); body.position.y = 1.0;
-  const skirt = box(.58, .3, .4, dress); skirt.position.y = .68;
-  const armL = box(.14, .45, .14, dress), armR = armL.clone(); armL.position.set(-.32, 1.0, 0); armR.position.set(.32, 1.0, 0);
-  [armL, armR].forEach(a => { a.geometry = a.geometry.clone(); a.geometry.translate(0, -.18, 0); a.position.y += .18; });
-  const legL = new THREE.Group(), legR = new THREE.Group();
-  [legL, legR].forEach((L, i) => { const l = box(.16, .45, .16, leg); l.position.y = -.22; const s = box(.2, .1, .24, shoe); s.position.set(0, -.47, .03); L.add(l, s); L.position.set(i ? .12 : -.12, .52, 0); });
-  root.add(head, hairBack, bow, body, skirt, armL, armR, legL, legR);
-  root.userData = { armL, armR, legL, legR, head };
-  return root;
-}
+function makeGirl() { return dressGirl(new THREE.Group(), look()); }   // 👗 옷·머리는 dressGirl (패션 거리)
 function makeDog() {
   const root = new THREE.Group(), fur = lam(0xE0A85A), dark = lam(0xB97A33), light = lam(0xF6DDB0);
   const body = box(.36, .3, .62, fur); body.position.y = .42;
@@ -393,8 +379,8 @@ function init() {
   { const PX = MEADOW ? S.px3d : (S.rpx || {})[REGION]; if (PX) P_.pos.set(PX[0], PX[1], PX[2]); }
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (MEADOW && !S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); drawSnowmen(); initMart(); } else regionInit();
-  initEnv(); initStation(); initCoats(); testBanner();
+  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); initBakery(); initJenny(); drawSnowmen(); initMart(); initFashion(); } else regionInit();
+  initEnv(); initStation(); initCoats(); initSnowBtn(); testBanner();
   if (S.arrive) { const ar = regionOf(S.arrive); delete S.arrive; g.save(); setTimeout(() => { g.toast(`🚉 ${ar.icon} ${ar.ko}에 도착했어요!`); dogSay(MEADOW ? '집에 왔다! 🏡' : `${ar.ko}다! 신기한 게 가득해 ✨`); }, 1200); }
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
   if (MEADOW && CAVE.entrance) { const [ex, ey, ez] = CAVE.entrance, lab = makeLabel('⛏ 동굴 입구'); lab.position.set(ex + .5, ey + 3.2, ez + .5); scene.add(lab); }
@@ -595,6 +581,7 @@ function action(sx, sy, hold) {
   const dp = hitDrop(); if (dp) return pickDrop(dp);
   if (holding() === 'snowball' || smParts.length) { pickWater = pickPlace = false; const h0 = pick(); if (snowAction(h0, hold, sx, sy, true)) return; }
   { const mk = hitMart(); if (mk) return martTap(mk); }
+  { const fs = MEADOW && hitFashion(); if (fs) return fashionTap(fs); }
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
@@ -602,8 +589,6 @@ function action(sx, sy, hold) {
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
   pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false; window.__lastAct = { h: h && [h.x, h.y, h.z, h.id, h.n.join(''), +h.dist.toFixed(1)], held, mode };
-  if (snowOn() && h && (!held || held === 'shears' || held === 'stick') && snowAction(h, hold, sx, sy)) return;
-  if (snowOn() && h && held && B[held] && !(g.day().snowHint)) { g.day().snowHint = 1; g.save(); setTimeout(() => dogSay('눈덩이는 아래 칸에서 ⛏ 곡괭이를 고르고 하얀 땅을 톡! ❄️'), 600); }
   const ck = hitCrop() || (h && h.id === B.farmland && h.n[1] === 1 && S.crops3d[h.x + ',' + (h.y + 1) + ',' + h.z] ? h.x + ',' + (h.y + 1) + ',' + h.z : null);
   if (ck) { const [cx, cy, cz] = ck.split(',').map(Number); if (Math.hypot(cx + .5 - P_.pos.x, cz + .5 - P_.pos.z) > 6) return say('조금 더 가까이 가자!'); return tapCrop(ck); }
   if (h && h.dist <= 6.5) {
@@ -767,6 +752,7 @@ function tableMenu(h) {
     { id: 'rug', name: 'rug', need: { wool: 2 }, give: () => g.give('rug', 1) },
     { id: 'dogbed', name: 'dog bed', need: { wool: 3, wood: 1 }, give: () => g.give('dogbed', 1) },
     { id: 'clock', name: 'clock', need: { gold: 2, glass: 1 }, give: () => g.give('clock', 1) },
+    { id: 'wardrobe', name: 'wardrobe', need: { wood: 6 }, give: () => g.give('wardrobe', 1) },
     { id: 'raincoat', name: '🧥 우비', need: { wool_y: 3 }, give: () => g.give('raincoat', 1) },
     { id: 'dogcoat', name: '🐶 룽지 우비', need: { wool_y: 2 }, give: () => g.give('dogcoat', 1) },
     { id: 'stick', name: '나뭇가지 ×4', need: { wood: 1 }, give: () => g.give('stick', 4) },
@@ -1204,8 +1190,8 @@ function recipeBook() {
 }
 
 // ───────── 만들기 연출: 재료가 날아가고 → 반짝/연기 → 완성품이 툭 튀어나와 줍기 ─────────
-const SENT = { baked_potato: 'The potato is baked.', fried_egg: 'The egg is fried.', bread: 'The bread is baked.', cookie: 'The cookies are baked.', cake: 'The cake is baked.', pumpkin_pie: 'The pie is baked.', apple_pie: 'The pie is baked.', pancake: 'The pancakes are cooked.', omelet: 'The omelet is cooked.', carrot_soup: 'The soup is cooked.', potato_soup: 'The soup is cooked.', beet_soup: 'The soup is cooked.', pumpkin_soup: 'The soup is cooked.', salad: 'The salad is made.', melon_juice: 'The juice is made.', fence: 'The fence is made.', gate: 'The gate is made.', torch: 'The torches are made.', chair: 'The chair is made.', dtable: 'The table is made.', bookshelf: 'The bookshelf is made.', flowerpot: 'The flowerpot is made.', painting: 'The painting is made.', lamp: 'The lamp is made.', rug: 'The rug is made.', dogbed: 'The dog bed is made.', clock: 'The clock is made.', door: 'The door is made.', bed: 'The bed is made.', chest: 'The chest is made.', wool_r: 'The wool is dyed.', wool_o: 'The wool is dyed.', wool_y: 'The wool is dyed.', wool_g: 'The wool is dyed.', wool_b: 'The wool is dyed.', bucket: 'The bucket is made.', raincoat: 'The raincoat is made.', dogcoat: 'The raincoat is made.', stick: 'The sticks are made.', shears: 'The shears are made.', glass: 'The glass is made.', brick: 'The bricks are baked.' };
-const ENN = { shears: 'shears', raincoat: 'raincoat', dogcoat: 'raincoat', stick: 'sticks', snowball: 'snowballs', chair: 'chair', dtable: 'table', bookshelf: 'bookshelf', flowerpot: 'flowerpot', painting: 'painting', lamp: 'lamp', rug: 'rug', dogbed: 'dog bed', clock: 'clock', flower: 'flower', heart: 'heart', emerald: 'emeralds', diamond: 'diamond', iron: 'iron', gold: 'gold', copper: 'copper', wood: 'wood', log: 'log', cobble: 'cobblestone', stone: 'stone', dirt: 'dirt', sand: 'sand', leaves: 'leaves', wheat: 'wheat', seeds: 'seeds', carrot: 'carrot', potato: 'potato', apple: 'apple', egg: 'egg', milk: 'milk', wool: 'wool', beetroot: 'beetroot', beet_seeds: 'beetroot seeds', pumpkin: 'pumpkin', pumpkin_seeds: 'pumpkin seeds', melon: 'melon', melon_seeds: 'melon seeds', water_bucket: 'water bucket', torch: 'torches', door: 'door', bed: 'bed', chest: 'chest', wool_r: 'red wool', wool_o: 'orange wool', wool_y: 'yellow wool', wool_g: 'green wool', wool_b: 'blue wool', fence: 'fence', gate: 'gate', bucket: 'bucket', glass: 'glass', brick: 'bricks', pick: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'hoe', sword: 'sword' };
+const SENT = { baked_potato: 'The potato is baked.', fried_egg: 'The egg is fried.', bread: 'The bread is baked.', cookie: 'The cookies are baked.', cake: 'The cake is baked.', pumpkin_pie: 'The pie is baked.', apple_pie: 'The pie is baked.', pancake: 'The pancakes are cooked.', omelet: 'The omelet is cooked.', carrot_soup: 'The soup is cooked.', potato_soup: 'The soup is cooked.', beet_soup: 'The soup is cooked.', pumpkin_soup: 'The soup is cooked.', salad: 'The salad is made.', melon_juice: 'The juice is made.', fence: 'The fence is made.', gate: 'The gate is made.', torch: 'The torches are made.', chair: 'The chair is made.', dtable: 'The table is made.', bookshelf: 'The bookshelf is made.', flowerpot: 'The flowerpot is made.', painting: 'The painting is made.', lamp: 'The lamp is made.', rug: 'The rug is made.', dogbed: 'The dog bed is made.', clock: 'The clock is made.', wardrobe: 'The wardrobe is made.', door: 'The door is made.', bed: 'The bed is made.', chest: 'The chest is made.', wool_r: 'The wool is dyed.', wool_o: 'The wool is dyed.', wool_y: 'The wool is dyed.', wool_g: 'The wool is dyed.', wool_b: 'The wool is dyed.', bucket: 'The bucket is made.', raincoat: 'The raincoat is made.', dogcoat: 'The raincoat is made.', stick: 'The sticks are made.', shears: 'The shears are made.', glass: 'The glass is made.', brick: 'The bricks are baked.' };
+const ENN = { wardrobe: 'wardrobe', shears: 'shears', raincoat: 'raincoat', dogcoat: 'raincoat', stick: 'sticks', snowball: 'snowballs', chair: 'chair', dtable: 'table', bookshelf: 'bookshelf', flowerpot: 'flowerpot', painting: 'painting', lamp: 'lamp', rug: 'rug', dogbed: 'dog bed', clock: 'clock', flower: 'flower', heart: 'heart', emerald: 'emeralds', diamond: 'diamond', iron: 'iron', gold: 'gold', copper: 'copper', wood: 'wood', log: 'log', cobble: 'cobblestone', stone: 'stone', dirt: 'dirt', sand: 'sand', leaves: 'leaves', wheat: 'wheat', seeds: 'seeds', carrot: 'carrot', potato: 'potato', apple: 'apple', egg: 'egg', milk: 'milk', wool: 'wool', beetroot: 'beetroot', beet_seeds: 'beetroot seeds', pumpkin: 'pumpkin', pumpkin_seeds: 'pumpkin seeds', melon: 'melon', melon_seeds: 'melon seeds', water_bucket: 'water bucket', torch: 'torches', door: 'door', bed: 'bed', chest: 'chest', wool_r: 'red wool', wool_o: 'orange wool', wool_y: 'yellow wool', wool_g: 'green wool', wool_b: 'blue wool', fence: 'fence', gate: 'gate', bucket: 'bucket', glass: 'glass', brick: 'bricks', pick: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'hoe', sword: 'sword' };
 const enOf = k => (RECIPES.find(r => r.id === k) || {}).en || ENN[k] || k;
 const texCache = {};
 function texOf(url) { if (texCache[url]) return texCache[url]; const t = new THREE.TextureLoader().load(url); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return texCache[url] = t; }
@@ -1649,14 +1635,39 @@ function tapSnowman(i, hold) {
   else return say(s_.nose && s_.arms ? '귀여운 눈사람이에요 ⛄' : `${s_.nose ? '' : '🥕 당근을 들고 누르면 코! '}${s_.arms ? '' : '🌿 나뭇가지를 들고 누르면 팔!'}`);
   if (s_.nose && s_.arms) { did('snowman'); hearts({ b: { pos: new THREE.Vector3(s_.x + .5, s_.y, s_.z + .5), h: 2 } }, 10); setTimeout(() => lifeMoment('snowman'), 1200); }
 }
+// ❄️ 눈 버튼: 톡 = 눈 뭉치기 · 톡톡 = 던지기 · 꾹 = 눈사람 (눈이 쌓였거나 눈덩이가 있을 때만 보여요)
+let snowLastTap = 0, snowPressT = null, snowLong = false;
+function snowGroundOK() { const x = Math.floor(P_.pos.x), z = Math.floor(P_.pos.z), y = Math.floor(P_.pos.y + .05); return snowOn() && skyAt(x, y, z) >= 15 && !inWater(); }
+function snowScoop() {
+  if (!snowGroundOK()) return say(S.inv.snowball > 0 ? '❄️ 두 번 톡 = 던지기 · 꾹 = 눈사람' : '눈이 쌓인 바깥에서 뭉쳐요 ❄️');
+  if ((S.inv.snowball || 0) >= 16) return say('눈덩이는 16개까지 들 수 있어요');
+  g.give('snowball'); did('snowball'); g.save(); paintHot(); swing(); snowPuff(new THREE.Vector3(P_.pos.x, P_.pos.y + .2, P_.pos.z)); say(`눈덩이 +1 ❄️ (${S.inv.snowball})`); snowBtn();
+}
+function snowThrow() {
+  if (!(S.inv.snowball > 0)) return say('눈덩이가 없어요. ❄️ 톡 해서 먼저 뭉쳐요');
+  S.inv.snowball--; paintHot(); swing(); g.save();
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = Math.max(dir.y, -.1) + .1; dir.normalize();
+  girl.rotation.y = Math.atan2(dir.x, dir.z); throwSnow(new THREE.Vector3(P_.pos.x, P_.pos.y + 1.4, P_.pos.z), dir, 'jio'); snowBtn();
+}
+function snowMan() {
+  if ((S.inv.snowball || 0) < 3) return say('눈사람은 눈덩이 3개! ❄️ 톡 해서 더 뭉쳐요');
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), x = Math.floor(P_.pos.x + fx * 1.6), z = Math.floor(P_.pos.z + fz * 1.6);
+  let y = Math.floor(P_.pos.y + 1); while (y > 1 && !solid(get(x, y - 1, z))) y--;
+  if (get(x, y, z) || get(x, y + 1, z) || Math.abs(y - P_.pos.y) > 2) return say('앞에 눈사람 만들 빈 땅이 없어요');
+  S.inv.snowball -= 3; (S.snowmen = S.snowmen || []).push({ x, y, z, r: Math.atan2(P_.pos.x - (x + .5), P_.pos.z - (z + .5)) }); g.save(); drawSnowmen(); paintHot(); swing(); snowPuff(new THREE.Vector3(x + .5, y + .5, z + .5));
+  dogSay('눈사람이다! 당근 코랑 나뭇가지 팔을 달아 줘! ⛄'); snowBtn();
+}
+function snowBtn() { const b = $('#kS'); if (!b) return; const on = worldOpen() && !g.paused && (snowOn() || S.inv.snowball > 0); b.style.display = on ? '' : 'none'; b.innerHTML = `❄️<small style="position:absolute;right:2px;bottom:0;font:700 13px Jua">${S.inv.snowball || ''}</small>`; }
+function initSnowBtn() {
+  const b = $('#kS'); if (!b) return;
+  b.onpointerdown = e => { e.preventDefault(); snowLong = false; clearTimeout(snowPressT); snowPressT = setTimeout(() => { snowLong = true; snowLastTap = 0; snowMan(); }, 600); };
+  b.onpointerup = e => { e.preventDefault(); clearTimeout(snowPressT); if (snowLong) return; const t = performance.now(); if (t - snowLastTap < 380) { snowLastTap = 0; snowThrow(); } else { snowLastTap = t; snowScoop(); } };
+  ['pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearTimeout(snowPressT)));
+  setInterval(() => { snowBtn(); if (snowOn() && worldOpen() && !g.day().snowBtnHint) { g.day().snowBtnHint = 1; g.save(); dogSay('눈이 쌓였어! ❄️ 버튼: 톡 = 뭉치기 · 톡톡 = 던지기 · 꾹 = 눈사람'); } }, 700);
+}
 function snowAction(h, hold, sx, sy, early) {   // action()에서 먼저 불러요. 처리했으면 true
   const held = holding(), smi = hitSnowman();
   if (smi != null) { tapSnowman(smi, hold); return true; }
-  const snowy = !!(snowOn() && h && h.dist <= 6.5 && h.n[1] === 1 && solid(h.id) && !MODELED.has(h.id) && h.id !== B.farmland && skyAt(h.x, h.y + 1, h.z) >= 15);
-  const gather = () => {
-    if ((S.inv.snowball || 0) >= 16) return say('눈덩이는 16개까지 들 수 있어요'), true;
-    g.give('snowball'); did('snowball'); g.save(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1, h.z + .5)); say(`눈덩이 +1 ❄️ (${S.inv.snowball})`); return true;
-  };
   if (held === 'snowball' && worldOpen()) {
     const target = hitVillager();
     const near = h && h.n[1] === 1 && h.dist <= 3.2 && !target && solid(h.id) && !get(h.x, h.y + 1, h.z) && !get(h.x, h.y + 2, h.z);
@@ -1664,12 +1675,10 @@ function snowAction(h, hold, sx, sy, early) {   // action()에서 먼저 불러�
       S.inv.snowball -= 3; (S.snowmen = S.snowmen || []).push({ x: h.x, y: h.y + 1, z: h.z, r: Math.atan2(P_.pos.x - (h.x + .5), P_.pos.z - (h.z + .5)) }); g.save(); drawSnowmen(); paintHot(); swing(); snowPuff(new THREE.Vector3(h.x + .5, h.y + 1.5, h.z + .5));
       dogSay('눈사람이다! 당근 코랑 나뭇가지 팔을 달아 줘! ⛄'); return true;
     }
-    if (snowy && !target) return gather();   // 3개가 안 되면 땅을 톡 → 계속 모으기
     if (near) return say('눈덩이가 3개 있어야 눈사람을 만들어요 ❄️'), true;
     S.inv.snowball--; paintHot(); swing();
     throwSnow(new THREE.Vector3(P_.pos.x, P_.pos.y + 1.4, P_.pos.z), ray.ray.direction.clone().add(new THREE.Vector3(0, .08, 0)).normalize(), 'jio'); return true;
   }
-  if (!early && snowy && (!held || held === 'shears' || held === 'stick')) return gather();   // ⛏ 곡괭이(빈손)로 눈 덮인 땅을 톡 (꾹 눌러도) → 눈덩이
   return false;
 }
 
@@ -2184,6 +2193,312 @@ function tickRegion(dt) {
 }
 function hitLuna() { return lunaParts.length && ray.intersectObjects(lunaParts, false).length > 0; }
 
+// ───────── 👗 지오 꾸미기: 옷 · 머리 · 거울 ─────────
+const CCOL = { red: 0xE5333D, pink: 0xFF8FB8, yellow: 0xFFD93D, green: 0x4CB84A, blue: 0x3F8FE0, purple: 0xB06BD8, white: 0xF4F1EA, black: 0x2B2B2B };
+const CCOL_KO = { red: '빨강', pink: '분홍', yellow: '노랑', green: '초록', blue: '파랑', purple: '보라', white: '하양', black: '검정' };
+const CLOTHES = {
+  tshirt: { slot: 'top', en: 'T-shirt', ko: '티셔츠', cost: 2 }, hoodie: { slot: 'top', en: 'hoodie', ko: '후드티', cost: 2 }, sweater: { slot: 'top', en: 'sweater', ko: '스웨터', cost: 2 },
+  skirt: { slot: 'bottom', en: 'skirt', ko: '치마', cost: 2 }, pants: { slot: 'bottom', en: 'pants', ko: '바지', cost: 2, pl: 1 }, shorts: { slot: 'bottom', en: 'shorts', ko: '반바지', cost: 2, pl: 1 },
+  dress: { slot: 'dress', en: 'dress', ko: '원피스', cost: 3 },
+  cap: { slot: 'hat', en: 'cap', ko: '야구모자', cost: 2 }, beret: { slot: 'hat', en: 'beret', ko: '베레모', cost: 2 }, sunhat: { slot: 'hat', en: 'sun hat', ko: '밀짚모자', cost: 2 },
+  glasses: { slot: 'glasses', en: 'glasses', ko: '안경', cost: 2, pl: 1 }, scarf: { slot: 'scarf', en: 'scarf', ko: '목도리', cost: 2 }, backpack: { slot: 'bag', en: 'backpack', ko: '가방', cost: 2 }
+};
+const HAIRS = { long: { en: 'long hair', ko: '긴 머리' }, short: { en: 'short hair', ko: '단발' }, ponytail: { en: 'a ponytail', ko: '포니테일' }, pigtails: { en: 'pigtails', ko: '양갈래' }, bun: { en: 'a bun', ko: '똥머리' }, braids: { en: 'braids', ko: '땋은 머리' } };
+const HCOL = { brown: 0x5A3420, black: 0x1E1A18, blonde: 0xE8C35A, red: 0xB8452A, pink: 0xFF8FB8, purple: 0x9A5BD0, blue: 0x4F86E0, mint: 0x5FD3B0 };
+const HCOL_KO = { brown: '갈색', black: '검정', blonde: '금발', red: '빨강', pink: '분홍', purple: '보라', blue: '파랑', mint: '민트' };
+const cKey = id => id.split(':')[0], cCol = id => id.split(':')[1];
+const clothEn = id => `${cCol(id)} ${CLOTHES[cKey(id)].en}`, clothKo = id => `${CCOL_KO[cCol(id)]} ${CLOTHES[cKey(id)].ko}`;
+const aCloth = id => (CLOTHES[cKey(id)].pl ? '' : 'a ') + clothEn(id);
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const dark = c => new THREE.Color(c).multiplyScalar(.72).getHex();
+function look() {
+  if (!S.closet) S.closet = ['dress:purple', 'tshirt:white', 'skirt:purple'];
+  if (!S.wear) S.wear = { dress: 'dress:purple' };
+  if (!S.hair) S.hair = { s: 'long', c: 'brown' };
+  return { wear: S.wear, hair: S.hair };
+}
+function wearWith(wear, id) {   // 옷 한 벌을 입힌 새 차림 (원피스 ↔ 위·아래는 함께 못 입어요)
+  const w = Object.assign({}, wear), sl = CLOTHES[cKey(id)].slot, owned = S.closet || [];
+  if (w[sl] === id && sl !== 'dress' && sl !== 'top' && sl !== 'bottom') { delete w[sl]; return w; }   // 모자·안경·목도리·가방은 한 번 더 누르면 벗기
+  w[sl] = id;
+  if (sl === 'dress') { delete w.top; delete w.bottom; }
+  if (sl === 'top' || sl === 'bottom') { delete w.dress; if (!w.top) w.top = owned.find(x => cKey(x) === 'tshirt') || 'tshirt:white'; if (!w.bottom) w.bottom = owned.find(x => CLOTHES[cKey(x)].slot === 'bottom') || 'skirt:purple'; }
+  return w;
+}
+// 지오(또는 가게 언니들) 모습을 차림대로 만들어요. root 안의 lookG만 바꿔서 위치·우비·들고 있는 물건은 그대로
+function dressGirl(root, L) {
+  if (root.userData.lookG) root.remove(root.userData.lookG);
+  const G_ = new THREE.Group(), W = L.wear || {}, H = L.hair || { s: 'long', c: 'brown' }, add = (...m) => G_.add(...m);
+  const hc = HCOL[H.c] != null ? HCOL[H.c] : HCOL.brown, hs = hex(hc), skinC = L.skin || 0xF6D2B0;
+  const skin = lam(skinC), hair = lam(hc), shoe = lam(L.shoe || 0xE5533D), pinkT = lam(0xFF6FA0);
+  const face = faceTexture(P => { P(hex(skinC), 0, 0, 16, 16); P(hs, 0, 0, 16, 4); if (H.s !== 'bun') P(hs, 0, 4, 3, 3); P('#2B1D14', 3, 7, 3, 3); P('#2B1D14', 10, 7, 3, 3); P('#fff', 3, 7, 1, 1); P('#fff', 10, 7, 1, 1); P('#FF9AA8', 2, 11, 2, 1); P('#FF9AA8', 12, 11, 2, 1); P('#D9606E', 6, 12, 4, 1); });
+  const head = box(.5, .5, .5, [skin, skin, hair, skin, new THREE.MeshLambertMaterial({ map: face }), hair]); head.position.y = 1.45; add(head);
+  const hb = (w, h, d, x, y, z, m = hair, rx = 0) => { const b = box(w, h, d, m); b.position.set(x, y, z); b.rotation.x = rx; add(b); return b; };
+  if (H.s === 'long') hb(.54, .75, .2, 0, 1.35, -.2);
+  if (H.s === 'short') { hb(.54, .4, .2, 0, 1.5, -.2); [-1, 1].forEach(sd => hb(.04, .34, .36, sd * .27, 1.47, -.04)); }
+  if (H.s === 'ponytail') { hb(.54, .32, .14, 0, 1.55, -.21); hb(.16, .52, .16, 0, 1.4, -.38, hair, .35); hb(.18, .07, .18, 0, 1.64, -.32, pinkT); }
+  if (H.s === 'pigtails') { hb(.54, .32, .14, 0, 1.55, -.21); [-1, 1].forEach(sd => { hb(.15, .46, .15, sd * .34, 1.32, -.08); hb(.17, .06, .17, sd * .34, 1.56, -.08, pinkT); }); }
+  if (H.s === 'bun') { hb(.54, .36, .14, 0, 1.53, -.21); hb(.26, .22, .26, 0, 1.79, -.12); }
+  if (H.s === 'braids') { hb(.54, .36, .14, 0, 1.53, -.21); [-1, 1].forEach(sd => { hb(.11, .62, .11, sd * .2, 1.2, .18); hb(.13, .06, .13, sd * .2, .88, .18, pinkT); }); }
+  if (!W.hat && H.s !== 'ponytail' && H.s !== 'pigtails' && H.s !== 'braids') hb(.22, .14, .1, .18, 1.72, -.1, pinkT);   // 리본
+  // 옷
+  const top = W.dress || W.top || 'tshirt:white', topK = cKey(top), topC = CCOL[cCol(top)];
+  const bot = W.dress ? null : (W.bottom || 'skirt:purple'), botK = bot && cKey(bot), botC = bot && CCOL[cCol(bot)];
+  const tm = lam(topC);
+  hb(.46, .45, .3, 0, 1.0, 0, tm);
+  if (topK === 'hoodie') { hb(.42, .16, .14, 0, 1.2, -.2, lam(dark(topC))); hb(.28, .1, .02, 0, .88, .155, lam(dark(topC))); [-1, 1].forEach(sd => hb(.02, .16, .02, sd * .07, 1.08, .155, lam(0xFFFFFF))); }
+  if (topK === 'sweater') { const st = lam(topC === CCOL.white ? 0xE5333D : 0xFFFFFF); hb(.465, .05, .305, 0, 1.06, 0, st); hb(.465, .05, .305, 0, .92, 0, st); hb(.3, .05, .31, 0, 1.21, 0, lam(dark(topC))); }
+  if (topK === 'tshirt') hb(.16, .04, .305, 0, 1.21, 0, lam(dark(topC)));
+  if (topK === 'dress') { hb(.3, .05, .305, 0, 1.21, 0, lam(0xFFFFFF)); hb(.58, .34, .42, 0, .66, 0, tm); hb(.585, .04, .425, 0, .52, 0, lam(0xFFFFFF)); }
+  if (botK === 'skirt') hb(.58, .3, .4, 0, .68, 0, lam(botC));
+  if (botK === 'pants' || botK === 'shorts') hb(.46, .2, .3, 0, .7, 0, lam(botC));
+  const shortSleeve = topK === 'tshirt' || topK === 'dress';
+  const mkArm = x => { const a = box(.14, .45, .14, tm); a.geometry.translate(0, -.18, 0); a.position.set(x, 1.18, 0); if (shortSleeve) { const lw = box(.145, .24, .145, skin); lw.position.y = -.3; a.add(lw); } else { const hd = box(.13, .07, .13, skin); hd.position.y = -.44; a.add(hd); } add(a); return a; };
+  const armL = mkArm(-.32), armR = mkArm(.32);
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  [legL, legR].forEach((Lg, i) => {
+    const l = box(.16, .45, .16, botK === 'pants' ? lam(botC) : skin); l.position.y = -.22; const s = box(.2, .1, .24, shoe); s.position.set(0, -.47, .03); Lg.add(l, s);
+    if (botK === 'shorts') { const sh = box(.17, .2, .17, lam(botC)); sh.position.y = -.08; Lg.add(sh); }
+    Lg.position.set(i ? .12 : -.12, .52, 0); add(Lg);
+  });
+  // 모자 · 안경 · 목도리 · 가방
+  if (W.hat) { const k = cKey(W.hat), c = CCOL[cCol(W.hat)];
+    if (k === 'cap') { hb(.54, .16, .54, 0, 1.76, 0, lam(c)); hb(.48, .04, .28, 0, 1.7, .36, lam(dark(c))); }
+    if (k === 'beret') { const b = hb(.6, .1, .58, 0, 1.73, -.02, lam(c)); b.rotation.z = .12; hb(.06, .07, .06, .02, 1.81, -.02, lam(dark(c))); }
+    if (k === 'sunhat') { const sw = lam(0xE8C870); hb(.92, .04, .92, 0, 1.71, 0, sw); hb(.52, .18, .52, 0, 1.8, 0, sw); hb(.53, .06, .53, 0, 1.74, 0, lam(c)); } }
+  if (W.glasses) { const fm = lam(CCOL[cCol(W.glasses)]), ln = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: .3 });
+    [-1, 1].forEach(sd => { hb(.17, .13, .02, sd * .125, 1.45, .255, fm); hb(.12, .08, .01, sd * .125, 1.45, .268, ln); }); hb(.08, .03, .02, 0, 1.47, .255, fm); }
+  if (W.scarf) { const c = CCOL[cCol(W.scarf)]; hb(.5, .1, .34, 0, 1.21, 0, lam(c)); hb(.1, .26, .05, .12, 1.06, .17, lam(c)); hb(.1, .04, .051, .12, .97, .17, lam(dark(c))); }
+  if (W.bag) { const c = CCOL[cCol(W.bag)]; hb(.38, .42, .16, 0, 1.0, -.24, lam(c)); hb(.26, .14, .02, 0, .88, -.325, lam(dark(c))); [-1, 1].forEach(sd => hb(.05, .4, .02, sd * .14, 1.0, .155, lam(dark(c)))); }
+  root.add(G_); Object.assign(root.userData, { armL, armR, legL, legR, head, lookG: G_ });
+  if (root === girl && heldMesh) armR.add(heldMesh);
+  return root;
+}
+function redressGeo() { dressGirl(girl, look()); }
+// 🪞 거울: 작은 3D 미리보기 (모달 안의 <canvas id="mirror">)
+let mirR = null, mirS = null, mirCam = null, mirM = null, mirLook = null;
+const mirrorHTML = (big) => `<canvas id="mirror" width="240" height="300" style="width:${big ? 200 : 150}px;height:${big ? 250 : 188}px;border:5px solid #C9A227;border-radius:100px 100px 14px 14px;background:linear-gradient(#F4ECFF,#DCEBFF);display:block;margin:0 auto"></canvas>`;
+function mirrorShow(L) {
+  mirLook = L; const cv = $('#mirror'); if (!cv) return;
+  try {
+    if (!mirR) {
+      mirR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); mirR.setSize(240, 300); mirR.setClearColor(0x000000, 0); mirR.outputColorSpace = THREE.SRGBColorSpace;
+      mirS = new THREE.Scene(); mirS.add(new THREE.AmbientLight(0xffffff, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(1, 2, 3); mirS.add(dl);
+      mirCam = new THREE.PerspectiveCamera(30, 240 / 300, .1, 20); mirCam.position.set(0, 1.12, 4.1); mirCam.lookAt(0, .98, 0);
+      mirM = new THREE.Group(); mirS.add(mirM);
+    }
+    dressGirl(mirM, L);
+    if (cv.dataset.loop) return; cv.dataset.loop = '1';
+    const t0 = performance.now(), ctx = cv.getContext('2d');
+    const loop = () => { if (!cv.isConnected) return; mirM.rotation.y = Math.sin((performance.now() - t0) / 900) * .55; mirR.render(mirS, mirCam); ctx.clearRect(0, 0, 240, 300); ctx.drawImage(mirR.domElement, 0, 0); requestAnimationFrame(loop); };
+    loop();
+  } catch (e) { console.warn('mirror', e); }
+}
+// 옷 그림 (16×16 픽셀)
+const clothIconC = {};
+function clothIcon(id) {
+  if (clothIconC[id]) return clothIconC[id];
+  const k = cKey(id), c = hex(CCOL[cCol(id)]), d = hex(dark(CCOL[cCol(id)])), cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d');
+  const P = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); }, O = '#2B2118';
+  if (k === 'tshirt' || k === 'hoodie' || k === 'sweater') {
+    P(O, 3, 2, 10, 13); P(O, 0, 3, 4, k === 'tshirt' ? 5 : 10); P(O, 12, 3, 4, k === 'tshirt' ? 5 : 10);
+    P(c, 4, 3, 8, 11); P(c, 1, 4, 3, k === 'tshirt' ? 3 : 8); P(c, 12, 4, 3, k === 'tshirt' ? 3 : 8); P(d, 6, 3, 4, 1);
+    if (k === 'hoodie') { P(d, 5, 2, 6, 2); P(d, 5, 10, 6, 2); P('#fff', 7, 4, 1, 3); P('#fff', 9, 4, 1, 3); }
+    if (k === 'sweater') { P(c === '#f4f1ea' ? '#E5333D' : '#fff', 4, 7, 8, 1); P(c === '#f4f1ea' ? '#E5333D' : '#fff', 4, 10, 8, 1); }
+  }
+  if (k === 'dress') { P(O, 4, 1, 8, 7); P(O, 2, 7, 12, 9); P(c, 5, 2, 6, 6); P(c, 3, 8, 10, 7); P('#fff', 6, 2, 4, 1); P('#fff', 3, 14, 10, 1); }
+  if (k === 'skirt') { P(O, 4, 3, 8, 3); P(O, 2, 5, 12, 9); P(c, 5, 4, 6, 2); P(c, 3, 6, 10, 7); P(d, 5, 4, 6, 1); }
+  if (k === 'pants' || k === 'shorts') { const h = k === 'pants' ? 13 : 7; P(O, 3, 1, 10, 3); P(O, 3, 3, 4, h); P(O, 9, 3, 4, h); P(c, 4, 2, 8, 2); P(c, 4, 3, 2, h - 1); P(c, 10, 3, 2, h - 1); P(d, 4, 2, 8, 1); }
+  if (k === 'cap') { P(O, 3, 5, 10, 6); P(O, 8, 10, 8, 3); P(c, 4, 6, 8, 4); P(d, 9, 10, 6, 2); P(d, 7, 5, 2, 1); }
+  if (k === 'beret') { P(O, 1, 7, 14, 5); P(c, 2, 8, 12, 3); P(d, 7, 5, 2, 2); }
+  if (k === 'sunhat') { P(O, 0, 9, 16, 3); P(O, 4, 4, 8, 6); P('#E8C870', 1, 10, 14, 1); P('#E8C870', 5, 5, 6, 4); P(c, 5, 8, 6, 1); }
+  if (k === 'glasses') { P(c, 1, 6, 6, 5); P(c, 9, 6, 6, 5); P('#CFEFFF', 2, 7, 4, 3); P('#CFEFFF', 10, 7, 4, 3); P(c, 7, 7, 2, 1); }
+  if (k === 'scarf') { P(O, 1, 4, 14, 5); P(O, 9, 8, 4, 7); P(c, 2, 5, 12, 3); P(c, 10, 8, 2, 6); P(d, 10, 13, 2, 1); }
+  if (k === 'backpack') { P(O, 3, 2, 10, 13); P(c, 4, 3, 8, 11); P(d, 5, 9, 6, 4); P(d, 6, 1, 4, 2); }
+  return clothIconC[id] = cv.toDataURL();
+}
+const clothImg = (id, sz = 44) => `<img src="${clothIcon(id)}" style="width:${sz}px;height:${sz}px;image-rendering:pixelated">`;
+const passMis = () => { const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus(); hud(); };
+const espeak = t => g.speak(t, false, 'emma_'), mspeak2 = t => g.speak(t, false, 'mia_');
+function talkStep(who, line, say_, en, then, back) {   // 언니가 말하고 → 지오가 영어로 대답
+  (who === 'Emma' ? espeak : mspeak2)(line);
+  g.openModal(`<div class="h2">${who === 'Emma' ? '👗' : '💇'} ${who}</div>${say_ || ''}<p style="font:400 20px Jua">${who}: "${g.esc(line)}"</p><div id="tsBox"></div>`);
+  if (window.__mirLook) mirrorShow(window.__mirLook);
+  g.sayBox($('#tsBox'), { en, ko: '', pron: '', id: 'fashion' }, { free: true, nextLabel: '◀ 이전', skip: back, pass: () => { passMis(); then(); } });
+}
+// 👗 Emma's Closet
+let pickC = null;
+function shopEmma(pre) {
+  const L = look(); if (pre) pickC = pre; espeak("Welcome to Emma's Closet!");
+  const sel = pickC, k = sel && cKey(sel), prev = sel ? { wear: wearWith(L.wear, sel), hair: L.hair } : L;
+  const groups = [['👚 윗옷', ['tshirt', 'hoodie', 'sweater']], ['👖 아래옷', ['skirt', 'pants', 'shorts']], ['👗 원피스', ['dress']], ['🎩 모자', ['cap', 'beret', 'sunhat']], ['✨ 소품', ['glasses', 'scarf', 'backpack']]];
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">👗 Emma's Closet</div><p class="note">💎 에메랄드 ${S.inv.emerald || 0} · 마음에 드는 옷을 고르고 색을 골라요</p>
+    <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:center">
+      <div>${mirrorHTML()}<p style="font:400 16px Jua;margin:4px 0">${sel ? `${clothImg(sel, 28)} ${g.esc(clothEn(sel))}` : '🪞 지금 내 모습'}</p></div>
+      <div style="flex:1;min-width:250px;text-align:left">${groups.map(([t, ks]) => `<div style="font:400 15px Jua;margin-top:4px">${t}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${ks.map(kk => `<button class="bk ${k === kk ? 'y' : ''}" data-ck="${kk}" style="min-height:54px;padding:2px 6px;font:400 13px Jua">${clothImg(kk + ':' + (k === kk ? cCol(sel) : 'pink'), 30)}<br>${CLOTHES[kk].ko}</button>`).join('')}</div>`).join('')}
+      ${k ? `<div style="font:400 15px Jua;margin-top:6px">🎨 색깔 · ${CLOTHES[k].ko} 💎${CLOTHES[k].cost}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${Object.keys(CCOL).map(c => `<button data-cc="${c}" title="${c}" style="width:38px;height:38px;border:${cCol(sel) === c ? '4px solid #111' : '2px solid #555'};background:${hex(CCOL[c])};border-radius:8px;position:relative">${S.closet.includes(k + ':' + c) ? '<span style="position:absolute;right:-4px;top:-8px;font-size:14px">✅</span>' : ''}</button>`).join('')}</div>` : ''}</div></div>
+    <div class="nav"><button class="bk" id="fsMine">🚪 내 옷 갈아입기</button>${sel ? (S.closet.includes(sel) ? '<button class="bk g" id="fsWear">✅ 있는 옷 · 입기 ▶</button>' : '<button class="bk g" id="fsTry">🗣 입어 볼래요 ▶</button>') : ''}</div>`);
+  mirrorShow(prev);
+  document.querySelector('#box [data-c]').onclick = () => { pickC = null; g.closeModal(); };
+  document.querySelectorAll('#box [data-ck]').forEach(b => b.onclick = () => { const kk = b.dataset.ck; pickC = kk + ':' + (k === kk ? cCol(sel) : 'pink'); g.speak(CLOTHES[kk].en); shopEmma(); });
+  document.querySelectorAll('#box [data-cc]').forEach(b => b.onclick = () => { pickC = k + ':' + b.dataset.cc; g.speak(b.dataset.cc); shopEmma(); });
+  $('#fsMine').onclick = () => wardrobeMenu(() => shopEmma());
+  if ($('#fsWear')) $('#fsWear').onclick = () => wardrobeMenu(() => shopEmma(), sel);
+  if ($('#fsTry')) $('#fsTry').onclick = () => tryOn(sel);
+}
+function tryOn(id) {
+  const L = look(), prev = { wear: wearWith(L.wear, id), hair: L.hair }, cost = CLOTHES[cKey(id)].cost; window.__mirLook = null;
+  g.openModal(`<div class="h2">🗣 Emma에게 말해요</div>${clothImg(id, 64)}<div id="toBox"></div>`);
+  g.sayBox($('#toBox'), { en: `Can I try on the ${clothEn(id)}?`, ko: '', pron: '', id: 'fashion' }, { free: true, nextLabel: '◀ 다른 옷', skip: () => shopEmma(), pass: () => {
+    passMis(); window.__mirLook = prev; sfx('pop');
+    talkStep('Emma', 'It looks great on you!', mirrorHTML(true), 'How much is it?', () => {
+      window.__mirLook = prev;
+      talkStep('Emma', `It's ${NUMW[cost]} emeralds.`, mirrorHTML(true), "I'll take it!", () => buyCloth(id), () => shopEmma());
+    }, () => shopEmma());
+  } });
+}
+function buyCloth(id) {
+  window.__mirLook = null; const cost = CLOTHES[cKey(id)].cost;
+  if ((S.inv.emerald || 0) < cost) { espeak('Oh no! You need more emeralds.'); return g.openModal(`<div class="h2">👗 Emma</div><div class="en" style="font-size:24px">"Oh no! You need more emeralds."</div><p class="note">💎 ${S.inv.emerald || 0} / ${cost} · 마을 사람 부탁을 들어주면 에메랄드를 받아요</p><div class="nav"><button class="bk" id="byBack">◀ 이전</button></div>`), $('#byBack').onclick = () => shopEmma(); }
+  S.inv.emerald -= cost; S.closet.push(id); const first = !S.gotWardrobe; if (first) { S.gotWardrobe = 1; g.give('wardrobe', 1); } did('buy'); g.save(); paintHot(); hud(); sfx('ding'); fenceDirty = true;
+  const line = first ? 'Thank you! Here is a wardrobe for your clothes!' : 'Thank you! Enjoy your new clothes!'; espeak(line);
+  g.openModal(`<div class="h2">🛍 샀어요!</div>${clothImg(id, 80)}<p style="font:400 22px Jua">${g.esc(clothKo(id))} → 🚪 옷장에 걸었어요</p><p style="font:400 18px Jua">Emma: "${g.esc(line)}"</p>
+    ${first ? `<p style="font:400 18px Jua;color:#8A4A10">🎁 옷장을 선물 받았어요! 🎒 가방에서 꺼내 집에 놓아요</p>` : ''}
+    <div class="nav"><button class="bk" id="byMore">◀ 더 둘러보기</button><button class="bk g" id="byWear">👗 지금 입기 ▶</button></div>`);
+  $('#byMore').onclick = () => shopEmma(); $('#byWear').onclick = () => wardrobeMenu(() => shopEmma(), id);
+}
+// 🚪 옷장: 산 옷이 걸려 있어요. 골라 입고 영어로 말하기
+function wardrobeMenu(back, pre) {
+  const L = look(); let W = Object.assign({}, L.wear), last = null;
+  if (pre) { W = wearWith(W, pre); last = pre; }
+  const paint = () => {
+    const items = S.closet.slice().sort((a, b) => Object.keys(CLOTHES).indexOf(cKey(a)) - Object.keys(CLOTHES).indexOf(cKey(b)));
+    const on = id => Object.values(W).includes(id);
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🚪 지오의 옷장</div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:center"><div>${mirrorHTML()}</div>
+      <div style="flex:1;min-width:240px"><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;background:#8A6234;border:4px solid #4A2F14;padding:8px 6px;border-top:8px solid #4A2F14">${items.map(id => `<button data-wi="${id}" style="width:62px;min-height:66px;border:${on(id) ? '4px solid #FFE14D' : '2px solid #4A2F14'};background:${on(id) ? '#FFF8E0' : '#F4E6CC'};border-radius:6px;font:400 11px Jua;padding:2px">${clothImg(id, 36)}<br>${g.esc(clothKo(id))}</button>`).join('')}</div>
+      <p class="note">옷을 눌러 골라요. 모자·안경·목도리·가방은 한 번 더 누르면 벗어요</p></div></div>
+      <div class="nav">${back ? '<button class="bk" id="wdBack">◀ 이전</button>' : ''}<button class="bk g" id="wdOk">✨ 이렇게 입을래요 ▶</button></div>`);
+    mirrorShow({ wear: W, hair: L.hair });
+    document.querySelector('#box [data-c]').onclick = () => g.closeModal(); if ($('#wdBack')) $('#wdBack').onclick = back;
+    document.querySelectorAll('#box [data-wi]').forEach(b => b.onclick = () => { const id = b.dataset.wi; W = wearWith(W, id); last = Object.values(W).includes(id) ? id : last; g.speak(clothEn(id)); paint(); });
+    $('#wdOk').onclick = () => {
+      if (JSON.stringify(W) === JSON.stringify(L.wear) || !last) { g.closeModal(); return; }
+      g.openModal(`<div class="h2">🪞 거울 앞에서 말해요</div>${mirrorHTML(true)}<div id="wdBox"></div>`); mirrorShow({ wear: W, hair: L.hair });
+      g.sayBox($('#wdBox'), { en: `I'm wearing ${aCloth(last)}.`, ko: '', pron: '', id: 'fashion' }, { free: true, nextLabel: '◀ 다시 고르기', skip: paint, pass: () => {
+        passMis(); S.wear = W; g.save(); redressGeo(); g.closeModal(); sfx('ding');
+        for (let i = 0; i < 14; i++) puff(new THREE.Vector3(P_.pos.x + (Math.random() - .5), P_.pos.y + .3 + Math.random() * 1.5, P_.pos.z + (Math.random() - .5)), 'spark');
+        setTimeout(() => { dspeak('You look great!'); dogSay('You look great! 예뻐! 💕'); }, 500);
+      } });
+    };
+  };
+  paint();
+}
+// 💇 Mia's Salon: 머리 모양 · 색 (하루 첫 번째는 무료, 그다음은 💎2)
+function salonMenu() {
+  const L = look(), free = g.day().salon !== 1; let s = L.hair.s, c = L.hair.c; mspeak2("Welcome to Mia's Salon!");
+  const paint = () => {
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">💇 Mia's Salon</div><p class="note">${free ? '🎁 오늘 첫 머리는 무료!' : `💎 2 (에메랄드 ${S.inv.emerald || 0})`}</p>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:center"><div>${mirrorHTML()}</div>
+      <div style="flex:1;min-width:240px;text-align:left"><div style="font:400 15px Jua">✂ 머리 모양</div><div style="display:flex;gap:4px;flex-wrap:wrap">${Object.keys(HAIRS).map(k => `<button class="bk ${s === k ? 'y' : ''}" data-hs="${k}" style="min-height:40px;padding:2px 8px;font:400 15px Jua">${HAIRS[k].ko}</button>`).join('')}</div>
+      <div style="font:400 15px Jua;margin-top:6px">🎨 머리 색</div><div style="display:flex;gap:4px;flex-wrap:wrap">${Object.keys(HCOL).map(k => `<button data-hc="${k}" title="${k}" style="width:40px;height:40px;border:${c === k ? '4px solid #111' : '2px solid #555'};background:${hex(HCOL[k])};border-radius:20px"></button>`).join('')}</div></div></div>
+      <div class="nav"><button class="bk g" id="slGo">🗣 이렇게 해 주세요 ▶</button></div>`);
+    mirrorShow({ wear: L.wear, hair: { s, c } });
+    document.querySelector('#box [data-c]').onclick = () => g.closeModal();
+    document.querySelectorAll('#box [data-hs]').forEach(b => b.onclick = () => { s = b.dataset.hs; g.speak(HAIRS[s].en.replace(/^a /, '')); paint(); });
+    document.querySelectorAll('#box [data-hc]').forEach(b => b.onclick = () => { c = b.dataset.hc; g.speak(c); paint(); });
+    $('#slGo').onclick = () => {
+      if (s === L.hair.s && c === L.hair.c) return g.toast('머리 모양이나 색을 골라 봐요 ✂');
+      if (!free && (S.inv.emerald || 0) < 2) { mspeak2('Oh no! You need two emeralds.'); return g.toast('💎 에메랄드 2개가 필요해요'); }
+      const nh = { s, c }, steps = [];
+      if (s !== L.hair.s) steps.push({ en: `I want ${HAIRS[s].en}, please.`, mia: 'Sure! Have a seat.' });
+      if (c !== L.hair.c) steps.push({ en: `Can you make it ${c}?`, mia: 'Of course!' });
+      let i = 0; window.__mirLook = null;
+      const next = () => {
+        if (i >= steps.length) return finish();
+        const st = steps[i];
+        g.openModal(`<div class="h2">🗣 Mia에게 말해요</div><div id="slBox"></div>`);
+        g.sayBox($('#slBox'), { en: st.en, ko: '', pron: '', id: 'fashion' }, { free: true, nextLabel: '◀ 이전', skip: paint, pass: () => { passMis(); mspeak2(st.mia); i++; g.toast(`Mia: "${st.mia}" ✂`); setTimeout(next, 900); } });
+      };
+      const finish = () => {
+        sfx('pop'); setTimeout(() => sfx('pop'), 250); setTimeout(() => sfx('ding'), 600);
+        const done_ = () => {
+          S.hair = nh; g.save(); redressGeo(); hud(); mspeak2('Ta-da! You look beautiful!');
+          g.openModal(`<div class="h2">✨ Ta-da!</div>${mirrorHTML(true)}<p style="font:400 20px Jua">Mia: "Ta-da! You look beautiful!"</p><p>${HAIRS[s].ko} · ${HCOL_KO[c]}</p><div class="nav"><button class="bk g" id="slOk">고마워요! ▶</button></div>`);
+          mirrorShow(look()); $('#slOk').onclick = () => { g.closeModal(); setTimeout(() => { dspeak('You look great!'); dogSay('You look great! 💕'); }, 300); };
+          for (let k = 0; k < 16; k++) puff(new THREE.Vector3(P_.pos.x + (Math.random() - .5), P_.pos.y + 1.2 + Math.random() * .8, P_.pos.z + (Math.random() - .5)), 'spark');
+        };
+        if (free) { g.day().salon = 1; g.save(); return done_(); }
+        talkStep('Mia', "That's two emeralds.", '', 'Here you are!', () => { S.inv.emerald -= 2; paintHot(); done_(); }, () => g.closeModal());
+      };
+      next();
+    };
+  };
+  paint();
+}
+// 🛍 패션 거리 (초원 북서쪽): 땅을 그 자리에서만 평평하게 고르고 가게 두 채
+const FASHION = { id: 'fashion', name: '🛍 패션 거리', x: 27, z: 29, r: 11 };
+const FROT = {};   // 가게 의자 방향
+function genFashion() {
+  const Y = BASE + 1, seg = [37, 33, 46, 46];
+  for (let x = 4; x <= 52; x++) for (let z = 4; z <= 52; z++) {
+    const ox = Math.max(15 - x, x - 39, 0), oz = Math.max(15 - z, z - 37, 0), d = Math.hypot(ox, oz), dp = segDist(x, z, seg);
+    const w = Math.min(Math.max(0, Math.min(1, d / 6)), Math.max(0, Math.min(1, (dp - 1.5) / 4))); if (w >= 1) continue;
+    const h = height(x, z), t = Math.round(BASE + (h - BASE) * w);
+    for (let y = t + 1; y < SY; y++) if (get(x, y, z)) setRaw(x, y, z, 0);
+    if (t < h) setRaw(x, t, z, B.grass);
+    HCACHE[x + z * SX] = t;
+    if (dp < 1.3 && t === BASE) setRaw(x, t, z, B.dirt);
+  }
+  for (let x = 4; x <= 52; x++) for (let z = 4; z <= 52; z++) for (let y = BASE + 1; y < SY; y++) if (get(x, y, z) === B.leaves) { let ok = false; for (let dx = -2; dx <= 2 && !ok; dx++) for (let dz = -2; dz <= 2 && !ok; dz++) for (let dy = -3; dy <= 0 && !ok; dy++) if (get(x + dx, y + dy, z + dz) === B.log) ok = true; if (!ok) setRaw(x, y, z, 0); }   // 잘린 나무의 떠 있는 잎 치우기
+  // 광장
+  for (let x = 16; x <= 38; x++) for (let z = 26; z <= 36; z++) setRaw(x, BASE, z, (x + z) % 2 ? B.cobble : B.stone);
+  for (let x = 21; x <= 33; x++) for (let z = 29; z <= 33; z++) if ((x === 21 || x === 33 || z === 29 || z === 33)) setRaw(x, Y, z, B.leaves);
+  for (let x = 22; x <= 32; x++) for (let z = 30; z <= 32; z++) setRaw(x, BASE, z, B.grass);
+  [[17, 27], [37, 27], [17, 36], [37, 36]].forEach(([x, z]) => { setRaw(x, Y, z, B.log); setRaw(x, Y + 1, z, B.log); setRaw(x, Y + 2, z, B.torch); });
+  const shop = (x0, x1, wall, roofA, door) => {
+    for (let x = x0; x <= x1; x++) for (let z = 17; z <= 24; z++) {
+      setRaw(x, BASE, z, B.wood); const edge = x === x0 || x === x1 || z === 17 || z === 24;
+      for (let y = Y; y <= Y + 3; y++) setRaw(x, y, z, edge ? (y === Y + 3 ? roofA : wall) : 0);
+    }
+    for (let x = x0 - 1; x <= x1 + 1; x++) for (let z = 16; z <= 25; z++) setRaw(x, Y + 4, z, (x - x0) % 2 ? roofA : B.wool);
+    door.forEach(x => { setRaw(x, Y, 24, 0); setRaw(x, Y + 1, 24, 0); });
+  };
+  // 👗 Emma's Closet (x17~26)
+  shop(17, 26, B.wool, B.wool_r, [21, 22]);
+  [18, 19, 25].forEach(x => setRaw(x, Y + 1, 24, B.glass)); setRaw(26, Y, 20, B.glass); setRaw(26, Y + 1, 20, B.glass); setRaw(26, Y, 21, B.glass); setRaw(26, Y + 1, 21, B.glass);
+  for (let x = 18; x <= 25; x++) setRaw(x, Y + 2, 18, B.log);   // 옷걸이 봉
+  setRaw(18, Y + 2, 23, B.lamp); setRaw(25, Y + 2, 23, B.lamp);
+  // 💇 Mia's Salon (x29~37)
+  shop(29, 37, B.wool_b, B.wool_b, [33]);
+  [30, 31, 35, 36].forEach(x => setRaw(x, Y + 1, 24, B.glass)); [31, 35].forEach(x => { setRaw(x, Y + 1, 17, B.glass); setRaw(x, Y + 2, 17, B.glass); });
+  [31, 35].forEach(x => { setRaw(x, Y, 18, B.chair); FROT[fkey(x, Y, 18)] = 2; });
+  setRaw(30, Y + 2, 22, B.lamp); setRaw(36, Y + 2, 22, B.lamp);
+  for (let y = Y; y <= Y + 2; y++) setRaw(28, y, 25, [B.wool_r, B.wool, B.wool_b][y - Y]);   // 미용실 기둥
+}
+const fashionHit = []; let emmaG = null, miaG = null;
+function initFashion() {
+  const Y = BASE + 1;
+  const npc = (L, name, ko, x, z, ry) => { const m = new THREE.Group(); dressGirl(m, L); m.position.set(x, Y, z); m.rotation.y = ry; scene.add(m); const lab = makeLabel(`${ko} ${name}`); lab.position.set(x, Y + 2.35, z); scene.add(lab); m.traverse(o => { if (o.isMesh) { o.userData.fs = name; fashionHit.push(o); } }); return m; };
+  emmaG = npc({ wear: { dress: 'dress:pink', glasses: 'glasses:black' }, hair: { s: 'bun', c: 'blonde' }, skin: 0xF1C7A0, shoe: 0x2B2B2B }, 'Emma', '👗 옷가게', 23.5, 21.5, 0);
+  miaG = npc({ wear: { top: 'sweater:purple', bottom: 'pants:black', scarf: 'scarf:yellow' }, hair: { s: 'ponytail', c: 'pink' }, skin: 0xE8B890, shoe: 0xFFFFFF }, 'Mia', '💇 미용사', 33.5, 20.5, 0);
+  // 옷걸이에 걸린 옷 (누르면 그 옷을 골라요)
+  ['tshirt:red', 'hoodie:blue', 'sweater:yellow', 'dress:pink', 'skirt:purple', 'pants:blue', 'cap:green', 'backpack:red'].forEach((id, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.75, .75), new THREE.MeshBasicMaterial({ map: texOf(clothIcon(id)), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+    m.position.set(18.5 + i, Y + 1.45, 18.75); m.userData.fs = 'cloth:' + id; scene.add(m); fashionHit.push(m);
+  });
+  [["👗 Emma's Closet", 21.5, Y + 6, 20.5], ["💇 Mia's Salon", 33, Y + 6, 20.5], ['🛍 패션 거리 · Fashion Street', 27.5, Y + 3.2, 31.5]].forEach(([t, x, y, z]) => { const l = makeLabel(t); l.position.set(x, y, z); scene.add(l); });
+  { const dx = FASHION.x - CX, dz = FASHION.z - CZ, d = Math.hypot(dx, dz), px = CX + dx / d * 16, pz = CZ + dz / d * 16; const lab = makeLabel(`➡ ${FASHION.name}`); lab.position.set(px + .5, height(Math.round(px), Math.round(pz)) + 2.4, pz + .5); scene.add(lab); }
+}
+function hitFashion() { if (!fashionHit.length) return null; const hs = ray.intersectObjects(fashionHit, false); if (!hs.length) return null; const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; return hs[0].object.userData.fs; }
+function fashionTap(f) {
+  const inEmma = P_.pos.x > 16 && P_.pos.x < 27.5 && P_.pos.z > 16 && P_.pos.z < 27, inMia = P_.pos.x > 28 && P_.pos.x < 38.5 && P_.pos.z > 16 && P_.pos.z < 27;
+  if (f === 'Mia') return inMia ? salonMenu() : say('미용실 안으로 들어가자! 💇');
+  if (!inEmma) return say('옷가게 안으로 들어가자! 👗');
+  if (f.startsWith('cloth:')) return shopEmma(f.slice(6));
+  shopEmma();
+}
+
 // ───────── 🧪 부모 체험판 도구 ─────────
 function testBanner() {
   if (!g.TEST || $('#testBan')) return;
@@ -2200,6 +2515,7 @@ function testPanel() {
     ${row('🌦 날씨', bt('w_sunny', '☀️ 맑음') + bt('w_cloudy', '☁️ 흐림') + bt('w_rain', '🌧 비') + bt('w_snow', '❄️ 눈') + bt('w_rainbow', '🌈 무지개') + bt('w_pile', '❄️ 눈 쌓기'))}
     ${row('🌻 해바라기 마을 · 제니', bt('j_go', '🗺 마을로 가기', 'g') + bt('j_next', '🔨 다음 단계 짓기') + bt('j_all', '🏡 마을 완성') + bt('j_heart', '💛 하트 +1') + bt('j_talk', '🗣 오늘 대화 다시') + `<span class="note">💛 ${J ? jHearts() : 0}/5 · 단계 ${J ? J.built : 0}/${JSTAGE.length}</span>`)}
     ${row('🐷 보너스 · 🍀 행운', bt('b_rev', '🎉 보너스 타임 화면') + bt('b_clover', '🍀 황금 클로버 나타나기') + bt('b_surprise', '🎉 깜짝 보너스 게임 화면'))}
+    ${row('🛍 패션 거리', bt('f_go', '👗 패션 거리로 가기', 'g'))}
     ${row('🌍 지역 · 🔮 마법', bt('r_magic', '✨ 마법 마을로 바로 가기') + bt('r_home', '🌾 초원으로 바로 가기') + bt('r_lv', '🔮 마법 레벨 +1') + bt('r_spells', '📖 주문 모두 배우기') + bt('r_mana', '🔮 마나 채우기'))}
     ${row('💡 도움말', bt('h_reset', '💡 팁 처음부터 다시 보기'))}
     ${row('✨ 룽지의 마법', bt('m_learn', S.rungjiMagic ? '✔ 룽지가 마법을 배웠어요 (끄기)' : '✨ 룽지 마법 배우기 (미리 보기)') + bt('m_now', '💬 지금 룽지가 말 걸기'))}
@@ -2209,6 +2525,7 @@ function testPanel() {
   const A = {
     t_dawn: () => window.__w.setEnv(.03), t_day: () => window.__w.setEnv(.3), t_dusk: () => window.__w.setEnv(.73), t_night: () => window.__w.setEnv(.88),
     w_sunny: () => { env().rainbow = 0; window.__w.setEnv(env().t, 'sunny'); }, w_cloudy: () => window.__w.setEnv(env().t, 'cloudy'), w_rain: () => window.__w.setEnv(env().t, 'rain'), w_snow: () => window.__w.setEnv(env().t, 'snow'), w_pile: () => { env().snow = .85; window.__w.setEnv(env().t, 'snow'); }, w_rainbow: () => { env().rainbow = 1; window.__w.setEnv(.1, 'sunny'); },
+    f_go: () => { P_.pos.set(27.5, BASE + 1.01, 27.5); D_.pos.set(28.5, BASE + 1.01, 28.5); yaw = 0; },
     j_go: () => { jenUnlock(); P_.pos.set(JC.x + .5, groundY(JC.x, JC.z + 5) + .01, JC.z + 5.5); D_.pos.set(JC.x + 1.5, P_.pos.y, JC.z + 5.5); yaw = 0; },
     j_next: () => { jenUnlock(); jen().pd = Math.min(JSTAGE.length, (jen().pd || 1) + 1); jen().last = today(); jenCatchUp(); g.toast('제니가 다음 단계를 지어요. 마을에 가면 눈앞에서 지어요'); },
     j_all: () => { jenUnlock(); jen().pd = JSTAGE.length; jenCatchUp(); if (jenBuild) { jenBuild.slice(jen().prog).forEach(placeJ); jen().built++; jen().prog = 0; jenBuild = null; } jenDecor(); g.save(); },
@@ -2252,7 +2569,7 @@ const TIPS = [
   { id: 'sleep', t: '🌙 밤이에요! 침대를 누르면 "Good night!" 하고 아침이 돼요. 침대는 제작대에서 만들어요', when: () => isNight(), done: () => D_ID('sleep') },
   { id: 'fly', t: '🕊 점프 버튼을 빠르게 두 번 누르면 하늘을 날 수 있어요!', when: () => R().flyOn && (g.day().play || 0) > 150 && P_.ground && !inWater(), done: () => !!S.seen.fly },
   { id: 'raincoat', t: '🧥 비가 와요! 제작대에서 노란 양털 3개로 우비를 만들 수 있어요. 룽지 우비도 있어요', when: () => env().w === 'rain', done: () => S.inv.raincoat > 0 },
-  { id: 'snowball', t: '❄️ ⛏ 곡괭이를 고르고 눈 덮인 땅을 톡 누르면 눈덩이를 모아요! 들고 친구를 누르면 눈싸움, 가까운 땅에 3개면 눈사람', when: () => snowOn(), done: () => D_ID('snowball') },
+  { id: 'snowball', t: '❄️ 오른쪽 아래 ❄️ 버튼: 톡 = 눈 뭉치기 · 두 번 톡 = 던지기 · 꾹 = 눈사람! 들고 친구를 누르면 눈싸움, 가까운 땅에 3개면 눈사람', when: () => snowOn(), done: () => D_ID('snowball') },
   { id: 'snowman', t: '⛄ 눈사람에 당근을 들고 누르면 코, 나뭇가지(제작대)를 들고 누르면 팔이 생겨요', when: () => (S.snowmen || []).some(s_ => !(s_.nose && s_.arms) && nearP(s_.x + .5, s_.z + .5, 7)), done: () => D_ID('snowman') },
   { id: 'shear', t: '✂ 제작대에서 철 2개로 가위를 만들어 양털을 깎아 봐요! 털은 3분 뒤 다시 자라요', when: () => !!nearAnimal(6, a => a.d.k === 'sheep'), done: () => D_ID('shear') },
   { id: 'mart', t: '🛒 지오 마트! 계산대의 Amy를 누르면 룽지가 영어로 장보기 목록을 말해요. 잘 듣고 선반에서 찾아요', when: () => nearP(62.5, 25, 8), done: () => D_ID('mart') },
@@ -2740,12 +3057,13 @@ function jenMenu(a) {
 }
 
 // ───────── 🛋 가구 모델 · 톡 하면 ─────────
+const clothMatC = {}; const clothMat = c => clothMatC[c] || (clothMatC[c] = new THREE.MeshLambertMaterial({ color: c }));
 const furnM = { wood: new THREE.MeshLambertMaterial({ color: 0xA9793F }), dark: new THREE.MeshLambertMaterial({ color: 0x6A4518 }), brick: new THREE.MeshLambertMaterial({ color: 0xB0503A }), green: new THREE.MeshLambertMaterial({ color: 0x3F9A3A }), white: new THREE.MeshLambertMaterial({ color: 0xFFF8E7 }), blue: new THREE.MeshLambertMaterial({ color: 0x2E7BB0 }), pink: new THREE.MeshLambertMaterial({ color: 0xFF9AC0 }), gold: new THREE.MeshLambertMaterial({ color: 0xF2C230 }) };
 const FLOWERC = [0xFF6FA0, 0xE5333D, 0xFFE14D, 0x9A3FB0, 0x3F8FD0], RUGC = [0xE5533D, 0x2E7BB0, 0x3F9A3A, 0xF2C230, 0x9A3FB0];
 const PAINTS = ['flower', 'apple', 'heart', 'cake', 'pumpkin', 'diamond'];
 const paintTex = {}; function paintOf(k) { if (paintTex[k]) return paintTex[k]; const t = new THREE.CanvasTexture(g.canvas16(k)); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return paintTex[k] = new THREE.MeshBasicMaterial({ map: t }); }
 const fkey = (x, y, z) => x + ',' + y + ',' + z;
-const rotOf = (x, y, z) => ((S.rot || {})[fkey(x, y, z)] || 0);
+const rotOf = (x, y, z) => { const k = fkey(x, y, z), r = (S.rot || {})[k]; return r != null ? r : (MEADOW && FROT[k]) || 0; };
 function addR(w, h, d, lx, ly, lz, m, x, y, z, r) {   // r: 0 앞=+z · 1 앞=+x · 2 앞=-z · 3 앞=-x
   const th = r * Math.PI / 2, c = Math.round(Math.cos(th)), s = Math.round(Math.sin(th));
   const wx = lx * c + lz * s, wz = -lx * s + lz * c, sw = r % 2 ? d : w, sd = r % 2 ? w : d;
@@ -2761,6 +3079,10 @@ function drawFurn(id, x, y, z) {
   if (id === B.lamp) { const on = !(S.lampOff || {})[k]; A(.34, .08, .34, 0, .04, 0, furnM.dark); A(.08, .62, .08, 0, .38, 0, furnM.dark); A(.44, .32, .44, 0, .82, 0, on ? flameM : furnM.white); }
   if (id === B.rug) { A(.98, .04, .98, 0, .02, 0, new THREE.MeshLambertMaterial({ color: RUGC[((S.rugc || {})[k] || 0) % RUGC.length] })); A(.8, .05, .8, 0, .025, 0, new THREE.MeshLambertMaterial({ color: 0xFFF8E7, transparent: true, opacity: .35 })); }
   if (id === B.dogbed) { A(.86, .16, .86, 0, .08, 0, furnM.blue); A(.86, .14, .1, 0, .2, -.38, furnM.blue); A(.64, .08, .62, 0, .18, .04, furnM.pink); }
+  if (id === B.wardrobe) {   // 🚪 옷장: 산 옷이 옷걸이에 걸려 보여요
+    A(.96, 1.86, .06, 0, .93, -.45, furnM.dark); [-.46, .46].forEach(a => A(.06, 1.86, .5, a, .93, -.2, furnM.wood)); A(.98, .08, .52, 0, 1.86, -.2, furnM.wood); A(.98, .1, .52, 0, .05, -.2, furnM.wood); A(.86, .03, .03, 0, 1.62, -.2, furnM.gold);
+    (S.closet || []).filter(id_ => !['hat', 'glasses'].includes(CLOTHES[cKey(id_)].slot)).slice(-6).forEach((id_, i) => { const k_ = cKey(id_), ln = k_ === 'dress' ? .95 : k_ === 'pants' ? .85 : k_ === 'scarf' ? .7 : .55; A(.1, ln, .34, -.33 + i * .13, 1.58 - ln / 2, -.2, clothMat(CCOL[cCol(id_)])); });
+  }
   if (id === B.clock) { A(.5, .98, .36, 0, .49, -.05, furnM.wood); A(.36, .32, .02, 0, .74, .14, furnM.white); A(.03, .12, .02, 0, .78, .155, furnM.dark); A(.1, .03, .02, .04, .74, .155, furnM.dark); A(.08, .22, .02, 0, .3, .14, furnM.gold); }
 }
 const spinners = [];
@@ -2780,6 +3102,7 @@ function furnTap(h) {
   if (h.id === B.lamp) { const L = S.lampOff = S.lampOff || {}; if (L[k]) delete L[k]; else L[k] = 1; fenceDirty = true; g.save(); relightAt(h.x, h.z); return say(L[k] ? '램프를 껐어' : '램프를 켰어 💡'); }
   if (h.id === B.rug) { (S.rugc = S.rugc || {})[k] = ((S.rugc[k] || 0) + 1) % RUGC.length; fenceDirty = true; g.save(); return say('카펫 색이 바뀌었어!'); }
   if (h.id === B.dogbed) { dogNap = { x: h.x + .5, y: h.y + .2, z: h.z + .5, t: 25 }; return dogSay('방석이다! 한숨 잘게… Zzz 💤'); }
+  if (h.id === B.wardrobe) return wardrobeMenu();
   if (h.id === B.clock) { const d = new Date(); return say(`⏰ 지금은 ${d.getHours() < 12 ? '오전' : '오후'} ${((d.getHours() + 11) % 12) + 1}시 ${d.getMinutes()}분`); }
 }
 let dogNap = null;
@@ -2826,7 +3149,7 @@ function cozyCheck() {
 const VSHOP = {
   ben: [{ k: 'bread', n: 1, cost: 1, x: 'some bread' }, { k: 'cookie', n: 4, cost: 1, x: 'some cookies' }, { k: 'cake', n: 1, cost: 2, x: 'a cake' }, { k: 'pumpkin_pie', n: 1, cost: 2, x: 'a pumpkin pie' }, { k: 'apple_pie', n: 1, cost: 2, x: 'an apple pie' }, { k: 'milk', n: 2, cost: 1, x: 'some milk' }],
   tom: [{ k: 'seeds', n: 6, cost: 1, x: 'some wheat seeds' }, { k: 'beet_seeds', n: 4, cost: 1, x: 'some beetroot seeds' }, { k: 'pumpkin_seeds', n: 3, cost: 1, x: 'some pumpkin seeds' }, { k: 'melon_seeds', n: 3, cost: 1, x: 'some melon seeds' }, { k: 'egg', n: 3, cost: 1, x: 'some eggs' }, { k: 'bucket', n: 1, cost: 2, x: 'a bucket' }],
-  bella: [{ k: 'chair', n: 1, cost: 2, x: 'a chair' }, { k: 'dtable', n: 1, cost: 2, x: 'a table' }, { k: 'bookshelf', n: 1, cost: 3, x: 'a bookshelf' }, { k: 'flowerpot', n: 1, cost: 1, x: 'a flowerpot' }, { k: 'painting', n: 1, cost: 2, x: 'a painting' }, { k: 'lamp', n: 1, cost: 2, x: 'a lamp' }, { k: 'rug', n: 1, cost: 1, x: 'a rug' }, { k: 'dogbed', n: 1, cost: 2, x: 'a dog bed' }, { k: 'clock', n: 1, cost: 3, x: 'a clock' }, { k: 'bed', n: 1, cost: 3, x: 'a bed' }, { k: 'torch', n: 4, cost: 1, x: 'some torches' }, { k: 'door', n: 1, cost: 1, x: 'a door' }]
+  bella: [{ k: 'chair', n: 1, cost: 2, x: 'a chair' }, { k: 'dtable', n: 1, cost: 2, x: 'a table' }, { k: 'bookshelf', n: 1, cost: 3, x: 'a bookshelf' }, { k: 'flowerpot', n: 1, cost: 1, x: 'a flowerpot' }, { k: 'painting', n: 1, cost: 2, x: 'a painting' }, { k: 'lamp', n: 1, cost: 2, x: 'a lamp' }, { k: 'rug', n: 1, cost: 1, x: 'a rug' }, { k: 'dogbed', n: 1, cost: 2, x: 'a dog bed' }, { k: 'clock', n: 1, cost: 3, x: 'a clock' }, { k: 'wardrobe', n: 1, cost: 3, x: 'a wardrobe' }, { k: 'bed', n: 1, cost: 3, x: 'a bed' }, { k: 'torch', n: 4, cost: 1, x: 'some torches' }, { k: 'door', n: 1, cost: 1, x: 'a door' }]
 };
 function shopMenu(a) {
   const list = VSHOP[a.v.id];
@@ -3024,13 +3347,13 @@ function mapMenu() {
   for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) { let y = SY - 1; while (y > 0 && !get(x, y, z)) y--; const id = get(x, y, z); x2.fillStyle = TOPC[id] || '#C9A15E'; x2.fillRect(x * P, z * P, P, P); }
   x2.font = 'bold 15px Jua, sans-serif'; x2.textAlign = 'center'; x2.lineWidth = 4; x2.strokeStyle = '#fff';
   const txt = (t, x, z) => { x2.strokeText(t, x * P, z * P); x2.fillStyle = '#2B2118'; x2.fillText(t, x * P, z * P); };
-  ZONES.forEach(zn => txt(zn.name, zn.x, zn.z - 2));
+  ZONES.concat([FASHION]).forEach(zn => txt(zn.name, zn.x, zn.z - 2));
   if (CAVE.entrance) txt('⛏ 동굴', CAVE.entrance[0], CAVE.entrance[2] - 2);
   villagers.forEach(a => txt(a.v.id === 'jenny' ? '👧' : '🧑', a.b.pos.x, a.b.pos.z + 1));
   x2.fillStyle = '#E5533D'; x2.beginPath(); x2.arc(P_.pos.x * P, P_.pos.z * P, 7, 0, 7); x2.fill(); x2.strokeStyle = '#111'; x2.lineWidth = 2; x2.stroke();
   x2.beginPath(); x2.moveTo(P_.pos.x * P, P_.pos.z * P); x2.lineTo((P_.pos.x - Math.sin(yaw) * 5) * P, (P_.pos.z - Math.cos(yaw) * 5) * P); x2.strokeStyle = '#E5533D'; x2.lineWidth = 3; x2.stroke();
   x2.font = 'bold 13px Jua, sans-serif'; x2.lineWidth = 4; x2.strokeStyle = '#fff'; x2.strokeText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11); x2.fillStyle = '#E5533D'; x2.fillText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11);
-  const dests = ZONES.map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
+  const dests = ZONES.concat([FASHION]).map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗺 지오월드 지도</div><div class="row"><button class="bk b" id="wmGo">🌍 세계 지도 보기</button></div>
     <img src="${cv.toDataURL()}" style="width:100%;max-width:420px;border:4px solid #111;image-rendering:pixelated;display:block;margin:0 auto">
     <p class="note">빨간 점이 지오예요. 가고 싶은 곳을 누르면 ${g.esc(S.dogName)}가 앞장서서 길을 안내해요 🐶</p>
@@ -3276,5 +3599,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

@@ -111,6 +111,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border:2px solid 
 #stick{position:fixed;width:120px;height:120px;border-radius:50%;border:4px solid rgba(255,255,255,.7);background:rgba(0,0,0,.15);display:none;z-index:3;pointer-events:none}
 #stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85);border:3px solid #111}
 #act{z-index:4}#hud{z-index:4}
+#kS{position:absolute;right:0;bottom:86px;background:rgba(220,240,255,.9)}@media(max-height:560px){#kS{bottom:70px}}
 .bar2{width:90px;height:12px;background:#3b2a1a;border:2px solid #000;display:inline-block;position:relative}.bar2 i{position:absolute;left:0;top:0;bottom:0;background:#F2C230}
 #gate{position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 #gate.on{display:flex}
@@ -141,19 +142,19 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{border:2px solid 
 <div id="look"></div><div id="joy"><i id="knob"></i></div><div id="cross"></div><div id="ring"></div><div id="bonusFx"></div>
 <div id="hud"></div>
 <div id="hot"></div>
-<div id="act"><button class="ctl" id="kV" aria-label="시점">👁</button><button class="ctl" id="kM" aria-label="모드">⛏</button><button class="ctl" id="kD" aria-label="내려가기" style="display:none">⤓</button><button class="ctl" id="kJ" aria-label="점프">⤒</button></div>
+<div id="act"><button class="ctl" id="kV" aria-label="시점">👁</button><button class="ctl" id="kM" aria-label="모드">⛏</button><button class="ctl" id="kS" aria-label="눈" style="display:none">❄️</button><button class="ctl" id="kD" aria-label="내려가기" style="display:none">⤓</button><button class="ctl" id="kJ" aria-label="점프">⤒</button></div>
 <div id="air" style="position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:5;font-size:22px;display:none;text-shadow:0 0 3px #fff;pointer-events:none"></div>
 <div id="gate"><div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div></div>
 <div id="modal"><div class="box" id="box"></div></div>
 <script>window.AUDIO_BASE = '../world/audio/';</script>
-<script src="../world/data.js?v=1796189846"></script>
-<script src="../world/engine.js?v=1796189846"></script>
-<script src="../world/core.js?v=1796189846"></script>
-<script src="../world/lessons.js?v=1796189846"></script>
-<script src="checkin.js?v=1796189846"></script>
-<script src="../world/qrcode.js?v=1796189846"></script>
-<script src="../world/sync.js?v=1796189846"></script>
-<script src="train.js?v=1796189846"></script>
-<script type="module" src="game3d.js?v=1796189846"></script>
+<script src="../world/data.js?v=1796190598"></script>
+<script src="../world/engine.js?v=1796190598"></script>
+<script src="../world/core.js?v=1796190598"></script>
+<script src="../world/lessons.js?v=1796190598"></script>
+<script src="checkin.js?v=1796190598"></script>
+<script src="../world/qrcode.js?v=1796190598"></script>
+<script src="../world/sync.js?v=1796190598"></script>
+<script src="train.js?v=1796190598"></script>
+<script type="module" src="game3d.js?v=1796190598"></script>
 </body>
 </html>
