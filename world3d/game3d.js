@@ -405,7 +405,7 @@ function init() {
   setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';
   locked = overLimit();
-  if (MEADOW && jen() && !jen().fullMsg) jenWelcome(() => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
+  if (MEADOW && jen() && !jen().wel2) jenWelcome(() => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
   if (!S.seen.hello && worldOpen()) { S.seen.hello = 1; setTimeout(() => dogSay('안녕! 나무를 눌러 영어 미션을 해 보자!'), 1500); }
   renderer.setAnimationLoop(loop);
 }
@@ -1488,7 +1488,7 @@ const lifeLv = k => { const n = (S.life || {})[k] || 0; return n >= 3 && LIFE[k]
 let lifeQ = [], lifeCur = null, lifeT = 0, lifeEl = null, greetT = 3;
 function lifeMoment(k) {
   const d = g.day(); d.life = d.life || {};
-  if (MEADOW && S.jen && !S.jen.fullMsg) return;   // 제니 이사 소식부터
+  if (MEADOW && S.jen && !S.jen.wel2) return;   // 제니 이사 소식부터
   if (d.life[k] || lifeQ.includes(k) || lifeCur === k || !worldOpen()) return;
   lifeQ.push(k);
 }
@@ -4378,7 +4378,7 @@ function jenBuildAll() {   // 체험판: 마을 전체를 한 번에
   Object.assign(jen(), { built: JSTAGE.length, prog: 0 }); jenBuild = null; g.save(); jenDecor();
 }
 function jenWelcome(then) {   // 새 친구가 이사 왔어요 (한 번만)
-  if (jen().fullMsg) return; jen().fullMsg = 1;
+  if (jen().wel2) { then && then(); return; } jen().fullMsg = 1; jen().wel2 = 1;
   S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
   dogSay(worldOpen() ? '누가 해바라기 마을로 이사 왔대! 따라와! 멍!' : '누가 해바라기 마을로 이사 왔대! 훈련 끝나면 같이 놀러 가자! 멍!');
   giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }], then);
@@ -4393,7 +4393,7 @@ function jenWorld(dt) {
   if (!worldOpen()) return;
   const t = today(); if (S.pdLast !== t) { S.pdLast = t; S.pdays = (S.pdays || 0) + 1; g.save(); }
   if (!jen()) { if (jReady()) jenUnlock(); return; }
-  if (!jen().fullMsg) { if (!g.paused && !document.querySelector('#box #gok')) jenWelcome(); return; }   // 🌻 새 친구 이사 소식이 오늘 첫 번째
+  if (!jen().wel2) { if (!g.paused && !document.querySelector('#box #gok')) jenWelcome(); return; }   // 🌻 새 친구 이사 소식이 오늘 첫 번째
   if (!jenBuild && jen().built < JSTAGE.length && jenQuota().n < JEN_PER_DAY) jenCatchUp();
   if (jenLights) { const on = isNight() || env().t > .68; jenLights.userData.bulbs.forEach(b => b.visible = true); jenLights.userData.bulbs.forEach((b, k) => b.material.color.setHex(on ? [0xFFE680, 0xFFC24D, 0xFFF3B0][k % 3] : 0x9A9078)); }
   for (const a of jenAni) {   // 제니네 동물: 우리 안에서 어슬렁
