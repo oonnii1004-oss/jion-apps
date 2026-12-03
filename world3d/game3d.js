@@ -1489,6 +1489,7 @@ const lifeLv = k => { const n = (S.life || {})[k] || 0; return n >= 3 && LIFE[k]
 let lifeQ = [], lifeCur = null, lifeT = 0, lifeEl = null, greetT = 3;
 function lifeMoment(k) {
   const d = g.day(); d.life = d.life || {};
+  if (MEADOW && S.jen && !S.jen.fullMsg) return;   // 제니 이사 소식부터
   if (d.life[k] || lifeQ.includes(k) || lifeCur === k || !worldOpen()) return;
   lifeQ.push(k);
 }
@@ -3478,6 +3479,7 @@ function genExt() {
     if (segDist(x, z, TOWN_ROAD) < 1.3 && h === BASE) setRaw(x, h, z, B.dirt);
   }
   for (let z = 100; z < 104; z++) for (let x = 57; x <= 59; x++) { const h = height(x, z); if (get(x, h, z) === B.grass) setRaw(x, h, z, B.dirt); }
+  { const Y = BASE + 1, z = 106; for (let y = 0; y < 4; y++) { setRaw(92, Y + y, z, B.log); setRaw(99, Y + y, z, B.log); } for (let x = 92; x <= 99; x++) { setRaw(x, Y + 2, z, B.wood); setRaw(x, Y + 3, z, x % 2 ? B.wool_y : B.wool_b); } setRaw(92, Y + 4, z, B.torch); setRaw(99, Y + 4, z, B.torch); }   // 🏗 지오의 땅 입구 큰 팻말
   let made = 0, tries = 0;
   while (made < 14 && tries++ < 400) { const x = 6 + Math.floor(r2() * (SX - 12)), z = 108 + Math.floor(r2() * (SZ - 114)); if ((x > 32 && x < 84 && z > 112 && z < 150) || (x > 80 && z > 102) || segDist(x, z, TOWN_ROAD) < 5) continue; if (get(x, height(x, z) + 1, z)) continue; tree(x, z); made++; }
   // 광장 + 꽃밭 + 가로등
@@ -3530,7 +3532,7 @@ function initPlayground() {
   const lab = makeLabel('🛝 놀이터 · Playground'); lab.position.set(48.5, Y + 4.2, 131); scene.add(lab);
   const tl = makeLabel('🎈 놀이 동네 · Play Town'); tl.position.set(58.5, Y + 4.5, 119); scene.add(tl);
   const rl = makeLabel('⬇ 🎈 놀이 동네 · Play Town'); rl.position.set(58.5, height(58, 103) + 2.6, 103.5); scene.add(rl);
-  const jl = makeLabel("🏗 지오의 땅 · Jio's Land (마음껏 지어요!)"); jl.position.set(95.5, Y + 3.2, 108); scene.add(jl);
+  const jl = makeLabel("🏗 지오의 땅 · Jio's Land (마음껏 지어요!)"); jl.position.set(96, Y + 5.6, 106.5); jl.scale.multiplyScalar(1.6); scene.add(jl);
   const cl = makeLabel('🧸 키즈카페 · Coming soon!'); cl.position.set(69.5, Y + 3, 128); scene.add(cl);
 }
 function drawCastles() {
@@ -4358,7 +4360,7 @@ function initJenny() {
     for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => { const k = q[0] + ',' + q[1] + ',' + q[2]; if (q[3] && !(JSTAGE[i].cells === TENT && rmv.has(k))) jenOwnSet.add(k); });
     // 🩹 제니가 지은 블록이 사라졌으면 다시 채워요 (빈 자리만 · 걷은 텐트는 빼고)
     { let fix = 0; for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => { const k = q[0] + ',' + q[1] + ',' + q[2]; if (!q[3] || q[4] === 'floor' || rmv.has(k) && JSTAGE[i].cells === TENT) return; if (!get(q[0], q[1], q[2])) { setRaw(q[0], q[1], q[2], q[3]); VS()[k] = q[3]; relightAt(q[0], q[2]); dirty(q[0], q[2]); fix++; } }); if (fix) g.save(); }
-    spawnJenny(); jenCatchUp(); jenDecor(); jenWelcome();
+    spawnJenny(); jenCatchUp(); jenDecor();
   }
   sunLabel();
 }
@@ -4380,18 +4382,19 @@ function jenWelcome() {   // 새 친구가 이사 왔어요 (한 번만)
   if (jen().fullMsg) return; jen().fullMsg = 1;
   S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
   dogSay('누가 해바라기 마을로 이사 왔대! 따라와! 멍!');
-  setTimeout(() => giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }, { t: '놀러 가면 제니가 하루 2가지씩 마을을 지어요 🏡' }]), 1500);
+  giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }, { t: '놀러 가면 제니가 하루 2가지씩 마을을 지어요 🏡' }]);
 }
 function jenUnlock() {
   if (jen()) return;
   S.jen = { v: 3, open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
-  g.save(); spawnJenny(); jenCatchUp(); jenDecor(); sunLabel(); jenWelcome();
+  g.save(); spawnJenny(); jenCatchUp(); jenDecor(); sunLabel();
 }
 function jenWorld(dt) {
   if (!MEADOW) return;
   if (!worldOpen()) return;
   const t = today(); if (S.pdLast !== t) { S.pdLast = t; S.pdays = (S.pdays || 0) + 1; g.save(); }
   if (!jen()) { if (jReady()) jenUnlock(); return; }
+  if (!jen().fullMsg) { if (!g.paused && !document.querySelector('#box #gok')) jenWelcome(); return; }   // 🌻 새 친구 이사 소식이 오늘 첫 번째
   if (!jenBuild && jen().built < JSTAGE.length && jenQuota().n < JEN_PER_DAY) jenCatchUp();
   if (jenLights) { const on = isNight() || env().t > .68; jenLights.userData.bulbs.forEach(b => b.visible = true); jenLights.userData.bulbs.forEach((b, k) => b.material.color.setHex(on ? [0xFFE680, 0xFFC24D, 0xFFF3B0][k % 3] : 0x9A9078)); }
   for (const a of jenAni) {   // 제니네 동물: 우리 안에서 어슬렁
@@ -4934,7 +4937,7 @@ function mapMenu() {
   x2.fillStyle = '#E5533D'; x2.beginPath(); x2.arc(P_.pos.x * P, P_.pos.z * P, 7, 0, 7); x2.fill(); x2.strokeStyle = '#111'; x2.lineWidth = 2; x2.stroke();
   x2.beginPath(); x2.moveTo(P_.pos.x * P, P_.pos.z * P); x2.lineTo((P_.pos.x - Math.sin(yaw) * 5) * P, (P_.pos.z - Math.cos(yaw) * 5) * P); x2.strokeStyle = '#E5533D'; x2.lineWidth = 3; x2.stroke();
   x2.font = 'bold 13px Jua, sans-serif'; x2.lineWidth = 4; x2.strokeStyle = '#fff'; x2.strokeText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11); x2.fillStyle = '#E5533D'; x2.fillText('📍 지오', P_.pos.x * P, P_.pos.z * P - 11);
-  const dests = ZONES.concat(EXT ? [FASHION, TOWN] : [FASHION]).map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
+  const dests = ZONES.concat(EXT ? [FASHION, TOWN, { id: 'land', name: "🏗 지오의 땅", x: 96, z: 111 }] : [FASHION]).map(zn => ({ name: zn.name + (zn.id === 'sun' && !jen() ? ' 🔒' : ''), x: zn.x, z: zn.z + (zn.id === 'sun' ? 3 : 0), lock: zn.id === 'sun' && !jen() })).concat(CAVE.entrance ? [{ name: '⛏ 동굴 입구', x: CAVE.entrance[0] - 3, z: CAVE.entrance[2] + 3 }] : []);
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🗺 지오월드 지도</div><div class="row"><button class="bk b" id="wmGo">🌍 세계 지도 보기</button></div>
     <img src="${cv.toDataURL()}" style="width:100%;max-width:420px;border:4px solid #111;image-rendering:pixelated;display:block;margin:0 auto">
     <p class="note">빨간 점이 지오예요. 가고 싶은 곳을 누르면 ${g.esc(S.dogName)}가 앞장서서 길을 안내해요 🐶</p>
