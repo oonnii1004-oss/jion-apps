@@ -63,6 +63,7 @@ function render() {
       <div>🐷 저금통<b>+${st.jar != null ? st.jar : st.bonus}분</b><span class="note">미션 ${st.wMis}개${st.luck ? ` · 🍀 ${st.luck}분` : ''}${st.luckPend ? ` · 🍀 ${st.luckPend}분 대기` : ''}${st.bonusOpen ? ' · 보너스 타임 중' : ''}</span></div><div>✏ 연속 적기<b>${st.wStreak}일</b></div></div>
       <p>⏰ 게임 시간 <b>${used}분</b> / ${lim ? lim + '분' : '무제한'}${st.ext ? ` (엄마 연장 +${st.ext}분 포함)` : ''}${st.forceEnd ? ' · <b style="color:#E5533D">끝내기로 잠금</b>' : ''}</p>
       ${lim ? `<div class="bar"><i style="width:${Math.min(100, used / lim * 100)}%"></i></div>` : ''}
+      ${st.diag ? `<p class="note">🩺 저장 상태: 블록 기록 ${st.diag.vox}개 · 제니 마을 ${st.diag.jen < 0 ? '안 열림' : st.diag.jen + '단계'} · 저장 ${st.diag.kb}KB${st.diag.err ? ' · <b style="color:#E5533D">⚠ 저장 실패 중</b>' : ' · 저장 정상'}</p>` : ''}
       <p class="note">다음 강의: ${esc(st.next)} · 🔥 연속 ${st.streak}일</p></div>
       <div class="row"><button class="bk y" id="ref">🔄 새로고침</button></div>`;
     $('#ref').onclick = () => { load(); toast('새로 불러왔어요'); };

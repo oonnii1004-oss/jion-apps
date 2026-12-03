@@ -173,7 +173,8 @@ if (S && !S.mig1) { S.mig1 = 1; if (S.rules) { delete S.rules.gameWk; delete S.r
 // 평일 기본 20분 + 보너스(월드 영어 미션)로 바꾸면서 한 번 정리
 if (S && !S.mig2) { S.mig2 = 1; if (S.rules) delete S.rules.gameWk; }
 testify();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let saveErr = 0;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveErr = 0; } catch (e) { if (!saveErr) { try { toast('⚠ 저장이 안 되고 있어요! 부모님께 알려 주세요'); } catch (_) {} } saveErr = Date.now(); } };
 const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; if (!S.days[k].newStages) S.days[k].newStages = []; return S.days[k]; };
 const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
 const GAP = [0, 1, 3, 7, 14, 30, 60];
@@ -588,7 +589,7 @@ function resetAllTest() { localStorage.removeItem(KEY); }
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }
 // 백업에서 되돌리기 (리모컨 연결은 지금 것을 유지)
 function loadState(o) { const keep = { fam: S.fam, cmdSeq: S.cmdSeq }; S = Object.assign(fresh(), o, keep); save(); }
-api.resetAll = resetAll; api.loadState = loadState;
+api.resetAll = resetAll; api.saveErr = () => saveErr; api.saveKB = () => Math.round(((localStorage.getItem(KEY) || '').length) / 1024); api.loadState = loadState;
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
 return api;
 })();
