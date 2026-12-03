@@ -2231,7 +2231,7 @@ const STU = [
   { n: 'Max', robe: 0x3F6FD8, hat: 0x22336B, lines: ["Hi! I'm Max.", "I'm practicing magic!", 'Watch this! Sparkle, sparkle!'], desk: [53.5, 42.4] },
   { n: 'Ella', robe: 0xE05A9A, hat: 0x8A2458, lines: ["Hi! I'm Ella.", 'Do you like my hat?', 'My hat has a star on it!'], desk: [59.5, 42.4] },
   { n: 'Noah', robe: 0x3FAF6B, hat: 0x1F5A36, lines: ["Hi! I'm Noah.", 'Have you seen the magic beetles?', 'They glow on the leaves!'], a: 0 },
-  { n: 'Zoe', robe: 0xF0A030, hat: 0x8A5A10, lines: ["Hi! I'm Zoe.", 'Luna is a great teacher!', 'I want to learn a new spell.'], a: 2.1 },
+  { n: 'Lily', robe: 0xF0A030, hat: 0x8A5A10, lines: ["Hi! I'm Lily.", 'Luna is a great teacher!', 'I want to learn a new spell.'], a: 2.1 },
   { n: 'Finn', robe: 0x8A5AD8, hat: 0x3A2468, lines: ["Hi! I'm Finn.", 'Abracadabra! Oops!', 'Magic is fun!'], a: 4.2 }
 ];
 const BEETLE_TREES = [[30, 44], [42, 34], [72, 36], [82, 48], [84, 70], [64, 84], [44, 88], [28, 66], [80, 88], [36, 50], [90, 58], [48, 28]];
@@ -2321,14 +2321,14 @@ const FRIEND = {
   Noah: { col: 'green', likes: '🐞 곤충 박사', convos: [
     [{ s: 'Do you like bugs?', c: ['Yes, I love bugs!', 'I like butterflies.'], r: 'Me too! Bugs are cool!' }, { s: 'What bug did you find?', c: ['I found a ladybug.', 'I found a bee.'], r: 'Wow! Good job!' }],
     [{ s: 'Look! A beetle!', c: ["Wow, it's shiny!", "It's so small!"], r: 'It glows at night, too!' }, { s: 'Can you catch bugs?', c: ['Yes, I can!', 'I can try!'], r: "Let's catch them together!" }]] },
-  Zoe: { col: 'yellow', likes: '📚 책벌레', convos: [
+  Lily: { col: 'yellow', likes: '📚 책벌레', convos: [
     [{ s: 'I like to read books.', c: ['Me too!', 'What are you reading?'], r: 'A book about dragons!' }, { s: 'Do you like dragons?', c: ['Yes, they are cool!', 'They are scary!'], r: 'Ha ha! Dragons are big!' }],
     [{ s: 'Luna is a great teacher.', c: ['I like Luna, too.', 'She is kind.'], r: 'Yes! She is the best!' }, { s: 'Do you like school?', c: ['Yes, I do!', 'School is fun!'], r: 'Me too!' }]] },
   Finn: { col: 'purple', likes: '🐸 장난꾸러기', convos: [
     [{ s: 'Abracadabra! Oops!', c: ['Are you okay?', 'What happened?'], r: 'I made a frog! Ribbit!', frog: 1 }, { s: 'Can you help me?', c: ['Sure!', "Let's try again!"], r: 'Thank you, Jio!' }],
     [{ s: 'I can fly! Oh no!', c: ['Be careful!', 'Are you okay?'], r: "I'm okay! Ha ha!" }, { s: 'Do you want to play?', c: ['Yes, I do!', "Let's play tag!"], r: "Yay! You're it!" }]] }
 };
-const stuData = n => { S.stu = S.stu || {}; return S.stu[n] || (S.stu[n] = { h: 0, d: '', gift: 0 }); };
+const stuData = n => { S.stu = S.stu || {}; if (S.stu.Zoe && !S.stu.Lily) { S.stu.Lily = S.stu.Zoe; delete S.stu.Zoe; } return S.stu[n] || (S.stu[n] = { h: 0, d: '', gift: 0 }); };
 const fHearts = n => '❤️'.repeat(stuData(n).h) + '🤍'.repeat(5 - stuData(n).h);
 const spk = (s, t) => g.speak(t, false, s.st.n.toLowerCase() + '_');
 const phaseNow = () => { const t = env().t; return isNight() ? 'night' : t < .42 ? 'class' : 'play'; };
@@ -2370,9 +2370,9 @@ function tickFriends(dt, t) {
   if (stuBub && (stuBubT -= dt) <= 0) { stuBub.parent && stuBub.parent.remove(stuBub); stuBub = null; }
 }
 function talkStudent(i) {
-  const s = students[i]; if (s.act && s.act.k === 'fly' && s.st2.ph === 'fly' && phaseNow() !== 'night') return say('🧹 Zoe가 하늘을 날고 있어요! 분수 옆에 내려오면 이야기해요');
+  const s = students[i];
   if (s.m.position.distanceTo(P_.pos) > 7) return say(`${s.st.n}에게 가까이 가자!`);
-  if (s.act && s.act.k === 'fly' && s.st2.ph === 'fly' && phaseNow() !== 'night') return say('🧹 Zoe가 하늘을 날고 있어요! 분수 옆에 내려오면 이야기해요');
+  if (s.act && s.act.k === 'fly' && s.st2.ph === 'fly' && phaseNow() !== 'night') return say('🧹 Lily가 하늘을 날고 있어요! 분수 옆에 내려오면 이야기해요');
   const F = FRIEND[s.st.n], sd = stuData(s.st.n); s.wait = 6;
   if (phaseNow() === 'night') { fBubble(s, "I'm sleepy. Good night, Jio! 💤"); return spk(s, "I'm sleepy. Good night, Jio!"); }
   if (sd.d === today() && !g.TEST) { const line = s.st.lines[s.i++ % s.st.lines.length]; fBubble(s, line); return spk(s, line); }
@@ -3124,7 +3124,7 @@ function makeChest() {
   g_.traverse(o => o.userData.th = 'chest'); return g_;
 }
 // ───────── 🧙 친구들이 각자 살아 움직여요 ─────────
-const ACT = { Max: { k: 'practice', p: [66.5, 59.5], tgt: [70.5, 59.5] }, Ella: { k: 'desk' }, Noah: { k: 'walk', wp: [[16, 25], [34, 25], [37, 40], [33, 51], [17, 51], [13, 40]] }, Zoe: { k: 'fly', land: [46.5, 63.5] }, Finn: { k: 'lake', p: [61.5, 54.4] } };
+const ACT = { Max: { k: 'practice', p: [66.5, 59.5], tgt: [70.5, 59.5] }, Ella: { k: 'desk' }, Noah: { k: 'walk', wp: [[16, 25], [34, 25], [37, 40], [33, 51], [17, 51], [13, 40]] }, Lily: { k: 'fly', land: [46.5, 63.5] }, Finn: { k: 'lake', p: [61.5, 54.4] } };
 let greetAll = 0, practiceTgt = null, shots = [];
 function actInit() {
   const Y = BASE + 1; practiceTgt = new THREE.Group(); const post = box(.12, 1.2, .12, lam(0x5A3A1A)); post.position.y = .6; practiceTgt.add(post);
