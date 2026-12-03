@@ -3939,8 +3939,8 @@ function testPanel() {
     p_go: () => { if (!EXT) return; P_.pos.set(48.5, BASE + 1.01, 130.5); D_.pos.set(49.5, BASE + 1.01, 131.5); yaw = 0; },
     f_go: () => { P_.pos.set(27.5, BASE + 1.01, 27.5); D_.pos.set(28.5, BASE + 1.01, 28.5); yaw = 0; },
     j_go: () => { jenUnlock(); P_.pos.set(JC.x + .5, groundY(JC.x, JC.z + 5) + .01, JC.z + 5.5); D_.pos.set(JC.x + 1.5, P_.pos.y, JC.z + 5.5); yaw = 0; },
-    j_next: () => { jenUnlock(); jen().pd = Math.min(JSTAGE.length, (jen().pd || 1) + 1); jen().last = today(); jenCatchUp(); g.toast('제니가 다음 단계를 지어요. 마을에 가면 눈앞에서 지어요'); },
-    j_all: () => { jenUnlock(); jen().pd = JSTAGE.length; jenCatchUp(); if (jenBuild) { jenBuild.slice(jen().prog).forEach(placeJ); jen().built++; jen().prog = 0; jenBuild = null; } jenDecor(); g.save(); },
+    j_next: () => { jenUnlock(); jenQuota().n = 0; jenCatchUp(); g.toast('제니가 오늘 2부분을 더 지어요. 마을에 가면 눈앞에서 지어요'); },
+    j_all: () => { jenUnlock(); jenBuildAll(); },
     j_heart: () => { jenUnlock(); const nx = HEARTS[jHearts()]; if (nx != null) jen().xp = nx; jen().met = 1; g.save(); jenLabels(); g.toast(`💛 하트 ${jHearts()}개 · 제니를 누르면 이벤트가 나와요`); },
     j_talk: () => { jenUnlock(); jen().talk = ''; jen().gift = ''; jen().help = ''; g.save(); },
     b_rev: () => { const d = g.day(); d.wMis = Math.max(d.wMis || 0, 10); g.save(); setTimeout(bonusReveal, 50); return true; },
@@ -4232,7 +4232,7 @@ function sleepNight(h) {
 const JC = { x: 92, z: 92 }, Y0 = BASE + 1;
 const jspeak = t => g.speak(t, false, 'jen_');
 const JV = { id: 'jenny', name: 'Jenny', ko: '친구 제니', voice: 'jen_', x: 92.5, z: 94.5, box: [87.5, 99.5, 92.5, 95.3] };
-const JSTAGE = [
+const OLD_JSTAGE = [
   { en: '', spot: [92.5, 94.5], cells: () => { const c = []; for (let z = 86; z <= 89; z++) { c.push([84, Y0, z, B.wool_y], [88, Y0, z, B.wool_y], [85, Y0 + 1, z, B.wool], [87, Y0 + 1, z, B.wool], [86, Y0 + 2, z, B.wool_y]); } return c; }, sun: [[95, 96], [96, 96], [97, 96], [98, 96], [99, 96], [100, 96], [95, 98], [96, 98], [97, 98], [98, 98], [99, 98], [100, 98]] },
   { en: "I'm building a house today!", spot: [96.5, 91], cells: () => { const c = []; for (let y = 0; y < 3; y++) for (let x = 94; x <= 98; x++) for (let z = 84; z <= 88; z++) { if (!(x === 94 || x === 98 || z === 84 || z === 88)) continue; if (x === 96 && z === 88 && y < 2) continue; c.push([x, Y0 + y, z, (y === 1 && (((x === 94 || x === 98) && z === 86) || (z === 84 && x === 96))) ? B.glass : B.wood]); } c.push([96, Y0, 88, 'door']); for (let x = 93; x <= 99; x++) for (let z = 83; z <= 89; z++) c.push([x, Y0 + 3, z, B.brick]); c.push([95, Y0, 85, B.rug], [97, Y0, 85, B.flowerpot]); return c; } },
   { en: "I'm making a pen for my sheep.", spot: [89.5, 97.5], cells: () => { const c = []; for (let x = 82; x <= 87; x++) for (let z = 95; z <= 99; z++) if (x === 82 || x === 87 || z === 95 || z === 99) c.push([x, Y0, z, x === 87 && z === 97 ? B.gate : B.fence]); return c; }, ani: [['sheep', 83.2, 86.8, 96.2, 98.8], ['sheep', 83.2, 86.8, 96.2, 98.8]] },
@@ -4243,19 +4243,58 @@ const JSTAGE = [
   { en: "Let's have a picnic!", spot: [90.5, 94.2], cells: () => { S.rot = S.rot || {}; S.rot[fkey(89, Y0, 96)] = 1; S.rot[fkey(91, Y0, 96)] = 3; return [[90, Y0, 96, B.dtable], [89, Y0, 96, B.chair], [91, Y0, 96, B.chair]]; } },
   { en: "I'm building a big gate for our village!", spot: [84.5, 84.5], cells: () => { const xs = [80, 81, 82, 83, 84], top = Math.max(...xs.map(x => height(x, 82))) + 3, c = []; [80, 84].forEach(x => { for (let y = height(x, 82) + 1; y < top; y++) c.push([x, y, 82, B.wool_y]); }); xs.forEach(x => c.push([x, top, 82, x === 82 ? B.wool_r : B.wool_y])); return c; } }
 ];
+// 🌻 제니 마을 (새 배치): 텐트 → 집(1층·2층) → 우물 → 테라스 → 차양·줄조명 → 꽃밭 → 양 우리 → 닭장 → 가로등 꽃길 → 큰 대문
+// 지오가 놀러 오면 하루 2부분씩 눈앞에서 지어요
+const TENT = () => { const c = []; for (let z = 84; z <= 87; z++) c.push([83, Y0, z, B.wool_y], [87, Y0, z, B.wool_y], [84, Y0 + 1, z, B.wool], [86, Y0 + 1, z, B.wool], [85, Y0 + 2, z, B.wool_y]); return c; };
+const SUN_FIELD = (() => { const s = []; for (let x = 101; x <= 103; x++) for (let z = 82; z <= 95; z++) s.push([x, z]); for (let x = 80; x <= 81; x++) for (let z = 89; z <= 93; z++) s.push([x, z]); for (let x = 89; x <= 97; x++) for (let z = 102; z <= 103; z++) s.push([x, z]); return s; })();
+const hY = (x, z) => height(x, z) + 1;
+const JSTAGE = [
+  { en: "I love sunflowers! I'm going to build my house here!", spot: [89.5, 86.5], cells: TENT },
+  { en: "I'm building my house today!", spot: [94.5, 90.5], cells: () => { const c = [];
+      for (let y = 0; y < 4; y++) for (let x = 89; x <= 99; x++) for (let z = 82; z <= 88; z++) { if (!(x === 89 || x === 99 || z === 82 || z === 88)) continue; if (x === 94 && z === 88 && y < 2) continue;
+        const corner = (x === 89 || x === 99) && (z === 82 || z === 88), win = (y === 1 || y === 2) && ((z === 88 && [90, 91, 97, 98].includes(x)) || (z === 82 && [92, 96].includes(x)) || ((x === 89 || x === 99) && z === 85));
+        c.push([x, Y0 + y, z, corner ? B.log : win ? B.glass : B.wood]); }
+      c.push([94, Y0, 88, 'door']); return c; },
+    floor: () => { const f = []; for (let x = 90; x <= 98; x++) for (let z = 83; z <= 87; z++) f.push([x, BASE, z, B.wood]); return f; } },
+  { en: "My house is finished! I don't need my tent anymore!", spot: [92.5, 90.5], rm: TENT, bench: 1, cells: () => { const c = [];
+      for (let x = 89; x <= 99; x++) for (let z = 82; z <= 88; z++) c.push([x, Y0 + 4, z, B.wood]);
+      for (let x = 89; x <= 99; x++) for (let z = 82; z <= 88; z++) if (x === 89 || x === 99 || z === 82 || z === 88) c.push([x, Y0 + 5, z, B.fence]);
+      for (let y = 5; y <= 7; y++) for (let x = 90; x <= 98; x++) for (let z = 83; z <= 87; z++) { if (!(x === 90 || x === 98 || z === 83 || z === 87)) continue; const win = y === 6 && ((z === 87 && [92, 96].includes(x)) || (z === 83 && x === 94) || ((x === 90 || x === 98) && z === 85)); c.push([x, Y0 + y, z, win ? B.glass : B.wool]); }
+      for (let i = 0; i < 4; i++) for (let x = 89; x <= 99; x++) for (let z = 82 + i; z <= 88 - i; z++) if (i === 3 || z === 82 + i || z === 88 - i) c.push([x, Y0 + 8 + i, z, B.wool_r]);
+      for (let y = 8; y <= 11; y++) c.push([97, Y0 + y, 83, B.brick]);
+      S.rot = S.rot || {}; [84, 85, 86].forEach(x => { S.rot[fkey(x, Y0, 85)] = 0; c.push([x, Y0, 85, B.chair]); }); c.push([83, Y0, 85, B.flowerpot], [87, Y0, 85, B.flowerpot]); return c; } },
+  { en: "I'm building a well.", spot: [86.5, 93.5], cells: () => { const c = []; for (let x = 83; x <= 85; x++) for (let z = 90; z <= 92; z++) c.push([x, Y0, z, x === 84 && z === 91 ? B.water : B.cobble]);
+      [[83, 90], [85, 90], [83, 92], [85, 92]].forEach(([x, z]) => c.push([x, Y0 + 1, z, B.fence], [x, Y0 + 2, z, B.fence])); for (let x = 83; x <= 85; x++) for (let z = 90; z <= 92; z++) c.push([x, Y0 + 3, z, B.wool_r]); return c; } },
+  { en: "I'm making a terrace!", spot: [94.5, 93.6], cells: () => { const c = []; S.rot = S.rot || {};
+      [90, 92, 96, 98].forEach(x => { S.rot[fkey(x, Y0, 90)] = 0; S.rot[fkey(x, Y0, 92)] = 2; c.push([x, Y0, 91, B.dtable], [x, Y0, 90, B.chair], [x, Y0, 92, B.chair]); }); c.push([89, Y0, 89, B.flowerpot], [99, Y0, 89, B.flowerpot]); return c; },
+    floor: () => { const f = []; for (let x = 89; x <= 99; x++) for (let z = 89; z <= 92; z++) f.push([x, BASE, z, B.wood]); return f; } },
+  { en: "I'm putting up lights!", spot: [94.5, 94.2], awning: 1, cells: () => { const c = []; [89, 99].forEach(x => { for (let y = 0; y < 3; y++) c.push([x, Y0 + y, 93, B.fence]); }); return c; } },
+  { en: "I'm planting flowers today!", spot: [97.5, 94.3], bed: 1, cells: () => { const c = []; for (let x = 95; x <= 100; x++) for (let z = 95; z <= 98; z++) if ((x === 95 || x === 100 || z === 95 || z === 98) && !((x === 95 || x === 100) && (z === 95 || z === 98))) c.push([x, Y0, z, B.flowerpot]); return c; },
+    floor: () => { const f = []; for (let x = 96; x <= 99; x++) for (let z = 96; z <= 97; z++) f.push([x, BASE, z, B.farmland]); return f; } },
+  { en: "I'm making a pen for my sheep.", spot: [89.7, 98.5], cells: () => { const c = []; for (let x = 82; x <= 88; x++) for (let z = 96; z <= 101; z++) if (x === 82 || x === 88 || z === 96 || z === 101) c.push([x, hY(x, z), z, x === 88 && z === 98 ? B.gate : B.fence]); return c; }, ani: [['sheep', 83.3, 87.7, 97.3, 100.7], ['sheep', 83.3, 87.7, 97.3, 100.7], ['sheep', 83.3, 87.7, 97.3, 100.7]] },
+  { en: "I'm making a home for my chickens.", spot: [96.6, 98.5], cells: () => { const c = []; for (let x = 98; x <= 102; x++) for (let z = 96; z <= 100; z++) if (x === 98 || x === 102 || z === 96 || z === 100) c.push([x, hY(x, z), z, x === 98 && z === 98 ? B.gate : B.fence]); c.push([101, hY(101, 99), 99, B.wool_y]); return c; }, ani: [['chicken', 98.8, 100.6, 96.8, 99.2], ['chicken', 98.8, 100.6, 96.8, 99.2], ['chicken', 98.8, 100.6, 96.8, 99.2]] },
+  { en: "I'm putting up some lamps.", spot: [88.5, 90.5], cells: () => { const c = []; [[88, 84], [87, 92], [100, 94], [92, 100]].forEach(([x, z]) => c.push([x, Y0, z, B.fence], [x, Y0 + 1, z, B.fence], [x, Y0 + 2, z, B.torch])); return c; },
+    floor: () => { const f = [], add = (x, z) => f.push([x, BASE, z, B.sand]); for (let i = 0; i <= 5; i++) { add(82 + i, 83 + i); add(83 + i, 83 + i); } for (let z = 89; z <= 94; z++) add(88, z); for (let x = 89; x <= 94; x++) add(x, 94); return f; } },
+  { en: "I'm building a big gate for our village!", spot: [84.5, 84.5], cells: () => { const xs = [80, 81, 82, 83, 84], top = Math.max(...xs.map(x => height(x, 82))) + 3, c = []; [80, 84].forEach(x => { for (let y = height(x, 82) + 1; y < top; y++) c.push([x, y, 82, B.wool_y]); }); xs.forEach(x => c.push([x, top, 82, x === 82 ? B.wool_r : B.wool_y])); return c; } }
+];
 const JDONE = 'Our village is finished! Thank you, Jio!';
 const HEARTS = [0, 3, 7, 12, 18];
 const jen = () => S.jen;
 const jHearts = () => HEARTS.filter(t => (jen().xp || 0) >= t).length;
 const jPlayDays = () => S.pdays || 0;
 const jReady = () => g.TEST || cnt().help >= R().sunHelp || jPlayDays() > R().sunDays;
-let jenSpeed = 1, jenA = null, jenLab = null, jenHeartLab = null, sunLab = null, jenBuild = null, jenT = 0, jenSayT = 0, jenBub = null, jenStuck = 0, jenOwnSet = new Set(), jenNear = false;
+let jenLights = null, jenSpeed = 1, jenA = null, jenLab = null, jenHeartLab = null, sunLab = null, jenBuild = null, jenT = 0, jenSayT = 0, jenBub = null, jenStuck = 0, jenOwnSet = new Set(), jenNear = false;
 const sunDecor = [], jenAni = [];
-function stageCells(i) { const out = []; JSTAGE[i].cells().forEach(q => { if (q[3] === 'door') { out.push([q[0], q[1], q[2], B.door], [q[0], q[1] + 1, q[2], B.doort]); } else out.push(q); }); return out.filter((q, k, a) => a.findIndex(o => o[0] === q[0] && o[1] === q[1] && o[2] === q[2]) === k).sort((a, b) => a[1] - b[1]); }
+function cellsOf(st) { const out = []; st.cells().forEach(q => { if (q[3] === 'door') { out.push([q[0], q[1], q[2], B.door], [q[0], q[1] + 1, q[2], B.doort]); } else out.push(q); }); return out.filter((q, k, a) => a.findIndex(o => o[0] === q[0] && o[1] === q[1] && o[2] === q[2]) === k).sort((a, b) => a[1] - b[1]); }
+function stageCells(i) { const st = JSTAGE[i]; return [...(st.rm ? st.rm().map(([x, y, z, id]) => [x, y, z, 0, id]) : []), ...(st.floor ? st.floor().map(q => [...q, 'floor']) : []), ...cellsOf(st)]; }
+const jenRemoved = () => { const r = new Set(); for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) if (JSTAGE[i].rm) JSTAGE[i].rm().forEach(([x, y, z]) => r.add(x + ',' + y + ',' + z)); return r; };
 const jenOwn = (x, y, z) => jenOwnSet.has(x + ',' + y + ',' + z);
 function placeJ(q) {
-  const [x, y, z, id] = q; if (get(x, y, z)) return false;
-  setBlock(x, y, z, id); jenOwnSet.add(x + ',' + y + ',' + z); return true;
+  const [x, y, z, id, how] = q, k = x + ',' + y + ',' + z;
+  if (id === 0) { if (get(x, y, z) !== how) return false; setBlock(x, y, z, B.air); jenOwnSet.delete(k); return true; }   // 텐트 걷기
+  if (how === 'floor') { const was = get(x, y, z); if (was !== B.grass && was !== B.dirt) return false; setBlock(x, y, z, id); jenOwnSet.add(k); return true; }
+  if (get(x, y, z)) return false;
+  setBlock(x, y, z, id); jenOwnSet.add(k); return true;
 }
 function sunflower(x, z) {
   const h = height(x, z); if (get(x, h + 1, z)) return;
@@ -4267,8 +4306,22 @@ function sunflower(x, z) {
 function jenDecor() {
   sunDecor.forEach(m => scene.remove(m)); sunDecor.length = 0; jenAni.forEach(a => scene.remove(a.m)); jenAni.length = 0;
   const n = jen().built;
+  SUN_FIELD.forEach(([x, z]) => sunflower(x, z));   // 🌻 제니가 반한 해바라기 밭 (처음부터 있어요)
   for (let i = 0; i < Math.min(n, JSTAGE.length); i++) {
-    (JSTAGE[i].sun || []).forEach(([x, z]) => sunflower(x, z));
+    if (JSTAGE[i].bench) {   // 🌻 해바라기 벤치 등받이
+      const gp = new THREE.Group(), y0 = Y0 + .95; const pet = new THREE.MeshLambertMaterial({ color: 0xFFD21F }), ctr = lam(0x6A4518);
+      for (let a = 0; a < 8; a++) { const p = box(.32, .32, .06, pet); const th = a / 8 * Math.PI * 2; p.position.set(Math.cos(th) * .42, Math.sin(th) * .42, 0); gp.add(p); }
+      const c_ = box(.48, .48, .08, ctr); gp.add(c_); gp.position.set(85.5, y0 + .55, 85.08); scene.add(gp); sunDecor.push(gp);
+      const l = makeLabel('🌻 Sunflower Bench'); l.position.set(85.5, Y0 + 2.6, 85.5); scene.add(l); sunDecor.push(l);
+    }
+    if (JSTAGE[i].awning) {   // ☀️ 줄무늬 차양 + 💡 줄조명
+      const aw = new THREE.Group(); for (let x = 89; x <= 99; x++) { const b_ = box(1, .1, 3.1, lam(x % 2 ? 0xE5333D : 0xFFFFFF)); b_.position.set(x + .5, Y0 + 3.15, 90.45); b_.rotation.x = .16; aw.add(b_); }
+      const bulbs = [], line = (ax, ay, az, bx, by, bz, n) => { for (let k = 0; k <= n; k++) { const t = k / n, sag = Math.sin(t * Math.PI) * .35; const bl = new THREE.Mesh(new THREE.SphereGeometry(.07, 6, 5), new THREE.MeshBasicMaterial({ color: [0xFFE680, 0xFFC24D, 0xFFF3B0][k % 3] })); bl.position.set(ax + (bx - ax) * t, ay + (by - ay) * t - sag, az + (bz - az) * t); aw.add(bl); bulbs.push(bl); } };
+      line(89.5, Y0 + 2.9, 93.5, 99.5, Y0 + 2.9, 93.5, 14); line(89.5, Y0 + 2.9, 93.5, 99.5, Y0 + 2.75, 92, 14); line(99.5, Y0 + 2.9, 93.5, 89.5, Y0 + 2.75, 92, 14);
+      aw.userData.bulbs = bulbs; scene.add(aw); sunDecor.push(aw); jenLights = aw;
+      const l = makeLabel("☀️ Jenny's Terrace"); l.position.set(94.5, Y0 + 4.2, 93.4); l.scale.multiplyScalar(1.3); scene.add(l); sunDecor.push(l);
+    }
+    if (JSTAGE[i].bed) [[96, 96], [97, 96], [98, 96], [99, 96], [96, 97], [97, 97], [98, 97], [99, 97]].forEach(([x, z], k) => { const f = new THREE.Group(), st_ = box(.05, .35, .05, lam(0x3F8A2A)), hd = box(.26, .14, .26, new THREE.MeshBasicMaterial({ color: k % 3 ? 0xFF8FB8 : 0xFFFFFF })); st_.position.y = .17; hd.position.y = .38; f.add(st_, hd); f.position.set(x + .5, Y0, z + .5); scene.add(f); sunDecor.push(f); });
     (JSTAGE[i].ani || []).forEach(([k, x0, x1, z0, z1]) => { const m = animalModel(k); m.position.set(x0 + Math.random() * (x1 - x0), Y0, z0 + Math.random() * (z1 - z0)); scene.add(m); jenAni.push({ m, x0, x1, z0, z1, t: 0, tx: null, tz: null }); });
   }
   if (jen().homeSun) for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, x = Math.round(CX + Math.cos(a) * 9), z = Math.round(CZ + 2 + Math.sin(a) * 9); if (pathDist(x, z) > 1.6) sunflower(x, z); }
@@ -4300,47 +4353,47 @@ function spawnJenny() {
 function sunLabel() { if (sunLab) scene.remove(sunLab); sunLab = makeLabel(jen() ? '🌻 해바라기 마을' : '🌻 해바라기 마을 🔒'); sunLab.position.set(JC.x + .5, BASE + 7, JC.z + .5); scene.add(sunLab); }
 function initJenny() {
   if (jen()) {
-    // 그동안 못 본 단계는 바로 지어 두고, 오늘 단계만 제니가 눈앞에서 지어요
-    jenDays();
-    for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => jenOwnSet.add(q[0] + ',' + q[1] + ',' + q[2]));
-    // 🩹 제니가 지은 블록이 사라졌으면 다시 채워요 (빈 자리만)
-    { let fix = 0; for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => { if (!get(q[0], q[1], q[2])) { setRaw(q[0], q[1], q[2], q[3]); VS()[q[0] + "," + q[1] + "," + q[2]] = q[3]; relightAt(q[0], q[2]); dirty(q[0], q[2]); fix++; } }); if (fix) { g.save(); setTimeout(() => g.toast(`🌻 제니가 마을을 다시 고쳐 놨어요! (${fix}칸)`), 2500); } }
-    if (jen().built < JSTAGE.length) jenBuildAll();
+    if ((jen().v || 0) < 3) jenMigrate();
+    const rmv = jenRemoved();
+    for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => { const k = q[0] + ',' + q[1] + ',' + q[2]; if (q[3] && !(JSTAGE[i].cells === TENT && rmv.has(k))) jenOwnSet.add(k); });
+    // 🩹 제니가 지은 블록이 사라졌으면 다시 채워요 (빈 자리만 · 걷은 텐트는 빼고)
+    { let fix = 0; for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => { const k = q[0] + ',' + q[1] + ',' + q[2]; if (!q[3] || q[4] === 'floor' || rmv.has(k) && JSTAGE[i].cells === TENT) return; if (!get(q[0], q[1], q[2])) { setRaw(q[0], q[1], q[2], q[3]); VS()[k] = q[3]; relightAt(q[0], q[2]); dirty(q[0], q[2]); fix++; } }); if (fix) g.save(); }
     spawnJenny(); jenCatchUp(); jenDecor(); jenWelcome();
   }
   sunLabel();
 }
-function jenTarget() { return JSTAGE.length - 1; }   // 제니 마을은 처음부터 완성된 모습으로
-function jenDays() { const t = today(); if (jen().last !== t) { jen().last = t; jen().pd = (jen().pd || 0) + 1; g.save(); } }
-function jenCatchUp() {
-  const tg = jenTarget(); let ch = false;
-  while (jen().built < tg) { stageCells(jen().built).forEach(placeJ); jen().built++; jen().prog = 0; ch = true; }
-  if (ch) { g.save(); jenDecor(); }
-  jenBuild = jen().built <= tg && jen().built < JSTAGE.length ? stageCells(jen().built) : null;
+function jenMigrate() {   // 예전 제니 마을(완성본)을 치우고 텐트부터 다시 시작해요 (제니가 놓은 블록만)
+  const V = VS(), cellsO = st => { const out = []; st.cells().forEach(q => { if (q[3] === 'door') out.push([q[0], q[1], q[2], B.door], [q[0], q[1] + 1, q[2], B.doort]); else out.push(q); }); return out; };
+  OLD_JSTAGE.forEach(st => cellsO(st).forEach(([x, y, z, id]) => { const k = x + ',' + y + ',' + z, v = V[k]; if (v === id || (id === B.gate && v === B.gateo) || (id === B.door && v === B.dooro) || (id === B.doort && v === B.doorot)) { delete V[k]; setRaw(x, y, z, 0); relightAt(x, z); dirty(x, z); } }));
+  Object.assign(jen(), { v: 3, built: 0, prog: 0, said: -1, fullMsg: 0, dq: null }); g.save();
 }
+const JEN_PER_DAY = 2;
+function jenQuota() { const d = jen().dq && jen().dq.d === today() ? jen().dq : (jen().dq = { d: today(), n: 0 }); return d; }
+function jenDays() {}
+function jenCatchUp() { jenBuild = jen().built < JSTAGE.length && jenQuota().n < JEN_PER_DAY ? stageCells(jen().built) : null; }
 g.jenTest = check => check ? !!jen() : jenUnlock();
-function jenBuildAll() {   // 제니 마을 전체를 한 번에 (집·양 우리·꽃·우물·닭장·가로등·소풍·대문)
+function jenBuildAll() {   // 체험판: 마을 전체를 한 번에
   for (let i = jen().built; i < JSTAGE.length; i++) stageCells(i).forEach(placeJ);
-  for (let i = 0; i < JSTAGE.length; i++) stageCells(i).forEach(q => jenOwnSet.add(q[0] + ',' + q[1] + ',' + q[2]));
-  Object.assign(jen(), { built: JSTAGE.length, pd: JSTAGE.length, prog: 0 }); jenBuild = null; g.save();
+  Object.assign(jen(), { built: JSTAGE.length, prog: 0 }); jenBuild = null; g.save(); jenDecor();
 }
 function jenWelcome() {   // 새 친구가 이사 왔어요 (한 번만)
   if (jen().fullMsg) return; jen().fullMsg = 1;
   S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
   dogSay('누가 해바라기 마을로 이사 왔대! 따라와! 멍!');
-  setTimeout(() => giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧' }, { t: '멋진 집과 농장, 해바라기 밭이 생겼어요 🏡🌻' }, { t: `${S.dogName}가 길을 안내해요 🐶` }]), 1500);
+  setTimeout(() => giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }, { t: '놀러 가면 제니가 하루 2가지씩 마을을 지어요 🏡' }]), 1500);
 }
 function jenUnlock() {
   if (jen()) return;
-  S.jen = { open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
-  jenBuildAll(); spawnJenny(); jenDecor(); sunLabel(); jenWelcome();
+  S.jen = { v: 3, open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
+  g.save(); spawnJenny(); jenCatchUp(); jenDecor(); sunLabel(); jenWelcome();
 }
 function jenWorld(dt) {
   if (!MEADOW) return;
   if (!worldOpen()) return;
   const t = today(); if (S.pdLast !== t) { S.pdLast = t; S.pdays = (S.pdays || 0) + 1; g.save(); }
   if (!jen()) { if (jReady()) jenUnlock(); return; }
-  if (jen().last !== t) { jenDays(); jenCatchUp(); }
+  if (!jenBuild && jen().built < JSTAGE.length && jenQuota().n < JEN_PER_DAY) jenCatchUp();
+  if (jenLights) { const on = isNight() || env().t > .68; jenLights.userData.bulbs.forEach(b => b.visible = true); jenLights.userData.bulbs.forEach((b, k) => b.material.color.setHex(on ? [0xFFE680, 0xFFC24D, 0xFFF3B0][k % 3] : 0x9A9078)); }
   for (const a of jenAni) {   // 제니네 동물: 우리 안에서 어슬렁
     a.t -= dt; if (a.t <= 0) { a.t = 2 + Math.random() * 4; a.tx = a.x0 + Math.random() * (a.x1 - a.x0); a.tz = a.z0 + Math.random() * (a.z1 - a.z0); }
     const dx = a.tx - a.m.position.x, dz = a.tz - a.m.position.z, d = Math.hypot(dx, dz);
@@ -4361,7 +4414,7 @@ function tickJenny(a, dt) {
     else {
       a.b.vel.x = a.b.vel.z = 0; jenStuck = 0; jenT -= dt;
       if (jenT <= 0) {
-        jenT = .45 / jenSpeed; let q;
+        jenT = Math.min(.45, 16 / jenBuild.length) / jenSpeed; let q;
         while ((q = jenBuild[jen().prog])) {
           const [x, y, z] = q, pb = (b, w, h) => x + 1 > b.x - w && x < b.x + w && z + 1 > b.z - w && z < b.z + w && y + 1 > b.y && y < b.y + h;
           if (pb(P_.pos, P_.w, P_.h)) { jenT = .6; break; }   // 지오가 서 있으면 기다려요
@@ -4369,8 +4422,10 @@ function tickJenny(a, dt) {
           if (placeJ(q)) { a.m.rotation.y = Math.atan2(x + .5 - a.b.pos.x, z + .5 - a.b.pos.z); arm.rotation.x = -1.6; burst({ x, y, z }, q[3]); sfx('pop'); break; }
         }
         if (jen().prog >= jenBuild.length) {
-          jen().built++; jen().prog = 0; jenBuild = null; g.save(); jenDecor(); hearts(a, 6);
+          jen().built++; jen().prog = 0; jenBuild = null; jenQuota().n++; g.save(); jenDecor(); hearts(a, 6);
           if (jen().built >= JSTAGE.length) setTimeout(() => { jspeak(JDONE); jenBubble(JDONE); }, 800);
+          else if (jenQuota().n >= JEN_PER_DAY) setTimeout(() => { const t_ = "That's all for today. See you tomorrow!"; jspeak(t_); jenBubble(t_); }, 900);
+          else jenCatchUp();
         } else g.save();
       }
     }
@@ -5172,5 +5227,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { testPanel, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
