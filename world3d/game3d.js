@@ -4318,6 +4318,11 @@ function jenCatchUp() {
   jenBuild = jen().built <= tg && jen().built < JSTAGE.length ? stageCells(jen().built) : null;
 }
 g.jenTest = check => check ? !!jen() : jenUnlock();
+g.jenClose = () => {   // 부모: 제니 마을 다시 닫기 (제니가 지은 블록만 지우고 처음 상태로)
+  if (!jen()) return; const V = S.vox3d || {};
+  for (let i = 0; i < Math.min(jen().built + 1, JSTAGE.length); i++) stageCells(i).forEach(([x, y, z, id]) => { const k = x + ',' + y + ',' + z; if (V[k] === id) delete V[k]; });
+  halted = true; delete S.jen; S.guide = null; g.save(); location.reload();
+};
 function jenUnlock() {
   if (jen()) return;
   S.jen = { open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
@@ -5086,7 +5091,9 @@ function itemPicker() {
 
 // ── 매 프레임 ──
 let camDist = 5, stuckChk = 0, walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
+let halted = false;
 function loop() {
+  if (halted) return;
   const dt = Math.min(.05, clock.getDelta());
   dirtySet.forEach(k => { const [a, b] = k.split(',').map(Number); buildChunk(a, b); }); dirtySet.clear();
   if (g.TEST) { S.energy = R().energyCap; S.hunger = 10; }
