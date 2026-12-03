@@ -3282,7 +3282,7 @@ let broom = null, broomMesh = null;
 const RINGS = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return [56.5 + Math.cos(a) * 14, BASE + 5 + (i % 3) * 2, 62.5 + Math.sin(a) * 14]; });
 let ringM = [];
 function broomStart() {
-  if (broom) return; g.openModal(`<div class="h2">🧹 빗자루 비행 수업</div><p style="font:400 18px Jua">반짝이는 링 8개를 통과해요! 버튼을 누르면 영어로 말해요</p><div id="brBox"></div>`);
+  if (broom) return; g.openModal(`<div class="h2">🧹 빗자루 비행 수업</div><div style="font:400 18px Jua;text-align:left;max-width:380px;margin:0 auto;line-height:1.7">⬆⬇⬅➡ 버튼으로 날아요 (누르면 영어로 말해요)<br>⭕ 반짝이는 링 8개를 모두 통과하면 수업 끝!<br>🛬 <b>Land!</b> 버튼을 누르면 언제든 내려와요<br>⏱ 80초가 지나면 자동으로 내려와요</div><div id="brBox"></div>`);
   g.sayBox($('#brBox'), { en: "Let's fly!", ko: '', pron: '', id: 'broom' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => {
     g.closeModal(); broom = { t: 0, got: 0, ctl: { up: 0, down: 0, left: 0, right: 0 } }; P_.pos.set(56.5, BASE + 6, 46.5); yaw = Math.PI;
     if (!broomMesh) { broomMesh = new THREE.Group(); const st = box(.08, .08, 1.6, lam(0x8A5A2B)); const br = box(.3, .3, .4, lam(0xE8C35A)); br.position.z = -.9; broomMesh.add(st, br); broomMesh.position.set(0, .55, 0); }
@@ -3290,7 +3290,7 @@ function broomStart() {
     ringM.forEach(r => scene.remove(r)); ringM = RINGS.map(([x, y, z], i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(1.3, .12, 8, 24), new THREE.MeshBasicMaterial({ color: [0xFFE14D, 0x5CE1E6, 0xFF8FD8][i % 3] })); r.position.set(x, y, z); r.rotation.y = Math.atan2(-(z - 62.5), x - 56.5) + Math.PI / 2; r.userData.ok = 0; scene.add(r); return r; });
     const pad = document.createElement('div'); pad.id = 'brPad'; pad.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:6;display:grid;grid-template-columns:repeat(3,74px);gap:6px';
     [['', ''], ['up', 'Up! ⬆'], ['', ''], ['left', '⬅ Left!'], ['land', 'Land! 🛬'], ['right', 'Right! ➡'], ['', ''], ['down', 'Down! ⬇'], ['', '']].forEach(([k, l]) => { const b = document.createElement('button'); b.className = 'bk'; b.style.cssText = `height:62px;font:400 16px Jua;${k ? '' : 'visibility:hidden'}`; b.textContent = l; if (k === 'land') { b.style.background = '#FFE14D'; b.onpointerdown = e => { e.preventDefault(); g.speak('Land!'); broomEnd(); }; } else if (k) { b.onpointerdown = e => { e.preventDefault(); broom.ctl[k] = 1; g.speak(k[0].toUpperCase() + k.slice(1) + '!'); }; b.onpointerup = b.onpointerleave = () => { if (broom) broom.ctl[k] = 0; }; } pad.appendChild(b); });
-    document.body.appendChild(pad); $('#joy').style.visibility = 'hidden'; dogSay('Up! Down! Left! Right! 버튼으로 날고, Land! 🛬 를 누르면 내려와요');
+    document.body.appendChild(pad); $('#joy').style.visibility = 'hidden'; const hb = document.createElement('div'); hb.id = 'brHud'; hb.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(255,248,231,.95);border:3px solid #111;border-radius:10px;padding:4px 14px;font:400 20px Jua'; document.body.appendChild(hb); dogSay('Up! Down! Left! Right! 버튼으로 날고, Land! 🛬 를 누르면 내려와요');
   } });
 }
 function tickBroom(dt) {
@@ -3299,10 +3299,11 @@ function tickBroom(dt) {
   P_.pos.x = Math.max(8, Math.min(SX - 8, P_.pos.x + fx * sp * dt)); P_.pos.z = Math.max(8, Math.min(SZ - 8, P_.pos.z + fz * sp * dt)); P_.pos.y = Math.max(BASE + 2, Math.min(BASE + 14, P_.pos.y + (c.up - c.down) * 3.5 * dt)); P_.vel.set(0, 0, 0);
   girl.rotation.y = Math.atan2(fx, fz); if (Math.random() < dt * 10) puff(new THREE.Vector3(P_.pos.x - fx, P_.pos.y + .5, P_.pos.z - fz), 'spark');
   ringM.forEach(r => { r.rotation.z += dt; if (!r.userData.ok && r.position.distanceTo(new THREE.Vector3(P_.pos.x, P_.pos.y + .8, P_.pos.z)) < 1.6) { r.userData.ok = 1; r.material.color.set(0x6CD46A); B_.got++; sfx('ding'); g.speak(B_.got >= 8 ? 'Wow!' : 'Yay!'); } });
+  const hb = $('#brHud'); if (hb) hb.textContent = `⭕ 링 ${B_.got} / 8 · ⏱ ${Math.max(0, Math.ceil(80 - B_.t))}초 · 🛬 Land!로 내려오기`;
   if (B_.got >= 8 || B_.t > 80) broomEnd();
 }
 function broomEnd() {
-  const B_ = broom; broom = null; $('#brPad') && $('#brPad').remove(); $('#joy').style.visibility = ''; girl.remove(broomMesh); ringM.forEach(r => scene.remove(r)); ringM = [];
+  const B_ = broom; broom = null; $('#brPad') && $('#brPad').remove(); $('#brHud') && $('#brHud').remove(); $('#joy').style.visibility = ''; girl.remove(broomMesh); ringM.forEach(r => scene.remove(r)); ringM = [];
   const M = mg(), first = M.broomD !== today(); M.broomD = today(); const sec = Math.round(B_.t); M.broomBest = B_.got >= 8 && (!M.broomBest || sec < M.broomBest) ? sec : M.broomBest; g.save();
   if (first && B_.got >= 4) { addHP(3, '빗자루 비행'); mgXP(1, '빗자루'); }
   giftReveal(`🧹 링 ${B_.got} / 8`, [{ t: `⏱ ${sec}초${M.broomBest ? ` · 최고 ${M.broomBest}초` : ''}` }, { t: B_.got >= 8 ? '🌟 모든 링 통과!' : '다시 도전해 봐요!' }]);
