@@ -405,7 +405,7 @@ function init() {
   setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';
   locked = overLimit();
-  gateCheck();
+  if (MEADOW && jen() && !jen().fullMsg) jenWelcome(() => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
   if (!S.seen.hello && worldOpen()) { S.seen.hello = 1; setTimeout(() => dogSay('안녕! 나무를 눌러 영어 미션을 해 보자!'), 1500); }
   renderer.setAnimationLoop(loop);
 }
@@ -4378,11 +4378,11 @@ function jenBuildAll() {   // 체험판: 마을 전체를 한 번에
   for (let i = jen().built; i < JSTAGE.length; i++) stageCells(i).forEach(placeJ);
   Object.assign(jen(), { built: JSTAGE.length, prog: 0 }); jenBuild = null; g.save(); jenDecor();
 }
-function jenWelcome() {   // 새 친구가 이사 왔어요 (한 번만)
+function jenWelcome(then) {   // 새 친구가 이사 왔어요 (한 번만)
   if (jen().fullMsg) return; jen().fullMsg = 1;
   S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
-  dogSay('누가 해바라기 마을로 이사 왔대! 따라와! 멍!');
-  giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }, { t: '놀러 가면 제니가 하루 2가지씩 마을을 지어요 🏡' }]);
+  dogSay(worldOpen() ? '누가 해바라기 마을로 이사 왔대! 따라와! 멍!' : '누가 해바라기 마을로 이사 왔대! 훈련 끝나면 같이 놀러 가자! 멍!');
+  giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }, { t: '놀러 가면 제니가 하루 2가지씩 마을을 지어요 🏡' }], then);
 }
 function jenUnlock() {
   if (jen()) return;
