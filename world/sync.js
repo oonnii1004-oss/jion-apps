@@ -22,7 +22,7 @@
       forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
       next: nx ? `${nx.u} LESSON ${nx.n}` : '', rules: Object.fromEntries(RKEYS.map(k => [k, R[k]])),
       set: { pass: s.pass, npd: s.newPerDay, goal: s.goal, neg: s.opt && s.opt.neg ? 1 : 0, spr: s.showPron ? 1 : 0, rate: s.rate || 1, dn: s.dogName, cur: s.cur }, curs: (window.CURR || []).map(c => `${c.label} · ${c.part}`),
-      diag: { vox: Object.keys(s.vox3d || {}).length, jen: s.jen ? s.jen.built || 0 : -1, kb: g.saveKB ? g.saveKB() : 0, err: g.saveErr ? g.saveErr() : 0, wv: s.worldVer || 0 }
+      diag: { vox: Object.keys(s.vox3d || {}).length, jen: s.jen ? s.jen.built || 0 : -1, kb: g.saveKB ? g.saveKB() : 0, all: g.allKB ? g.allKB() : 0, err: g.saveErr ? g.saveErr() : 0, wv: s.worldVer || 0 }
     };
   }
   async function push() {
