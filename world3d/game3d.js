@@ -4305,11 +4305,12 @@ function initJenny() {
     for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => jenOwnSet.add(q[0] + ',' + q[1] + ',' + q[2]));
     // 🩹 제니가 지은 블록이 사라졌으면 다시 채워요 (빈 자리만)
     { let fix = 0; for (let i = 0; i < Math.min(jen().built, JSTAGE.length); i++) stageCells(i).forEach(q => { if (!get(q[0], q[1], q[2])) { setRaw(q[0], q[1], q[2], q[3]); VS()[q[0] + "," + q[1] + "," + q[2]] = q[3]; relightAt(q[0], q[2]); dirty(q[0], q[2]); fix++; } }); if (fix) { g.save(); setTimeout(() => g.toast(`🌻 제니가 마을을 다시 고쳐 놨어요! (${fix}칸)`), 2500); } }
-    spawnJenny(); jenCatchUp(); jenDecor();
+    if (jen().built < JSTAGE.length) jenBuildAll();
+    spawnJenny(); jenCatchUp(); jenDecor(); jenWelcome();
   }
   sunLabel();
 }
-function jenTarget() { return Math.min(JSTAGE.length - 1, (jen().pd || 1) - 1); }
+function jenTarget() { return JSTAGE.length - 1; }   // 제니 마을은 처음부터 완성된 모습으로
 function jenDays() { const t = today(); if (jen().last !== t) { jen().last = t; jen().pd = (jen().pd || 0) + 1; g.save(); } }
 function jenCatchUp() {
   const tg = jenTarget(); let ch = false;
@@ -4318,19 +4319,21 @@ function jenCatchUp() {
   jenBuild = jen().built <= tg && jen().built < JSTAGE.length ? stageCells(jen().built) : null;
 }
 g.jenTest = check => check ? !!jen() : jenUnlock();
-g.jenClose = () => {   // 부모: 제니 마을 다시 닫기 (제니가 지은 블록만 지우고 처음 상태로)
-  if (!jen()) return; const V = S.vox3d || {};
-  for (let i = 0; i < Math.min(jen().built + 1, JSTAGE.length); i++) stageCells(i).forEach(([x, y, z, id]) => { const k = x + ',' + y + ',' + z; if (V[k] === id) delete V[k]; });
-  halted = true; delete S.jen; S.guide = null; g.save(); location.reload();
-};
+function jenBuildAll() {   // 제니 마을 전체를 한 번에 (집·양 우리·꽃·우물·닭장·가로등·소풍·대문)
+  for (let i = jen().built; i < JSTAGE.length; i++) stageCells(i).forEach(placeJ);
+  for (let i = 0; i < JSTAGE.length; i++) stageCells(i).forEach(q => jenOwnSet.add(q[0] + ',' + q[1] + ',' + q[2]));
+  Object.assign(jen(), { built: JSTAGE.length, pd: JSTAGE.length, prog: 0 }); jenBuild = null; g.save();
+}
+function jenWelcome() {   // 새 친구가 이사 왔어요 (한 번만)
+  if (jen().fullMsg) return; jen().fullMsg = 1;
+  S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
+  dogSay('누가 해바라기 마을로 이사 왔대! 따라와! 멍!');
+  setTimeout(() => giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧' }, { t: '멋진 집과 농장, 해바라기 밭이 생겼어요 🏡🌻' }, { t: `${S.dogName}가 길을 안내해요 🐶` }]), 1500);
+}
 function jenUnlock() {
   if (jen()) return;
   S.jen = { open: today(), last: today(), pd: 1, built: 0, prog: 0, xp: 0, met: 0, lv: 1, talk: '', gift: '', help: '', ti: 0 };
-  stageCells(0).forEach(placeJ); S.jen.built = 1; g.save();
-  spawnJenny(); jenDecor(); sunLabel(); jenBuild = null;
-  S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
-  dogSay('누가 해바라기 마을로 이사 왔대! 따라와! 멍!');
-  setTimeout(() => giftReveal('🌻 해바라기 마을이 열렸어요!', [{ t: '새 친구가 이사 왔대요 👧' }, { t: `${S.dogName}가 길을 안내해요 🐶` }]), 600);
+  jenBuildAll(); spawnJenny(); jenDecor(); sunLabel(); jenWelcome();
 }
 function jenWorld(dt) {
   if (!MEADOW) return;
