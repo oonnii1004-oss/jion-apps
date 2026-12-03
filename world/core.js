@@ -155,9 +155,10 @@ const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'cop
 // 🧪 부모 체험판(?test=1): 저장 공간이 따로라 지오 기록을 건드리지 않아요
 const TEST = /[?&]test=1/.test(location.search);
 const KEY = TEST ? 'geoworld_test' : 'geoworld_v3';
-const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 90, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null, tools: { pick: 0, axe: 0, shovel: 0, hoe: 0, sword: 0 }, animals: null, crops: {}, clock: 0, hunger: 10, rules: {}, ani3d: null, gifts: {}, big: {}, dogWear: [], dogOn: '', seen: {}, ts: {} });
+const fresh = () => ({ cur: E.CI['B-1'], pin: '0000', goal: 100, opt: { neg: false }, blk: {}, said: 0, heard: 0, days: {}, streak: 0, dogName: '룽지', best: {}, pause: 2500, showPron: false, rate: 1, pass: 80, newPerDay: 2, inv: {}, stg: {}, world: null, signs: [], px: null, tools: { pick: 0, axe: 0, shovel: 0, hoe: 0, sword: 0 }, animals: null, crops: {}, clock: 0, hunger: 10, rules: {}, ani3d: null, gifts: {}, big: {}, dogWear: [], dogOn: '', seen: {}, ts: {} });
 let S = fresh();
 try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {}
+if (!S.passMig) { if (S.pass === 90) S.pass = 80; S.passMig = 1; }   // 발음 통과 기준 기본값 90 → 80
 // 체험판: 재료·에메랄드가 없어도 있는 것처럼(99개), 도구는 다이아, 체크인·시간 제한 없음
 function testify() {
   if (!TEST) return;

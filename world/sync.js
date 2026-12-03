@@ -5,6 +5,7 @@
   const DB = 'https://jio-world-4f01a-default-rtdb.asia-southeast1.firebasedatabase.app/jion/';
   const REMOTE = location.origin + location.pathname.replace(/\/(world3d|world)\/.*$/, '/') + 'remote/';
   const RKEYS = ['dogTalk', 'playTown', 'goneBakery', 'goneMart', 'goneEmma', 'goneMia', 'gonePlay', 'gameWk', 'gameWe', 'gameVac', 'gameVacWe', 'rechargeMax', 'rechargeMaxWe', 'rechargeMaxVac', 'rechargeMaxVacWe', 'vacStart', 'vacEnd', 'rechargeOn', 'bonusN', 'pasT', 'magicOn', 'magicSec', 'magicMax', 'tipSec'];
+  Object.keys(g.RULES || {}).forEach(k => { if (!RKEYS.includes(k)) RKEYS.push(k); });   // 부모 설정 규칙은 모두 리모컨에서
   const S = () => g.S, code = () => S().fam;
   let lastOk = 0, busy = false;
   function makeCode() {
@@ -19,7 +20,8 @@
       said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
       ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
       forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
-      next: nx ? `${nx.u} LESSON ${nx.n}` : '', rules: Object.fromEntries(RKEYS.map(k => [k, R[k]]))
+      next: nx ? `${nx.u} LESSON ${nx.n}` : '', rules: Object.fromEntries(RKEYS.map(k => [k, R[k]])),
+      set: { pass: s.pass, npd: s.newPerDay, goal: s.goal, neg: s.opt && s.opt.neg ? 1 : 0, spr: s.showPron ? 1 : 0, rate: s.rate || 1, dn: s.dogName, cur: s.cur }, curs: (window.CURR || []).map(c => `${c.label} · ${c.part}`)
     };
   }
   async function push() {
@@ -54,7 +56,11 @@
     }
     if (c.resetAll) { resetAllRemote(); return; }
     if (c.restore) { restoreRemote(); return; }
-    if (c.rules) { const clean = {}; Object.keys(c.rules).filter(k => RKEYS.includes(k)).forEach(k => clean[k] = c.rules[k]); s.rules = Object.assign({}, s.rules, clean); if (!msg) msg = '📱 게임 시간 설정이 바뀌었어요'; }
+    if (c.rules) { const clean = {}; Object.keys(c.rules).filter(k => RKEYS.includes(k)).forEach(k => clean[k] = c.rules[k]); s.rules = Object.assign({}, s.rules, clean); if (!msg) msg = '📱 엄마가 설정을 바꿨어요'; }
+    if (c.set) { const v = c.set, num = (x, a, b) => { x = Math.round(+x); return isNaN(x) ? null : Math.max(a, Math.min(b, x)); };
+      if (v.pass != null && num(v.pass, 30, 100) != null) s.pass = num(v.pass, 30, 100); if (v.npd != null && num(v.npd, 1, 99) != null) s.newPerDay = num(v.npd, 1, 99); if (v.goal != null && num(v.goal, 1, 9999) != null) s.goal = num(v.goal, 1, 9999);
+      if (v.neg != null) { s.opt = s.opt || {}; s.opt.neg = !!+v.neg; } if (v.spr != null) s.showPron = !!+v.spr; if (v.rate != null && [0.8, 0.9, 1, 1.1].includes(+v.rate)) s.rate = +v.rate;
+      if (typeof v.dn === 'string' && v.dn.trim()) s.dogName = v.dn.trim().slice(0, 8); if (v.cur != null && window.CURR && window.CURR[+v.cur]) s.cur = +v.cur; if (!msg) msg = '📱 엄마가 설정을 바꿨어요'; }
     g.save(); if (msg) g.toast(msg); api.onCmd && api.onCmd(c); push();
   }
   // 전체 초기화: 먼저 인터넷 저장소에 자동 백업 → 지우기
