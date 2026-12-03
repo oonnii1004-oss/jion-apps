@@ -53,7 +53,7 @@
     }
     if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터 (말한 문장 기록은 남겨요)
       ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d[k]); d.newStages = [];
-      g.save(); g.toast('📱 엄마가 오늘을 처음부터 다시 시작하게 했어요'); push().then(() => setTimeout(() => location.reload(), 1500)); return;
+      g.save(); push().then(() => setTimeout(() => location.reload(), 1500)); return;
     }
     if (c.resetAll) { resetAllRemote(); return; }
     if (c.restore) { restoreRemote(); return; }
@@ -62,7 +62,7 @@
       if (v.pass != null && num(v.pass, 30, 100) != null) s.pass = num(v.pass, 30, 100); if (v.npd != null && num(v.npd, 1, 99) != null) s.newPerDay = num(v.npd, 1, 99); if (v.goal != null && num(v.goal, 1, 9999) != null) s.goal = num(v.goal, 1, 9999);
       if (v.neg != null) { s.opt = s.opt || {}; s.opt.neg = !!+v.neg; } if (v.spr != null) s.showPron = !!+v.spr; if (v.rate != null && [0.8, 0.9, 1, 1.1].includes(+v.rate)) s.rate = +v.rate;
       if (typeof v.dn === 'string' && v.dn.trim()) s.dogName = v.dn.trim().slice(0, 8); if (v.cur != null && window.CURR && window.CURR[+v.cur]) s.cur = +v.cur; if (!msg) msg = '📱 엄마가 설정을 바꿨어요'; }
-    g.save(); if (msg) g.toast(msg); api.onCmd && api.onCmd(c); push();
+    g.save(); api.onCmd && api.onCmd(c); push();
   }
   // 전체 초기화: 먼저 인터넷 저장소에 자동 백업 → 지우기
   async function resetAllRemote() {
@@ -70,7 +70,7 @@
     try { const r = await fetch(DB + code() + '/backup.json', { method: 'PUT', body: JSON.stringify({ t: Date.now(), data: snap }) }); if (!r.ok) throw 0; }
     catch (e) { g.toast('⚠ 백업을 못 해서 초기화를 멈췄어요 (인터넷 확인)'); return; }
     const seq = S().cmdSeq; g.resetAll(); S().cmdSeq = seq; S().backupT = Date.now(); g.save();
-    g.toast('📱 엄마가 지오월드를 처음부터 시작하게 했어요'); await push(); setTimeout(() => location.reload(), 1500);
+    await push(); setTimeout(() => location.reload(), 1500);
   }
   async function restoreRemote() {
     try {

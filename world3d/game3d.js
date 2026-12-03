@@ -424,7 +424,6 @@ function gateCheck() {
     gate.innerHTML = `<div class="box"><div class="h2">🌅 오늘 모험 끝!</div><p>${g.esc(S.dogName)}: "오늘도 재밌었어! 내일 또 놀자 🐶"</p>
       ${won ? `<p style="font:400 22px Jua">🐷 오늘 모은 보너스 <b>+${won}분</b></p>` : '<p class="note">내일은 영어 미션으로 🐷 저금통을 채워 봐요!</p>'}
       <p>오늘 말한 문장 <b>${d.said}</b>개 · 원어민과 평균 <b>${d.pN ? Math.round(d.pSum / d.pN) + '%' : '–'}</b>${S.best.speed3d ? ` · 스피드 런 최고 <b>${S.best.speed3d}초</b>` : ''}</p>
-      ${d.forceEnd ? '<p class="note">부모님이 오늘 모험을 마무리했어요. 내일 또 만나!</p>' : ''}
       ${can ? `<p class="note">훈련장에서 문장을 ${left}개 더 말하면 게임 시간 ${R_.rechargeMin}분이 충전돼요!</p><div class="row"><button class="bk g" id="gStart" style="font-size:22px">🏋 훈련장에서 더 말하기</button></div>` : `<p class="note">월드는 내일 다시 열려요. 훈련장은 계속 열려 있어요!</p><div class="row"><button class="bk g" id="gStart">🏋 훈련장</button></div>`}
       <div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
   }
@@ -466,7 +465,7 @@ function tickTime(dt) {
       g.openModal(`<div class="h2" style="font-size:32px">🎉 깜짝 보너스 게임!</div><div style="font:400 60px Jua">🍀</div><p style="font:400 22px Jua">오늘 정말 잘해서 행운이 찾아왔어요!<br><b style="color:#E0A800;font-size:34px">+${n}분</b></p><div class="nav"><button class="bk g" id="lkGo" style="font-size:24px">▶ 더 놀기!</button></div>`);
       $('#lkGo').onclick = () => { g.closeModal(); dogSay('깜짝 보너스다! 🍀🐶'); }; sfx('ding'); return;
     }
-    if (remainSec() > 0 && !d.forceEnd) { locked = false; d.ended = false; grace = 0; gateCheck(); g.toast('⏰ 게임 시간이 충전됐어요! 다시 놀자!'); } return;
+    if (remainSec() > 0 && !d.forceEnd) { locked = false; d.ended = false; grace = 0; gateCheck(); } return;
   }
   d.play = (d.play || 0) + dt;
   if (remainSec() <= 0 && !d.bonusOpen) {   // ⏰ 기본 시간 끝 → 🐷 저금통 열기
@@ -4382,7 +4381,7 @@ function jenWelcome(then) {   // 새 친구가 이사 왔어요 (한 번만)
   if (jen().fullMsg) return; jen().fullMsg = 1;
   S.guide = { name: '🌻 해바라기 마을', x: JC.x, z: JC.z + 3 }; g.save(); hud();
   dogSay(worldOpen() ? '누가 해바라기 마을로 이사 왔대! 따라와! 멍!' : '누가 해바라기 마을로 이사 왔대! 훈련 끝나면 같이 놀러 가자! 멍!');
-  giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }, { t: '놀러 가면 제니가 하루 2가지씩 마을을 지어요 🏡' }], then);
+  giftReveal('🌻 해바라기 마을에 새 친구가 이사 왔어요!', [{ t: '새 친구 제니 Jenny 👧 해바라기를 정말 좋아해요' }, { t: '해바라기 밭에 집을 짓기 시작한대요 🔨' }], then);
 }
 function jenUnlock() {
   if (jen()) return;
