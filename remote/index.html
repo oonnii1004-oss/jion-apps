@@ -118,6 +118,9 @@ function render() {
       rules.pasT = PT.has('all') ? 'all' : [...PT].sort((a, b) => a - b).join(',');
       document.querySelectorAll('[data-s]').forEach(e => { const k = e.dataset.s; if (e.type === 'checkbox') { if (SET[k] !== undefined) set[k] = e.checked ? 1 : 0; } else if (k === 'dn') { if (e.value.trim()) set[k] = e.value.trim(); } else if (e.value !== '') set[k] = +e.value; });
       if (set.pass != null && (set.pass < 30 || set.pass > 100)) return toast('발음 통과 기준은 30~100%');
+      const same = (a, b) => String(a == null ? '' : a) === String(b == null ? '' : b);   // 바꾼 칸만 보내요 (다른 설정은 건드리지 않아요)
+      Object.keys(rules).forEach(k => { if (same(rules[k], R[k])) delete rules[k]; }); Object.keys(set).forEach(k => { if (same(set[k], SET[k])) delete set[k]; });
+      if (!Object.keys(rules).length && !Object.keys(set).length) return toast('바뀐 설정이 없어요');
       st.rules = Object.assign({}, st.rules, rules); st.set = Object.assign({}, st.set, set);
       send({ rules, set }, '태블릿에 저장했어요');
     };
