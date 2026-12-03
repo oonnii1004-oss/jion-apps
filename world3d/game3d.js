@@ -2153,43 +2153,56 @@ function castSpell(s_) {
 }
 // 🚂 시제 기차: 오늘의 동사로 역마다 한 문장. 하루 첫 탑승은 17역(수동 노선은 엄마가 고른 시제), 그다음부턴 3역
 function trainRide(dest) {
-  const v = E.VBY[g.train.state().v] || g.train.curVerb(), d = g.day(), first = !(d.rides > 0), R_ = regionOf(dest);
-  const pasT = (() => { const t = String(R().pasT || '1'); return t === 'all' ? Array.from({ length: 17 }, (_, i) => i + 1) : t.split(',').map(Number).filter(n => n >= 1 && n <= 17); })();
-  const lines = { a: Array.from({ length: 17 }, (_, i) => i + 1), p: v.N ? pasT : [] };
-  const stopsOf = k => { const L = lines[k]; return first ? L : g.shuf(L).slice(0, Math.min(3, L.length)).sort((a, b) => a - b); };
-  sfx('whistle');
-  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🚂 시제 기차 → ${R_.icon} ${R_.ko}</div>
-    <p style="font:400 20px Jua">오늘의 동사: <b style="font-family:'Gowun Dodum';font-size:26px">${g.esc(v.base)}</b></p>
-    <p class="note">${first ? '오늘 첫 탑승은 모든 역에 서요!' : '오늘 두 번째 탑승부터는 3역만 서요'} · 역마다 문장을 말하면 다음 역으로 출발!</p>
-    <div style="display:flex;flex-direction:column;gap:8px;max-width:380px;margin:0 auto">
-      <button class="bk b" data-ln="a" style="font-size:20px">🟦 능동 노선 · ${stopsOf('a').length}역</button>
-      ${lines.p.length ? `<button class="bk" data-ln="p" style="font-size:20px;background:#C9B6F2">🟪 수동 노선 · ${stopsOf('p').length}역</button>` : ''}
-      ${g.TEST ? '<button class="bk" id="trSkip">⏩ 체험판: 바로 도착</button>' : ''}
-    </div>`);
-  document.querySelector('#box [data-c]').onclick = () => g.closeModal();
-  if ($('#trSkip')) $('#trSkip').onclick = () => travel(dest);
-  document.querySelectorAll('#box [data-ln]').forEach(b => b.onclick = () => runLine(b.dataset.ln, stopsOf(b.dataset.ln)));
-  function runLine(ln, stops) {
-    let i = 0, stars = 0; const t0 = performance.now();
-    const stop = () => {
-      if (i >= stops.length) return finish();
-      const t = stops[i], x = E.make(v, ln, 's', t);
-      const track = stops.map((_, k) => `<span style="display:inline-block;width:${Math.max(10, 300 / stops.length)}px;height:10px;margin:0 1px;background:${k < i ? '#6CC04A' : k === i ? '#FFE14D' : '#CCC'};border:2px solid #111"></span>`).join('');
-      g.openModal(`<div class="h2">🚂 ${ln === 'a' ? '🟦 능동' : '🟪 수동'} 노선 · ${i + 1}/${stops.length}역</div>
-        <div style="margin:4px 0 8px">${track}</div>
-        <p style="font:400 22px Jua">🚉 ${t}번 역 · ${g.TENSES17[t - 1]}</p><div id="trBox"></div>`);
-      g.sayBox($('#trBox'), x, { nextLabel: '다음 역 ▶', skip: () => { i++; stop(); }, pass: () => { stars++; i++; sfx('ding'); stop(); } });
-    };
-    const finish = () => {
-      const sec = Math.round((performance.now() - t0) / 1000); d.rides = (d.rides || 0) + 1; dinc('train'); S.trainBest = S.trainBest || {};
-      const key = `${ln}${stops.length}`, best = S.trainBest[key], nb = stars === stops.length && (!best || sec < best); if (nb) S.trainBest[key] = sec; g.save();
-      const mm = s_ => `${Math.floor(s_ / 60)}:${String(s_ % 60).padStart(2, '0')}`;
-      g.openModal(`<div class="h2">🚉 ${R_.icon} ${R_.ko} 도착!</div><p style="font:400 26px Jua">⭐ ${stars}/${stops.length} · ⏱ ${mm(sec)}</p>${nb ? '<p style="font:400 20px Jua;color:#E0A800">🏆 새 최고 기록!</p>' : best ? `<p class="note">최고 기록 ${mm(best)}</p>` : ''}<div class="nav"><button class="bk g" id="trOff" style="font-size:22px">▶ 내리기</button></div>`);
-      $('#trOff').onclick = () => travel(dest);
-    };
-    stop();
+  const d = g.day(), here = REGION || 'meadow', R_ = regionOf(dest);
+  // 🎫 왕복 승차권: 오늘 탄 기차의 돌아가는 길은 문제 없이 바로
+  if (d.ticket && d.ticket.from === dest && d.ticket.to === here) {
+    g.openModal(`<div class="h2">🎫 왕복 승차권</div><p style="font:400 22px Jua">${R_.icon} ${R_.ko}(으)로 돌아가요!</p><p class="note">오늘 승차권으로 돌아가는 길은 바로 출발해요</p><div class="nav"><button class="bk" id="tkX">◀ 이전</button><button class="bk g" id="tkGo">🚂 출발 ▶</button></div>`);
+    $('#tkX').onclick = () => g.closeModal(); $('#tkGo').onclick = () => { d.ticket = null; g.save(); sfx('whistle'); travel(dest); }; return;
   }
+  const vs = E.verbsOpen(S), pool = vs.filter(v => v.base !== S.lastRideV), v = (pool.length ? pool : vs)[Math.floor(Math.random() * (pool.length || vs.length))];
+  const tens = g.shuf(Array.from({ length: 17 }, (_, i) => i + 1)).slice(0, 3);
+  let i = 0, stars = 0;
+  if (!document.getElementById('trCss')) { const st = document.createElement('style'); st.id = 'trCss'; st.textContent = `
+    .trWin{position:relative;height:118px;border:6px solid #5A3A1A;border-radius:14px;overflow:hidden;background:linear-gradient(#8FD3FF,#D8F1FF 70%);margin:6px auto 8px;max-width:520px;box-shadow:inset 0 0 0 3px #C98A4A}
+    .trWin i{position:absolute;left:0;width:200%;background-repeat:repeat-x;animation:trMove linear infinite}
+    .trWin .cl{top:8px;height:36px;background-image:radial-gradient(ellipse 34px 14px at 50px 18px,#fff 96%,transparent),radial-gradient(ellipse 24px 10px at 170px 12px,#fff 96%,transparent);background-size:260px 36px;animation-duration:22s;opacity:.9}
+    .trWin .hl{bottom:18px;height:58px;background-image:radial-gradient(ellipse 90px 46px at 90px 58px,var(--h1) 98%,transparent),radial-gradient(ellipse 70px 34px at 220px 58px,var(--h2) 98%,transparent);background-size:300px 58px;animation-duration:9s}
+    .trWin .tr{bottom:14px;height:44px;background-image:linear-gradient(#7A4A22,#7A4A22),radial-gradient(circle 15px at 12px 14px,var(--t) 96%,transparent);background-size:4px 18px,24px 30px;background-position:10px 26px,0 0;background-repeat:repeat-x;animation-duration:3.4s;opacity:.95}
+    .trWin .gr{bottom:0;height:18px;background:repeating-linear-gradient(90deg,#5DAA3E 0 30px,#69B848 30px 60px);animation-duration:1.4s}
+    .trWin .pole{bottom:0;height:118px;background-image:linear-gradient(#444,#444);background-size:5px 118px;background-position:0 0;background-repeat:repeat-x;background-size:5px 118px;animation-duration:1.1s;opacity:.35;width:200%;-webkit-mask:linear-gradient(90deg,#000 2.5px,transparent 2.5px) 0 0/240px 100% repeat-x;mask:linear-gradient(90deg,#000 2.5px,transparent 2.5px) 0 0/240px 100% repeat-x}
+    .trWin.stop i{animation-play-state:paused}
+    .trWin .sign{position:absolute;right:18px;bottom:22px;background:#FFF8E7;border:3px solid #111;border-radius:6px;padding:2px 10px;font:400 18px Jua;display:none}
+    .trWin.stop .sign{display:block}
+    @keyframes trMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}`; document.head.appendChild(st); }
+  const scen = { magic: ['#B9A0E8', '#9C7FD8', '#FF8FD8'], meadow: ['#7CC85A', '#5DAA3E', '#3F8F2E'] }[dest] || ['#7CC85A', '#5DAA3E', '#3F8F2E'];
+  const win = stopLbl => `<div class="trWin ${stopLbl ? 'stop' : ''}" style="--h1:${scen[0]};--h2:${scen[1]};--t:${scen[2]}"><i class="cl"></i><i class="hl"></i><i class="tr"></i><i class="gr"></i><div class="sign">${stopLbl || ''}</div></div>`;
+  const track = () => `<div style="display:flex;justify-content:center;align-items:center;gap:4px;font:400 15px Jua">${['1역', '2역', `${R_.icon} 도착`].map((n, k) => `<span style="padding:2px 8px;border:2px solid #111;border-radius:8px;background:${k < i ? '#6CC04A' : k === i ? '#FFE14D' : '#EEE'}">${n}</span>`).join('<span>━</span>')}</div>`;
+  sfx('whistle');
+  const ride = () => {   // 달리는 창밖 → 역에 멈춤
+    g.openModal(`<div class="h2">🚂 지오 기차 → ${R_.icon} ${R_.ko}</div>${win('')}${track()}<p style="font:400 20px Jua">칙칙폭폭… ${i === 2 ? '곧 도착해요!' : `${i + 1}번째 역으로 가요`}</p>
+      ${g.TEST ? '<div class="nav"><button class="bk" id="trSkip">⏩ 체험판: 바로 도착</button></div>' : ''}`);
+    if ($('#trSkip')) $('#trSkip').onclick = () => travel(dest);
+    const my = ++rideTok; setTimeout(() => { if (my === rideTok) stop(); }, 2600);
+  };
+  const stop = () => {
+    const t = tens[i], x = E.byId(`${v.base}|a|s|${t}`), lbl = i === 2 ? `🚉 ${R_.ko}` : `🚉 ${i + 1}역`;
+    g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2" style="margin-bottom:2px">🚂 ${lbl} · <span style="font-size:18px">${g.TENSES17[t - 1]}</span></div>${win(lbl)}${track()}
+      <p class="note">한글 문장을 영어 블록으로 맞추고, 소리 내어 말하면 출발!</p><div id="trMb"></div><div id="trMs"></div>`);
+    document.querySelector('#box [data-c]').onclick = () => { rideTok++; g.closeModal(); };
+    const next = ok => { if (ok) { stars++; sfx('ding'); } i++; if (i >= 3) return arrive(); ride(); };
+    g.tileBoard($('#trMb'), x, { skip: () => next(false), onDone: () => { $('#trMb').style.display = 'none'; g.sayBox($('#trMs'), x, { nextLabel: '출발 ▶', skip: () => next(false), pass: () => next(true) }); } });
+  };
+  const arrive = () => {
+    d.rides = (d.rides || 0) + 1; d.ticket = { from: here, to: dest }; S.lastRideV = v.base; dinc('train'); g.save();
+    g.openModal(`<div class="h2">🚉 ${R_.icon} ${R_.ko} 도착!</div>${win(`🚉 ${R_.ko}`)}<p style="font:400 26px Jua">⭐ ${stars} / 3 · 오늘의 기차 동사 <b style="font-family:'Gowun Dodum'">${g.esc(v.base)}</b></p><p class="note">🎫 왕복 승차권: 돌아갈 때는 바로 출발해요</p><div class="nav"><button class="bk g" id="trOff">🚪 내리기 ▶</button></div>`);
+    $('#trOff').onclick = () => travel(dest);
+  };
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🚂 지오 기차 → ${R_.icon} ${R_.ko}</div>${win('')}
+    <p style="font:400 20px Jua">이번 기차의 동사: <b style="font-family:'Gowun Dodum';font-size:26px">${g.esc(v.base)}</b></p><p class="note">역 3곳에서 한 문제씩! 한글 → 영어 블록 맞추기 → 말하기</p>
+    <div class="nav"><button class="bk" id="trX">◀ 이전</button><button class="bk g" id="trGo">🎫 탑승 ▶</button></div>`);
+  document.querySelector('#box [data-c]').onclick = $('#trX').onclick = () => g.closeModal(); $('#trGo').onclick = () => { g.speak(v.base); ride(); };
 }
+let rideTok = 0;
 function worldMap() {
   did('station');
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🌍 세계 지도 · World Map</div>
