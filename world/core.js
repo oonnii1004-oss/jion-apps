@@ -220,7 +220,7 @@ function speak(text, slow, pre) {
     stopAudio();
     const a = new Audio((window.AUDIO_BASE || 'audio/') + (pre || '') + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
     let d = false; const f = () => { if (!d) { d = true; res(); } };
-    a.onended = f; const fb = () => { if (!d) { d = true; ttsFallback(text, 0.85 * rate).then(res); } };
+    a.onended = f; const fb = e => { if (d) return; d = true; if (AUD !== a || (e && e.name === 'AbortError')) return res(); ttsFallback(text, 0.85 * rate).then(res); };   // 다음 소리에 밀려 멈춘 건 기계음으로 다시 말하지 않아요 (겹침 방지)
     a.onerror = fb; a.play().catch(fb); setTimeout(f, 12000);
   });
 }
