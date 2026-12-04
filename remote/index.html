@@ -68,6 +68,28 @@ function render() {
       <div class="row"><button class="bk y" id="ref">🔄 새로고침</button></div>`;
     $('#ref').onclick = () => { load(); toast('새로 불러왔어요'); };
   }
+  const DW = ['일', '월', '화', '수', '목', '금', '토'], fmtD = k => { if (!k) return '–'; const [y, m, d] = k.split('-').map(Number); return `${m}/${d}(${DW[new Date(y, m - 1, d).getDay()]})`; };
+  const etCard = () => { const R = st.rules || {}, et = st.et || {}, L = et.last, dates = String(R.testDates || '').split(',').filter(Boolean).sort();
+    const days = et.next ? Math.round((new Date(et.next + 'T00:00') - new Date(st.date + 'T00:00')) / 864e5) : null;
+    return `<div class="card"><div class="h2">📝 영어 테스트</div>
+      <p>다음 테스트: <b>${+R.testOn ? fmtD(et.next) : '끔'}</b>${+R.testOn && days != null ? ` · ${days ? 'D-' + days : '오늘!'}` : ''}</p>
+      ${et.post ? `<p class="note" style="color:#C0392B">⏸ 훈련이 부족해서(지난 테스트 뒤 ${et.post.n}번) ${fmtD(et.post.to)}로 1주 미뤘어요</p>` : ''}
+      <p class="note">훈련장 대신 테스트를 보는 날이에요. 4영역 20문제 · 100점 · 90점↑ +10분, 80점↑ +5분. 지오는 3일 전부터 알아요. 자동 테스트는 지난 테스트 뒤 훈련이 6번 미만이면 1주 미뤄져요.</p>
+      <label style="display:flex;align-items:center;gap:8px">테스트 켜기 <input type="checkbox" id="etOn" ${+R.testOn ? 'checked' : ''} style="width:26px;height:26px;min-height:0"></label>
+      <div class="row" style="flex-wrap:wrap;gap:6px">주기 <select id="etCy">${[[7, '매주'], [14, '2주마다'], [28, '4주마다']].map(([v, l]) => `<option value="${v}" ${+R.testCycle === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        요일 <select id="etDw">${DW.map((l, v) => `<option value="${v}" ${+R.testDow === v ? 'selected' : ''}>${l}요일</option>`).join('')}</select><button class="bk" id="etSv">저장</button></div>
+      <p style="margin:8px 0 2px"><b>날짜 직접 정하기</b> <span class="note">(자동 일정보다 먼저 봐요)</span></p>
+      <div class="row" style="gap:6px"><input type="date" id="etDt" style="min-height:40px"><button class="bk y" id="etAdd">추가</button></div>
+      ${dates.length ? `<p class="note">${dates.map(d => `${fmtD(d)} <button class="bk" data-etdel="${d}" style="min-height:28px;padding:0 8px;font-size:14px">✕</button>`).join(' ')}</p>` : ''}
+      <p style="margin:8px 0 2px"><b>지난 테스트</b></p>
+      ${L ? `<p>${fmtD(L.d)} · <b>${L.score}점</b>${L.reward ? ` · +${L.reward}분` : ''}</p><p class="note">🎧 듣기 ${L.sec.listen} · 🧱 시제 바꾸기 ${L.sec.morph} · 🗣 말하기 ${L.sec.speak} · 💬 대화 ${L.sec.talk} (영역마다 25점)</p>${L.wrong.length ? `<p class="note">틀린 문제: ${L.wrong.map(esc).join(' / ')}</p>` : ''}` : '<p class="note">아직 없어요</p>'}</div>`; };
+  const etBind = () => {
+    const R = st.rules || {}, dates = () => String((st.rules || {}).testDates || '').split(',').filter(Boolean);
+    $('#etSv').onclick = () => send({ rules: { testOn: $('#etOn').checked ? 1 : 0, testCycle: +$('#etCy').value, testDow: +$('#etDw').value } }, '테스트 일정을 저장했어요');
+    $('#etOn').onchange = () => send({ rules: { testOn: $('#etOn').checked ? 1 : 0 } }, $('#etOn').checked ? '테스트를 켰어요' : '테스트를 껐어요');
+    $('#etAdd').onclick = () => { const v = $('#etDt').value; if (!v) return toast('날짜를 골라 주세요'); if (v < st.date) return toast('오늘 이후 날짜만 정할 수 있어요'); const ds = [...new Set(dates().concat(v))].sort(); st.rules = Object.assign({}, R, { testDates: ds.join(',') }); send({ rules: { testDates: ds.join(',') } }, `${fmtD(v)} 테스트를 정했어요`); };
+    document.querySelectorAll('[data-etdel]').forEach(b => b.onclick = () => { const ds = dates().filter(d => d !== b.dataset.etdel); st.rules = Object.assign({}, R, { testDates: ds.join(',') }); send({ rules: { testDates: ds.join(',') } }, '날짜를 지웠어요'); });
+  };
   const gbOn = k => { const v = String((st.rules || {}).gbT || ''); return !v || v.split(',').includes(k); };
   if (page === 1) {
     $('#page').innerHTML = `<div class="card"><div class="h2">⏰ 오늘 게임 시간</div><p>지금 <b>${used}분</b> 사용 / ${lim ? lim + '분' : '무제한'}</p>
@@ -75,16 +97,18 @@ function render() {
       <div class="row"><button class="bk" id="exr">오늘 연장 취소</button></div></div>
       <div class="card"><div class="h2">🍀 몰래 행운 보너스</div><p class="note">지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 지오가 다음에 잘한 순간(미션 통과·수확·부탁 들어주기) <b>황금 클로버</b>로 나타나요. 3분 안에 그런 순간이 없으면 지오 근처에 반짝이는 클로버가 생겨요. 저금통에 들어가서 기본 시간이 끝날 때 함께 받아요. 게임이 이미 끝났으면 '깜짝 보너스 게임'으로 다시 열려요.</p>
       <div class="row"><button class="bk y" data-luck="5">🍀 +5분</button><button class="bk y" data-luck="10">🍀 +10분</button></div></div>
-      <div class="card"><div class="h2">🔔 영어 골든벨</div><p class="note">지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 하던 일을 마치면 황금 종이 내려와요. 5문제 · 문제마다 하트 3개 · 맞히면 1분씩 · 다 맞히면 +5분 · 한 번도 안 틀리고 다 맞히면 퍼펙트 +10분 (모두 저금통으로). 게임이 끝난 뒤에 보내면 번 시간만큼 다시 열려요.</p>
+      <div class="card"><div class="h2">🔔 영어 골든벨</div><p class="note">지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 하던 일을 마치면 황금 종이 내려와요. 5문제 · 문제마다 하트 3개 · 맞히면 1분씩(다 맞히면 5분) · 한 번도 안 틀리고 다 맞히면 퍼펙트 10분 (모두 저금통으로). 게임이 끝난 뒤에 보내면 번 시간만큼 다시 열려요.</p>
       <div class="row"><button class="bk y" id="gbS">🔔 골든벨 보내기</button></div>
       <p style="margin:6px 0 2px"><b>문제 종류</b> <span class="note">(모두 켜면 섞어서 · 원할 때만 바꾸세요)</span></p>
       <div class="row" id="gbT">${[['life', '🗣 생활영어'], ['spell', '✨ 마법 주문'], ['tense', '🚂 시제']].map(([k, l]) => `<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-gt="${k}" ${gbOn(k) ? 'checked' : ''} style="width:24px;height:24px;min-height:0">${l}</label>`).join('')}<button class="bk" id="gbTs">저장</button></div>
       <p class="note">${st.gbPend ? `🔔 ${st.gbPend}번 대기 중 · ` : ''}오늘 결과: ${(st.gbRes || []).length ? st.gbRes.map(r => `${r.n}/${r.of}${r.perfect ? ' 퍼펙트' : ''} · +${r.min}분`).join(', ') : '아직 없어요'}</p></div>
+      ${etCard()}
       <div class="card"><div class="h2">⏹ 지금 끝내기</div><p class="note">누르면 태블릿에 노을 마무리 화면이 뜨고 오늘 월드가 잠겨요. 훈련장은 열려 있어요.</p>
       <div class="row"><button class="bk r" id="fe">⏹ 지금 끝내기</button><button class="bk g" id="fu">🔓 잠금 풀기</button></div></div>`;
     document.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => send({ ext: +b.dataset.ext }, `+${b.dataset.ext}분을 보냈어요`));
     $('#exr').onclick = () => send({ extReset: 1 }, '오늘 연장을 취소했어요');
     document.querySelectorAll('[data-luck]').forEach(b => b.onclick = () => send({ luck: +b.dataset.luck }, `🍀 행운 +${b.dataset.luck}분을 몰래 보냈어요`));
+    etBind();
     $('#gbS').onclick = () => send({ gbell: 1 }, '🔔 골든벨을 몰래 보냈어요');
     $('#gbTs').onclick = () => { const v = [...document.querySelectorAll('[data-gt]')].filter(c => c.checked).map(c => c.dataset.gt); if (!v.length) return toast('하나 이상 골라 주세요'); send({ rules: { gbT: v.length === 3 ? '' : v.join(',') } }, '문제 종류를 저장했어요'); };
     $('#fe').onclick = () => { if (confirm('지금 지오월드를 끝낼까요?')) send({ forceEnd: 1 }, '끝내기를 보냈어요'); };
