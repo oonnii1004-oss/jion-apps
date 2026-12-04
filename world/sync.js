@@ -43,13 +43,13 @@
     } catch (e) {}
   }
   function apply(c) {
-    const s = S(), d = g.day(); s.cmdSeq = c.seq; let msg = '';
+    const s = S(), d = g.day(); s.cmdSeq = c.seq;   // 지오 화면에는 아무 알림도 띄우지 않아요 (엄마가 한 걸 아이는 몰라요)
     if (c.date === g.dkey()) {
-      if (c.ext) { d.ext = (d.ext || 0) + c.ext; msg = `📱 엄마가 오늘 게임 시간 +${c.ext}분을 보냈어요!`; }
+      if (c.ext) { d.ext = (d.ext || 0) + c.ext; }
       if (c.luck) { d.luckPend = (d.luckPend || 0) + c.luck; }   // 🍀 몰래 보내는 행운 보너스: 지오 화면엔 알림 없음
-      if (c.extReset) { d.ext = 0; msg = '📱 오늘 연장이 취소됐어요'; }
-      if (c.forceEnd) { d.forceEnd = true; msg = '📱 엄마가 오늘 모험을 마무리했어요'; }
-      if (c.unlock) { d.forceEnd = false; d.ended = false; msg = '📱 엄마가 오늘 잠금을 풀었어요!'; }
+      if (c.extReset) { d.ext = 0;  }
+      if (c.forceEnd) { d.forceEnd = true;  }
+      if (c.unlock) { d.forceEnd = false; d.ended = false;  }
     }
     if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터: 부모 확인으로 들어왔던 날이면 그 전 지오 기록으로 통째로 되돌려요
       const clear = () => { const s2 = S(), d2 = g.day(); s2.cmdSeq = c.seq; ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d2[k]); d2.newStages = []; g.save(); };
@@ -59,11 +59,11 @@
     }
     if (c.resetAll) { resetAllRemote(); return; }
     if (c.restore) { restoreRemote(); return; }
-    if (c.rules) { const clean = {}; Object.keys(c.rules).filter(k => RKEYS.includes(k)).forEach(k => clean[k] = c.rules[k]); s.rules = Object.assign({}, s.rules, clean); if (!msg) msg = '📱 엄마가 설정을 바꿨어요'; }
+    if (c.rules) { const clean = {}; Object.keys(c.rules).filter(k => RKEYS.includes(k)).forEach(k => clean[k] = c.rules[k]); s.rules = Object.assign({}, s.rules, clean);  }
     if (c.set) { const v = c.set, num = (x, a, b) => { x = Math.round(+x); return isNaN(x) ? null : Math.max(a, Math.min(b, x)); };
       if (v.pass != null && num(v.pass, 30, 100) != null) s.pass = num(v.pass, 30, 100); if (v.npd != null && num(v.npd, 1, 99) != null) s.newPerDay = num(v.npd, 1, 99); if (v.goal != null && num(v.goal, 1, 9999) != null) s.goal = num(v.goal, 1, 9999);
       if (v.neg != null) { s.opt = s.opt || {}; s.opt.neg = !!+v.neg; } if (v.spr != null) s.showPron = !!+v.spr; if (v.rate != null && [0.8, 0.9, 1, 1.1].includes(+v.rate)) s.rate = +v.rate;
-      if (typeof v.dn === 'string' && v.dn.trim()) s.dogName = v.dn.trim().slice(0, 8); if (v.cur != null && window.CURR && window.CURR[+v.cur]) s.cur = +v.cur; if (!msg) msg = '📱 엄마가 설정을 바꿨어요'; }
+      if (typeof v.dn === 'string' && v.dn.trim()) s.dogName = v.dn.trim().slice(0, 8); if (v.cur != null && window.CURR && window.CURR[+v.cur]) s.cur = +v.cur;  }
     g.save(); api.onCmd && api.onCmd(c); push();
   }
   // 전체 초기화: 먼저 인터넷 저장소에 자동 백업 → 지우기
