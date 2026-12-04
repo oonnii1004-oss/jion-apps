@@ -63,7 +63,7 @@ function render() {
       <div>🐷 저금통<b>+${st.jar != null ? st.jar : st.bonus}분</b><span class="note">미션 ${st.wMis}개${st.luck ? ` · 🍀 ${st.luck}분` : ''}${st.luckPend ? ` · 🍀 ${st.luckPend}분 대기` : ''}${st.gbGot ? ` · 🔔 ${st.gbGot}분` : ''}${st.bonusOpen ? ' · 보너스 타임 중' : ''}</span></div><div>✏ 연속 적기<b>${st.wStreak}일</b></div></div>
       <p>⏰ 게임 시간 <b>${used}분</b> / ${lim ? lim + '분' : '무제한'}${st.ext ? ` (엄마 연장 +${st.ext}분 포함)` : ''}${st.forceEnd ? ' · <b style="color:#E5533D">끝내기로 잠금</b>' : ''}</p>
       ${lim ? `<div class="bar"><i style="width:${Math.min(100, used / lim * 100)}%"></i></div>` : ''}
-      ${st.diag ? `<p class="note">🩺 저장 상태: 블록 기록 ${st.diag.vox}개 · 제니 마을 ${st.diag.jen < 0 ? '안 열림' : st.diag.jen + '단계'} · 저장 ${st.diag.kb}KB${st.diag.all ? ` (사이트 전체 ${st.diag.all}KB)` : ''}${st.diag.err ? ' · <b style="color:#E5533D">⚠ 저장 실패 중</b>' : ' · 저장 정상'}</p>` : ''}
+      ${st.diag ? `<p class="note">🩺 저장 상태: 블록 기록 ${st.diag.vox}개 · 저장 ${st.diag.kb}KB${st.diag.all ? ` (사이트 전체 ${st.diag.all}KB)` : ''}${st.diag.err ? ' · <b style="color:#E5533D">⚠ 저장 실패 중</b>' : ' · 저장 정상'}</p>` : ''}
       <p class="note">다음 강의: ${esc(st.next)} · 🔥 연속 ${st.streak}일</p></div>
       <div class="row"><button class="bk y" id="ref">🔄 새로고침</button></div>`;
     $('#ref').onclick = () => { load(); toast('새로 불러왔어요'); };
@@ -135,7 +135,7 @@ function render() {
       ${n('gameVac', '방학 평일 게임 시간', '분')}${n('rechargeMaxVac', '방학 평일 보너스 최대', '분')}${n('gameVacWe', '방학 주말 게임 시간', '분')}${n('rechargeMaxVacWe', '방학 주말 보너스 최대', '분')}</div>
       <div class="card"><div class="h2">⭐ 보너스</div>${t('rechargeOn', '보너스 시간 켜기')}${n('bonusN', '월드 영어 미션', '개마다')}${n('rechargeN', '시간 끝난 뒤 훈련장에서', '문장마다')}${n('rechargeMin', '한 번에 늘어나는 시간', '분')}<p class="note">게임 시간 0분 = 무제한</p></div>
       <div class="card"><div class="h2">🌍 월드</div>${n('energyPer', '문장 1개당 곡괭이 충전', '블록')}${n('energyCap', '곡괭이 최대치', '블록')}${n('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}${n('cropMin', '작물 한 단계 자라는 시간', '분')}${n('penCap', '울타리 우리 하나에 동물', '마리')}
-        ${n('sunHelp', '🌻 해바라기 마을: 부탁', '번이면 열림')}${n('sunDays', '🌻 또는 게임한 날', '일 지나면 열림')}${t('autoJump', '자동 점프')}${t('flyOn', '하늘 날기')}${t('tipsOn', '💡 도움말 말풍선')}${n('tipSec', '팁 카드 보이는 시간', '초')}
+        ${t('autoJump', '자동 점프')}${t('flyOn', '하늘 날기')}${t('tipsOn', '💡 도움말 말풍선')}${n('tipSec', '팁 카드 보이는 시간', '초')}
         <label>강아지 이름<input type="text" data-s="dn" value="${esc(SET.dn || '')}" maxlength="8" style="width:130px"></label></div>
       <div class="card"><div class="h2">🐶 룽지 대화</div>${n('dogTalk', '룽지가 먼저 거는 대화 (0 = 끄기)', '번/하루')}<div class="row"><button class="bk" id="dogOff" style="font-size:18px">🔇 룽지 대화 끄기 (바로 저장)</button></div></div>
       <div class="card"><div class="h2">✨ 룽지의 마법 공간</div>${t('magicOn', '마법 공간 켜기')}${n('magicSec', '마법 공간이 생기기까지', '초')}${n('magicMax', '최대 유지 (안전장치)', '초')}</div>

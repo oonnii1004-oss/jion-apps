@@ -501,8 +501,6 @@ function parent(tab) {
     ${num('energyCap', '곡괭이 최대치', '블록')}
     ${num('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}
     ${num('penCap', '울타리 우리 하나에 동물', '마리')}
-    ${num('sunHelp', '🌻 해바라기 마을: 부탁 들어주기', '번이면 열림')}
-    ${num('sunDays', '🌻 또는 게임한 날이', '일 지나면 열림')}
     ${num('cropMin', '작물 한 단계 자라는 시간', '분', '4단계라 기본 4분이면 수확. 물가(4칸 안)에 심으면 2배 빨라요.')}
     <div class="row" style="justify-content:flex-start"><button class="bk" id="rdef">기본값으로 되돌리기</button></div></div>`;
   }
