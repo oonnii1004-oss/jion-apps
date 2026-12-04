@@ -51,9 +51,11 @@
       if (c.forceEnd) { d.forceEnd = true; msg = '📱 엄마가 오늘 모험을 마무리했어요'; }
       if (c.unlock) { d.forceEnd = false; d.ended = false; msg = '📱 엄마가 오늘 잠금을 풀었어요!'; }
     }
-    if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터 (말한 문장 기록은 남겨요)
-      ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d[k]); d.newStages = [];
-      g.save(); push().then(() => setTimeout(() => location.reload(), 1500)); return;
+    if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터: 부모 확인으로 들어왔던 날이면 그 전 지오 기록으로 통째로 되돌려요
+      const clear = () => { const s2 = S(), d2 = g.day(); s2.cmdSeq = c.seq; ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d2[k]); d2.newStages = []; g.save(); };
+      const go = () => { clear(); push().then(() => { g.freeze && g.freeze(); setTimeout(() => location.reload(), 1500); }); };
+      if (g.peekRestore) g.peekRestore().then(go, go); else go();
+      return;
     }
     if (c.resetAll) { resetAllRemote(); return; }
     if (c.restore) { restoreRemote(); return; }

@@ -133,7 +133,7 @@ function render() {
       <div class="card"><div class="h2">⚠ 전체 초기화</div><p class="note">블록, 건물, 동물, 가방, 기록이 모두 지워져요. 책 진도·비밀번호·설정·리모컨 연결은 남아요.<br>지우기 직전에 <b>자동 백업</b>하고, 7일 동안 아래에서 되돌릴 수 있어요.</p>
       <div class="row"><button class="bk r" id="ra">전체 초기화</button></div></div>
       ${canUndo ? `<div class="card"><div class="h2">↩ 되돌리기</div><p class="note">${new Date(st.backupT).toLocaleString('ko-KR')}에 한 전체 초기화 전으로 되돌려요.</p><div class="row"><button class="bk g" id="ru">↩ 초기화 전으로 되돌리기</button></div></div>` : ''}`;
-    $('#rt').onclick = () => { if (confirm('오늘을 처음부터 다시 시작할까요?') && confirm('정말요? 오늘 체크인·훈련·게임 시간이 처음으로 돌아가요')) send({ resetToday: 1 }, '오늘 초기화를 보냈어요'); };
+    $('#rt').onclick = () => { if (confirm('오늘을 처음부터 다시 시작할까요?') && confirm('정말요? 오늘 체크인·훈련·게임 시간이 처음으로 돌아가요. 부모 확인(건너뛰기)으로 들어가서 한 것도 모두 지워져요')) send({ resetToday: 1 }, '오늘 초기화를 보냈어요'); };
     $('#ra').onclick = () => { if (confirm('지오월드를 전체 초기화할까요?') && confirm('정말요? 블록·건물·동물·기록이 지워져요 (7일 안에 되돌리기 가능)')) send({ resetAll: 1 }, '전체 초기화를 보냈어요'); };
     if ($('#ru')) $('#ru').onclick = () => { if (confirm('초기화 전으로 되돌릴까요?')) send({ restore: 1 }, '되돌리기를 보냈어요'); };
   }

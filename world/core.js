@@ -174,7 +174,8 @@ if (S && !S.mig1) { S.mig1 = 1; if (S.rules) { delete S.rules.gameWk; delete S.r
 if (S && !S.mig2) { S.mig2 = 1; if (S.rules) delete S.rules.gameWk; }
 testify();
 let saveErr = 0;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveErr = 0; } catch (e) { if (!saveErr) { try { toast('⚠ 저장이 안 되고 있어요! 부모님께 알려 주세요'); } catch (_) {} } saveErr = Date.now(); } };
+let frozen = false;
+const save = () => { if (frozen) return; try { localStorage.setItem(KEY, JSON.stringify(S)); saveErr = 0; } catch (e) { if (!saveErr) { try { toast('⚠ 저장이 안 되고 있어요! 부모님께 알려 주세요'); } catch (_) {} } saveErr = Date.now(); } };
 const day = () => { const k = dkey(); if (!S.days[k]) S.days[k] = { said: 0, heard: 0, done: false }; if (!S.days[k].newStages) S.days[k].newStages = []; return S.days[k]; };
 const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
 const GAP = [0, 1, 3, 7, 14, 30, 60];
@@ -431,7 +432,7 @@ function parent(tab) {
   const onoff = (k, label) => `<label>${label}<input type="checkbox" data-c2="${k}" ${R_[k] ? 'checked' : ''}></label>`;
   const tabs = [['set', '⚙ 학습'], ['rule', '🎮 게임 규칙'], ['rep', '📊 리포트'], ...(api.sync ? [['remote', '📱 리모컨']] : []), ['help', '📘 설명서'], ['data', '💾 백업·초기화']];
   let body = '';
-  if (tab === 'set') body = `<p class="note" style="text-align:left">🩺 버전 ${(document.querySelector('script[src*="game3d.js"]') || {}).src?.split('v=')[1] || '-'} · ${TEST ? '체험판' : '지오'} 저장 ${api.saveKB()}KB · 이 사이트 전체 ${api.allKB()}KB · ${saveErr ? '<b style="color:#E5533D">⚠ 저장 실패 중</b>' : '저장 정상'} · 블록 기록 ${Object.keys(S.vox3d || {}).length}개 · 제니 마을 ${S.jen ? (S.jen.built || 0) + '단계' : '안 열림'}</p>${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk b" id="testGo">${TEST ? '↩ 지오 화면으로' : '🧪 체험판 열기'}</button><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button></div>` : ''}<div class="set">
+  if (tab === 'set') body = `<p class="note" style="text-align:left">🩺 버전 ${(document.querySelector('script[src*="game3d.js"]') || {}).src?.split('v=')[1] || '-'} · ${TEST ? '체험판' : '지오'} 저장 ${api.saveKB()}KB · 이 사이트 전체 ${api.allKB()}KB · ${saveErr ? '<b style="color:#E5533D">⚠ 저장 실패 중</b>' : '저장 정상'} · 블록 기록 ${Object.keys(S.vox3d || {}).length}개 · 제니 마을 ${S.jen ? (S.jen.built || 0) + '단계' : '안 열림'}</p>${api.train ? `<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="bk b" id="testGo">${TEST ? '↩ 지오 화면으로' : '🧪 체험판 열기'}</button><button class="bk ${api.train.isDone() ? '' : 'y'}" id="skipT">${api.train.isDone() ? '✔ 오늘 체크인·훈련 완료 상태' : '⏭ 오늘 체크인·훈련 건너뛰기 (부모 확인용)'}</button>${S.peekD === dkey() && !TEST ? '<button class="bk g" id="peekBack">↩ 확인 끝 · 지오 기록으로 되돌리기</button>' : ''}</div>` : ''}<div class="set">
     <div class="h2" style="font-size:19px;text-align:left">🔁 수동태 연습 시제</div><p class="note" style="text-align:left">생활영어에서 나오는 수동태 문장(요리·눈사람·양털·제니 집짓기)의 시제예요. 여러 개를 고를 수 있고, <b>전체</b>는 상황에 맞는 시제가 나와요.</p>
     <div class="row" style="justify-content:flex-start;gap:5px;flex-wrap:wrap">${TENSES17.map((t, i) => { const sel = String(R_.pasT) === 'all' || String(R_.pasT).split(',').includes(String(i + 1)); return `<button class="bk ${sel ? 'g' : ''}" data-pt="${i + 1}" style="min-height:36px;font-size:14px;padding:2px 8px">${i + 1} ${t}</button>`; }).join('')}<button class="bk ${String(R_.pasT) === 'all' ? 'y' : ''}" data-pt="all" style="min-height:36px;font-size:14px;padding:2px 8px">🎲 전체 (상황에 맞게)</button></div>
     ${api.checkin ? `<div class="h2" style="font-size:19px;text-align:left">📚 수업 체크인</div>
@@ -538,7 +539,8 @@ function parent(tab) {
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
   box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const t = b.dataset.pt, cur = String(R().pasT); let v; if (t === 'all') v = cur === 'all' ? '1' : 'all'; else { const set = new Set(cur === 'all' ? [] : cur.split(',').filter(Boolean)); set.has(t) ? set.delete(t) : set.add(t); v = [...set].sort((a, b) => a - b).join(',') || t; } S.rules = Object.assign({}, S.rules, { pasT: v }); save(); parent('set'); });
   if ($('#testGo')) $('#testGo').onclick = () => { location.href = location.pathname + (TEST ? '' : '?test=1'); };
-  if ($('#skipT')) $('#skipT').onclick = () => { if (api.train.isDone()) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
+  if ($('#peekBack')) $('#peekBack').onclick = async () => { if (!confirm('부모 확인으로 한 것을 모두 지우고 지오가 마지막으로 한 상태로 되돌릴까요?')) return; await peekRestore(); const dd = day(); ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete dd[k]); dd.newStages = []; save(); frozen = true; if (api.sync && api.sync.push) { try { await api.sync.push(); } catch (e) {} } location.reload(); };
+  if ($('#skipT')) $('#skipT').onclick = async () => { if (api.train.isDone()) return; if (!(await peekStart())) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
   on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
   on('#npd', t => { const v = pos(t.value, 1, 99); if (v != null) S.newPerDay = v; t.value = S.newPerDay; });
@@ -591,5 +593,27 @@ function loadState(o) { const keep = { fam: S.fam, cmdSeq: S.cmdSeq }; S = Objec
 api.resetAll = resetAll; api.saveErr = () => saveErr; api.saveKB = () => Math.round(((localStorage.getItem(KEY) || '').length) / 1024);
 api.allKB = () => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return Math.round(n / 1024); }; api.loadState = loadState;
 Object.defineProperty(api, 'S', { get: () => S, set: v => { S = v; } });
+// 👪 부모 확인용: 훈련 건너뛰기로 들어가기 직전의 지오 기록을 통째로 보관 → 오늘 초기화(또는 다음 날 첫 실행)에 그대로 되돌려요
+// 부모가 바꾼 설정(학습·게임 규칙·비밀번호·리모컨 연결)은 남겨요
+const PEEK_KEEP = ['cur', 'pin', 'goal', 'opt', 'pause', 'showPron', 'rate', 'pass', 'newPerDay', 'rules', 'dogName', 'fam', 'cmdSeq', 'backupT', 'passMig', 'mig1', 'mig2'];
+const idb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open('geoworld_peek', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const tx = o.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = () => { res(r && r.result); o.result.close(); }; tx.onerror = () => rej(tx.error); }; });
+async function peekStart() {   // 부모가 '건너뛰기' 누를 때 (오늘 처음 한 번만 보관)
+  if (TEST || S.peekD === dkey()) return true;
+  try { const snap = JSON.parse(JSON.stringify(S)); await idb('readwrite', st => st.put({ d: dkey(), t: Date.now(), data: snap }, 'peek')); S.peekD = dkey(); save(); return true; }
+  catch (e) { toast('⚠ 지오 기록 보관에 실패했어요. 건너뛰기를 멈췄어요'); return false; }
+}
+async function peekRestore() {   // 보관본으로 되돌리기 → 저장 후 다시 불러오기
+  if (TEST || !S.peekD) return false;
+  let p = null; try { p = await idb('readonly', st => st.get('peek')); } catch (e) {}
+  if (!p || !p.data) { delete S.peekD; save(); return false; }
+  const keep = {}; PEEK_KEEP.forEach(k => { if (k in S) keep[k] = S[k]; });
+  S = Object.assign(fresh(), p.data, keep); delete S.peekD; save();
+  try { await idb('readwrite', st => st.delete('peek')); } catch (e) {}
+  return true;
+}
+api.peekStart = peekStart; api.peekRestore = peekRestore; api.freeze = () => { frozen = true; };
+// 다음 날 첫 실행: 어제 부모 확인으로 했던 건 모두 지우고 지오가 마지막으로 한 상태로
+if (!TEST && S.peekD && S.peekD < dkey()) { api.restoring = true; peekRestore().then(ok => { frozen = true; location.reload(); }); }
 return api;
 })();
