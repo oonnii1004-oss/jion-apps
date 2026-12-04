@@ -1220,6 +1220,7 @@ function sfx(type) {
     else if (type === 'magic') { o.type = 'triangle'; [660, 880, 1100, 1320, 1760].forEach((f, i) => o.frequency.setValueAtTime(f, t + i * .07)); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.2, t + .03); gn.gain.exponentialRampToValueAtTime(.001, t + .8); o.start(t); o.stop(t + .82); }
     else if (type === 'whistle') { o.type = 'square'; o.frequency.setValueAtTime(740, t); o.frequency.setValueAtTime(880, t + .25); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.07, t + .05); gn.gain.setValueAtTime(.07, t + .45); gn.gain.linearRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .72); }
     else if (type === 'owl') { o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(330, t + .35); o.frequency.setValueAtTime(420, t + .55); o.frequency.exponentialRampToValueAtTime(320, t + 1.05); gn.gain.setValueAtTime(.001, t); gn.gain.linearRampToValueAtTime(.18, t + .08); gn.gain.linearRampToValueAtTime(.001, t + .4); gn.gain.linearRampToValueAtTime(.18, t + .62); gn.gain.linearRampToValueAtTime(.001, t + 1.1); o.start(t); o.stop(t + 1.15); }
+    else if (type === 'tap') { o.type = 'square'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(140, t + .05); gn.gain.setValueAtTime(.07, t); gn.gain.exponentialRampToValueAtTime(.001, t + .07); o.start(t); o.stop(t + .07); }   // 🔨 톡
     else if (type === 'pop') { o.type = 'triangle'; o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(1100, t + .08); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .15); o.start(t); o.stop(t + .15); }
     else if (type === 'whoosh') { o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(700, t + .2); gn.gain.setValueAtTime(.08, t); gn.gain.exponentialRampToValueAtTime(.001, t + .25); o.start(t); o.stop(t + .25); }
     else if (type === 'crunch') { o.disconnect(); const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * .12, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; n.connect(f); f.connect(gn); gn.connect(AC.destination); gn.gain.setValueAtTime(.35, t); [0, .16, .32].forEach(dl => { const nn = AC.createBufferSource(); nn.buffer = b; nn.connect(f); nn.start(t + dl); }); }
@@ -4528,32 +4529,49 @@ function jenWorld(dt) {
   if (jenA && !jenNear && jenA.b.pos.distanceTo(P_.pos) < 10) { jenNear = true; if (!jen().met) dogSay('저기 새 친구가 있어! 톡 눌러 봐 👧'); }
 }
 function jenBubble(text) { if (jenBub) jenA.m.remove(jenBub); jenBub = makeLabel(text); jenBub.position.set(0, 2.95, 0); jenA.m.add(jenBub); jenSayT = 4.5; }
+const JLINE = [{"tell": "I love sunflowers! I'm setting up my tent here.", "half": "I have set up half of my tent!", "done": "I set up my tent!", "next": "Next, I'm going to build the walls.", "tmr": "Tomorrow, I'm going to build the walls. See you tomorrow!"}, {"tell": "Look! I'm building the walls.", "half": "I have built half of the walls!", "done": "I built the walls!", "next": "Next, I'm going to build the roof.", "tmr": "Tomorrow, I'm going to build the roof. See you tomorrow!"}, {"tell": "Look! I'm building the roof.", "half": "I have built half of the roof!", "done": "I built the roof!", "next": "Next, I'm going to build a well.", "tmr": "Tomorrow, I'm going to build a well. See you tomorrow!"}, {"tell": "Look! I'm building a well.", "half": "I have built half of the well!", "done": "I built the well!", "next": "Next, I'm going to build a terrace.", "tmr": "Tomorrow, I'm going to build a terrace. See you tomorrow!"}, {"tell": "Look! I'm building a terrace.", "half": "I have built half of the terrace!", "done": "I built the terrace!", "next": "Next, I'm going to put up the lights.", "tmr": "Tomorrow, I'm going to put up the lights. See you tomorrow!"}, {"tell": "Look! I'm putting up the lights.", "half": "I have put up half of the lights!", "done": "I put up the lights!", "next": "Next, I'm going to plant flowers.", "tmr": "Tomorrow, I'm going to plant flowers. See you tomorrow!"}, {"tell": "Look! I'm planting flowers.", "half": "I have planted half of the flowers!", "done": "I planted the flowers!", "next": "Next, I'm going to build a sheep pen.", "tmr": "Tomorrow, I'm going to build a sheep pen. See you tomorrow!"}, {"tell": "Look! I'm building a sheep pen.", "half": "I have built half of the sheep pen!", "done": "I built the sheep pen!", "next": "Next, I'm going to build a chicken coop.", "tmr": "Tomorrow, I'm going to build a chicken coop. See you tomorrow!"}, {"tell": "Look! I'm building a chicken coop.", "half": "I have built half of the chicken coop!", "done": "I built the chicken coop!", "next": "Next, I'm going to put up the lamps.", "tmr": "Tomorrow, I'm going to put up the lamps. See you tomorrow!"}, {"tell": "Look! I'm putting up the lamps.", "half": "I have put up half of the lamps!", "done": "I put up the lamps!", "next": "Next, I'm going to build a big gate.", "tmr": "Tomorrow, I'm going to build a big gate. See you tomorrow!"}, {"tell": "Look! I'm building a big gate.", "half": "I have built half of the big gate!", "done": "I built the big gate!", "next": "", "tmr": ""}];
+const JB = { phase: 'work', t: 0, greeted: false, away: 99, seen: '', hit: 0 };
+function needsPlace(q) { const [x, y, z, id, how] = q, cur = get(x, y, z); if (id === 0) return cur === how; if (how === 'floor') return cur === B.grass || cur === B.dirt; return !cur; }
 function tickJenny(a, dt) {
   const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
   if (jenSayT > 0 && (jenSayT -= dt) <= 0 && jenBub) { a.m.remove(jenBub); jenBub = null; }
   const arm = a.m.userData.arm; arm.rotation.x *= .85;
   if (tickJenFriend(a, dt)) return;
-  if (jenBuild && dp < 30 && !g.paused) {   // 🔨 짓는 중: 작업 자리로 가서 한 칸씩
-    const st = JSTAGE[jen().built], sp = st.spot, dx = sp[0] - a.b.pos.x, dz = sp[1] - a.b.pos.z, d = Math.hypot(dx, dz);
-    if (jen().said !== jen().built && dp < 16 && st.en) { jen().said = jen().built; g.save(); jspeak(st.en); jenBubble(st.en); setTimeout(() => lifeMoment('jenBuild'), 3500); }
-    if (d > .5) { a.b.vel.x = dx / d * 1.6; a.b.vel.z = dz / d * 1.6; a.m.rotation.y = Math.atan2(dx, dz); jenStuck += dt; if (jenStuck > 5) { a.b.pos.set(sp[0], height(Math.floor(sp[0]), Math.floor(sp[1])) + 1.01, sp[1]); jenStuck = 0; } }
-    else {
-      a.b.vel.x = a.b.vel.z = 0; jenStuck = 0; jenT -= dt;
-      if (jenT <= 0) {
-        jenT = Math.min(.45, 16 / jenBuild.length) / jenSpeed; let q;
-        while ((q = jenBuild[jen().prog])) {
-          const [x, y, z] = q, pb = (b, w, h) => x + 1 > b.x - w && x < b.x + w && z + 1 > b.z - w && z < b.z + w && y + 1 > b.y && y < b.y + h;
-          if (pb(P_.pos, P_.w, P_.h)) { jenT = .6; break; }   // 지오가 서 있으면 기다려요
-          jen().prog++;
-          if (placeJ(q)) { a.m.rotation.y = Math.atan2(x + .5 - a.b.pos.x, z + .5 - a.b.pos.z); arm.rotation.x = -1.6; burst({ x, y, z }, q[3]); sfx('pop'); break; }
-        }
-        if (jen().prog >= jenBuild.length) {
-          jen().built++; jen().prog = 0; jenBuild = null; jenQuota().n++; g.save(); jenDecor(); hearts(a, 6);
-          if (jen().built >= JSTAGE.length) { jen().doneD = today(); g.save(); } if (jen().built >= JSTAGE.length) setTimeout(() => { jspeak(JDONE); jenBubble(JDONE); }, 800);
-          else if (jenQuota().n >= JEN_PER_DAY) setTimeout(() => { const t_ = "That's all for today. See you tomorrow!"; jspeak(t_); jenBubble(t_); }, 900);
-          else jenCatchUp();
-        } else g.save();
+  // 👋 지오가 오면(날아와도) 먼저 반갑게 인사 → 지금 하는 일을 말하고(현재진행) → 한 칸씩 천천히 지어요
+  if (dp < 18) JB.away = 0; else JB.away += dt;
+  if (JB.away > 45) JB.greeted = false;
+  if (jenBuild && !g.paused && dp < 18 && !JB.greeted) {
+    JB.greeted = true; JB.phase = 'greet'; JB.t = 0; const t_ = JB.seen === today() ? "Oh, Jio! You're back! Welcome!" : "Oh, hi Jio! I'm so happy to see you!"; JB.seen = today(); jspeak(t_); jenBubble(t_); arm.rotation.x = -2.6;
+  }
+  if (jenBuild && JB.phase === 'greet') {
+    JB.t += dt; const dx = P_.pos.x - a.b.pos.x, dz = P_.pos.z - a.b.pos.z, d = Math.hypot(dx, dz); a.m.rotation.y = Math.atan2(dx, dz);
+    if (d > 3 && JB.t < 4) { a.b.vel.x = dx / d * 2.6; a.b.vel.z = dz / d * 2.6; } else { a.b.vel.x = a.b.vel.z = 0; if (JB.t % 1 < .5) arm.rotation.x = -2.6; }
+    if (JB.t > 3.5 && !g.audioBusy()) { JB.phase = 'tell'; const L = JLINE[jen().built]; jspeak(L.tell); jenBubble(L.tell); JB.t = 0; }
+  } else if (jenBuild && JB.phase === 'tell') {
+    JB.t += dt; a.b.vel.x = a.b.vel.z = 0; a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
+    if (JB.t > 2.5 && !g.audioBusy()) { JB.phase = 'work'; JB.t = 0; if (jen().said !== jen().built) { jen().said = jen().built; g.save(); setTimeout(() => lifeMoment('jenBuild'), 2500); } }
+  } else if (jenBuild && JB.phase === 'tellNext') { JB.t += dt; a.b.vel.x = a.b.vel.z = 0; if (JB.t > 5 && !g.audioBusy()) { JB.phase = 'work'; JB.t = 0; }
+  } else if (jenBuild && JB.phase === 'work' && dp < 30 && !g.paused) {   // 🔨 한 칸씩: 그 자리로 걸어가서 망치질 두 번 → 톡
+    let q; while ((q = jenBuild[jen().prog]) && !needsPlace(q)) jen().prog++;
+    if (q) {
+      const [x, y, z] = q, cx = x + .5, cz = z + .5; let ox = a.b.pos.x - cx, oz = a.b.pos.z - cz, od = Math.hypot(ox, oz) || 1; ox /= od; oz /= od;
+      const tx = cx + ox * 1.4, tz = cz + oz * 1.4, dx = tx - a.b.pos.x, dz = tz - a.b.pos.z, d = Math.hypot(dx, dz);
+      if (d > .45 && JB.t === 0) { a.b.vel.x = dx / d * 1.7; a.b.vel.z = dz / d * 1.7; a.m.rotation.y = Math.atan2(dx, dz); jenStuck += dt; if (jenStuck > 4) { a.b.pos.set(tx, Math.max(height(Math.floor(tx), Math.floor(tz)) + 1.01, Math.min(y + .01, Y0 + 5)), tz); jenStuck = 0; } }
+      else {
+        a.b.vel.x = a.b.vel.z = 0; jenStuck = 0; a.m.rotation.y = Math.atan2(cx - a.b.pos.x, cz - a.b.pos.z); JB.t += dt;
+        const iv = Math.max(.8, Math.min(2.6, 130 / jenBuild.length)) / jenSpeed;
+        arm.rotation.x = -1.2 - Math.abs(Math.sin(JB.t / iv * Math.PI * 2)) * 1.1; if (Math.floor(JB.t / iv * 2) !== JB.hit) { JB.hit = Math.floor(JB.t / iv * 2); if (dp < 20) sfx('tap'); }
+        const pb = (b, w, h) => x + 1 > b.x - w && x < b.x + w && z + 1 > b.z - w && z < b.z + w && y + 1 > b.y && y < b.y + h;
+        if (JB.t >= iv && !pb(P_.pos, P_.w, P_.h) && !pb(a.b.pos, a.b.w, a.b.h)) {
+          JB.t = 0; jen().prog++; if (placeJ(q)) { burst({ x, y, z }, q[3]); sfx('pop'); }
+          const half = Math.floor(jenBuild.length / 2); if (jen().prog === half && jenBuild.length > 12 && dp < 20) { const t_ = JLINE[jen().built].half; jspeak(t_); jenBubble(t_); }
+          g.save();
+        } else if (JB.t >= iv) JB.t = iv * .7;   // 누가 그 자리에 서 있으면 잠깐 기다려요
       }
+    } else {
+      const L = JLINE[jen().built]; jen().built++; jen().prog = 0; jenBuild = null; jenQuota().n++; g.save(); jenDecor(); hearts(a, 6); JB.phase = 'work'; JB.t = 0;
+      if (jen().built >= JSTAGE.length) { jen().doneD = today(); g.save(); setTimeout(() => { jspeak(JDONE); jenBubble(JDONE); }, 300); }
+      else { const nx = jenQuota().n >= JEN_PER_DAY ? L.tmr : L.next; jspeak(L.done); jenBubble(L.done); setTimeout(() => { jspeak(nx); jenBubble(nx); }, 2300); if (jenQuota().n < JEN_PER_DAY) { jenCatchUp(); JB.phase = 'tellNext'; JB.t = 0; } }
     }
   } else if (dp < 3.5 || g.paused) { a.b.vel.x = a.b.vel.z = 0; if (dp < 3.5) a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
   else {
@@ -4561,7 +4579,7 @@ function tickJenny(a, dt) {
     if (a.tgt) { const dx = a.tgt[0] - a.b.pos.x, dz = a.tgt[1] - a.b.pos.z, d = Math.hypot(dx, dz); if (d > .3) { a.b.vel.x = dx / d * .9; a.b.vel.z = dz / d * .9; a.m.rotation.y = Math.atan2(dx, dz); } else { a.b.vel.x = a.b.vel.z = 0; a.tgt = null; } } else a.b.vel.x = a.b.vel.z = 0;
   }
   moveBody(a.b, dt); if (a.b.hitWall) { a.tgt = null; a.tt = 0; }
-  if (a.b.pos.y < -5 || collides(a.b.pos, a.b.w, a.b.h)) a.b.pos.set(JV.x, Y0 + .01, JV.z);
+  if (a.b.pos.y < -5) a.b.pos.set(JV.x, Y0 + .01, JV.z); else if (collides(a.b.pos, a.b.w, a.b.h)) { let k = 0; while (collides(a.b.pos, a.b.w, a.b.h) && k++ < 8) a.b.pos.y += 1; if (k >= 8) a.b.pos.set(JV.x, Y0 + .01, JV.z); }
   a.m.position.copy(a.b.pos);
   a.m.userData.mark.visible = jen().talk !== today();
 }
