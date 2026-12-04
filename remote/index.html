@@ -60,7 +60,7 @@ function render() {
     $('#page').innerHTML = `<div class="card"><div class="h2">📅 오늘 (${esc(KIND[st.kind] || '')})</div>${fresh ? '' : '<p class="note">오늘은 아직 지오월드를 열지 않았어요. 아래는 마지막 날 기록이에요.</p>'}
       <div class="stat"><div>📚 수업 체크인<b>${st.ck ? (st.ckSkip ? '부모 통과' : '✅') : '–'}</b><span class="note">${esc(st.ckL || '')}</span></div><div>🏋 훈련장<b>${st.train ? '✅' : '–'}</b></div>
       <div>🗣 말한 문장<b>${st.said}</b></div><div>🎯 원어민과 평균<b>${st.avg == null ? '–' : st.avg + '%'}</b></div>
-      <div>🐷 저금통<b>+${st.jar != null ? st.jar : st.bonus}분</b><span class="note">미션 ${st.wMis}개${st.luck ? ` · 🍀 ${st.luck}분` : ''}${st.luckPend ? ` · 🍀 ${st.luckPend}분 대기` : ''}${st.bonusOpen ? ' · 보너스 타임 중' : ''}</span></div><div>✏ 연속 적기<b>${st.wStreak}일</b></div></div>
+      <div>🐷 저금통<b>+${st.jar != null ? st.jar : st.bonus}분</b><span class="note">미션 ${st.wMis}개${st.luck ? ` · 🍀 ${st.luck}분` : ''}${st.luckPend ? ` · 🍀 ${st.luckPend}분 대기` : ''}${st.gbGot ? ` · 🔔 ${st.gbGot}분` : ''}${st.bonusOpen ? ' · 보너스 타임 중' : ''}</span></div><div>✏ 연속 적기<b>${st.wStreak}일</b></div></div>
       <p>⏰ 게임 시간 <b>${used}분</b> / ${lim ? lim + '분' : '무제한'}${st.ext ? ` (엄마 연장 +${st.ext}분 포함)` : ''}${st.forceEnd ? ' · <b style="color:#E5533D">끝내기로 잠금</b>' : ''}</p>
       ${lim ? `<div class="bar"><i style="width:${Math.min(100, used / lim * 100)}%"></i></div>` : ''}
       ${st.diag ? `<p class="note">🩺 저장 상태: 블록 기록 ${st.diag.vox}개 · 제니 마을 ${st.diag.jen < 0 ? '안 열림' : st.diag.jen + '단계'} · 저장 ${st.diag.kb}KB${st.diag.all ? ` (사이트 전체 ${st.diag.all}KB)` : ''}${st.diag.err ? ' · <b style="color:#E5533D">⚠ 저장 실패 중</b>' : ' · 저장 정상'}</p>` : ''}
@@ -68,17 +68,25 @@ function render() {
       <div class="row"><button class="bk y" id="ref">🔄 새로고침</button></div>`;
     $('#ref').onclick = () => { load(); toast('새로 불러왔어요'); };
   }
+  const gbOn = k => { const v = String((st.rules || {}).gbT || ''); return !v || v.split(',').includes(k); };
   if (page === 1) {
     $('#page').innerHTML = `<div class="card"><div class="h2">⏰ 오늘 게임 시간</div><p>지금 <b>${used}분</b> 사용 / ${lim ? lim + '분' : '무제한'}</p>
       <div class="row"><button class="bk g" data-ext="5">+5분</button><button class="bk g" data-ext="10">+10분</button><button class="bk g" data-ext="30">+30분</button></div>
       <div class="row"><button class="bk" id="exr">오늘 연장 취소</button></div></div>
       <div class="card"><div class="h2">🍀 몰래 행운 보너스</div><p class="note">지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 지오가 다음에 잘한 순간(미션 통과·수확·부탁 들어주기) <b>황금 클로버</b>로 나타나요. 3분 안에 그런 순간이 없으면 지오 근처에 반짝이는 클로버가 생겨요. 저금통에 들어가서 기본 시간이 끝날 때 함께 받아요. 게임이 이미 끝났으면 '깜짝 보너스 게임'으로 다시 열려요.</p>
       <div class="row"><button class="bk y" data-luck="5">🍀 +5분</button><button class="bk y" data-luck="10">🍀 +10분</button></div></div>
+      <div class="card"><div class="h2">🔔 영어 골든벨</div><p class="note">지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 하던 일을 마치면 황금 종이 내려와요. 5문제 · 문제마다 하트 3개 · 맞히면 1분씩 · 다 맞히면 +5분 · 한 번도 안 틀리고 다 맞히면 퍼펙트 +10분 (모두 저금통으로). 게임이 끝난 뒤에 보내면 번 시간만큼 다시 열려요.</p>
+      <div class="row"><button class="bk y" id="gbS">🔔 골든벨 보내기</button></div>
+      <p style="margin:6px 0 2px"><b>문제 종류</b> <span class="note">(모두 켜면 섞어서 · 원할 때만 바꾸세요)</span></p>
+      <div class="row" id="gbT">${[['life', '🗣 생활영어'], ['spell', '✨ 마법 주문'], ['tense', '🚂 시제']].map(([k, l]) => `<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-gt="${k}" ${gbOn(k) ? 'checked' : ''} style="width:24px;height:24px;min-height:0">${l}</label>`).join('')}<button class="bk" id="gbTs">저장</button></div>
+      <p class="note">${st.gbPend ? `🔔 ${st.gbPend}번 대기 중 · ` : ''}오늘 결과: ${(st.gbRes || []).length ? st.gbRes.map(r => `${r.n}/${r.of}${r.perfect ? ' 퍼펙트' : ''} · +${r.min}분`).join(', ') : '아직 없어요'}</p></div>
       <div class="card"><div class="h2">⏹ 지금 끝내기</div><p class="note">누르면 태블릿에 노을 마무리 화면이 뜨고 오늘 월드가 잠겨요. 훈련장은 열려 있어요.</p>
       <div class="row"><button class="bk r" id="fe">⏹ 지금 끝내기</button><button class="bk g" id="fu">🔓 잠금 풀기</button></div></div>`;
     document.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => send({ ext: +b.dataset.ext }, `+${b.dataset.ext}분을 보냈어요`));
     $('#exr').onclick = () => send({ extReset: 1 }, '오늘 연장을 취소했어요');
     document.querySelectorAll('[data-luck]').forEach(b => b.onclick = () => send({ luck: +b.dataset.luck }, `🍀 행운 +${b.dataset.luck}분을 몰래 보냈어요`));
+    $('#gbS').onclick = () => send({ gbell: 1 }, '🔔 골든벨을 몰래 보냈어요');
+    $('#gbTs').onclick = () => { const v = [...document.querySelectorAll('[data-gt]')].filter(c => c.checked).map(c => c.dataset.gt); if (!v.length) return toast('하나 이상 골라 주세요'); send({ rules: { gbT: v.length === 3 ? '' : v.join(',') } }, '문제 종류를 저장했어요'); };
     $('#fe').onclick = () => { if (confirm('지금 지오월드를 끝낼까요?')) send({ forceEnd: 1 }, '끝내기를 보냈어요'); };
     $('#fu').onclick = () => send({ unlock: 1 }, '잠금 풀기를 보냈어요');
   }

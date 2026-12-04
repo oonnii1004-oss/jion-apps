@@ -16,7 +16,7 @@
   function status() {
     const d = g.day(), R = g.R(), s = S(), nx = g.checkin ? g.checkin.nextLesson() : null;
     return {
-      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), jar: g.jarMin(), luck: d.luckGot || 0, luckPend: d.luckPend || 0, bonusOpen: !!d.bonusOpen, bonusMax: g.bonusMax(), ext: d.ext || 0,
+      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), jar: g.jarMin(), luck: d.luckGot || 0, luckPend: d.luckPend || 0, gbPend: d.gbPend || 0, gbGot: d.gbGot || 0, gbRes: d.gbRes || [], bonusOpen: !!d.bonusOpen, bonusMax: g.bonusMax(), ext: d.ext || 0,
       said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
       ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
       forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
@@ -46,13 +46,14 @@
     const s = S(), d = g.day(); s.cmdSeq = c.seq;   // 지오 화면에는 아무 알림도 띄우지 않아요 (엄마가 한 걸 아이는 몰라요)
     if (c.date === g.dkey()) {
       if (c.ext) { d.ext = (d.ext || 0) + c.ext; }
+      if (c.gbell) { d.gbPend = (d.gbPend || 0) + 1; d.gbLater = 0; }   // 🔔 몰래 보내는 골든벨: 지오 화면엔 엄마 이야기 없음
       if (c.luck) { d.luckPend = (d.luckPend || 0) + c.luck; }   // 🍀 몰래 보내는 행운 보너스: 지오 화면엔 알림 없음
       if (c.extReset) { d.ext = 0;  }
       if (c.forceEnd) { d.forceEnd = true;  }
       if (c.unlock) { d.forceEnd = false; d.ended = false;  }
     }
     if (c.resetToday && c.date === g.dkey()) {   // 오늘만 처음부터: 부모 확인으로 들어왔던 날이면 그 전 지오 기록으로 통째로 되돌려요
-      const clear = () => { const s2 = S(), d2 = g.day(); s2.cmdSeq = c.seq; ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen'].forEach(k => delete d2[k]); d2.newStages = []; g.save(); };
+      const clear = () => { const s2 = S(), d2 = g.day(); s2.cmdSeq = c.seq; ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen', 'gbPend', 'gbGot', 'gbRes', 'gbLater'].forEach(k => delete d2[k]); d2.newStages = []; g.save(); };
       const go = () => { clear(); push().then(() => { g.freeze && g.freeze(); setTimeout(() => location.reload(), 1500); }); };
       if (g.peekRestore) g.peekRestore().then(go, go); else go();
       return;
