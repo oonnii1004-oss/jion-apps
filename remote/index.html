@@ -102,6 +102,9 @@ function render() {
       <p style="margin:6px 0 2px"><b>문제 종류</b> <span class="note">(모두 켜면 섞어서 · 원할 때만 바꾸세요)</span></p>
       <div class="row" id="gbT">${[['life', '🗣 생활영어'], ['spell', '✨ 마법 주문'], ['tense', '🚂 시제']].map(([k, l]) => `<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-gt="${k}" ${gbOn(k) ? 'checked' : ''} style="width:24px;height:24px;min-height:0">${l}</label>`).join('')}<button class="bk" id="gbTs">저장</button></div>
       <p class="note">${st.gbPend ? `🔔 ${st.gbPend}번 대기 중 · ` : ''}오늘 결과: ${(st.gbRes || []).length ? st.gbRes.map(r => `${r.n}/${r.of}${r.perfect ? ' 퍼펙트' : ''} · +${r.min}분`).join(', ') : '아직 없어요'}</p></div>
+      <div class="card"><div class="h2">📮 친구 보내기</div><p class="note">고른 친구가 지오가 있는 곳으로 찾아가 "Hi, Jio! Can I play with you?" 하고 말을 걸어요. 지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 밤에는 아침까지 기다렸다가 가요.</p>
+      <div class="row">${(st.friends || []).map(f => `<button class="bk y" data-vf="${f}">${{ jen: '👧 Jenny' }[f] || f}</button>`).join('') || '<span class="note">아직 이사 온 친구가 없어요</span>'}</div>
+      <p class="note">${st.visitPend ? '📮 가는 중이에요 (지오가 월드에 있을 때 도착해요)' : ''}${st.visitGo ? ` 오늘 ${st.visitGo}번 보냈어요` : ''}</p></div>
       ${etCard()}
       <div class="card"><div class="h2">⏹ 지금 끝내기</div><p class="note">누르면 태블릿에 노을 마무리 화면이 뜨고 오늘 월드가 잠겨요. 훈련장은 열려 있어요.</p>
       <div class="row"><button class="bk r" id="fe">⏹ 지금 끝내기</button><button class="bk g" id="fu">🔓 잠금 풀기</button></div></div>`;
@@ -109,6 +112,7 @@ function render() {
     $('#exr').onclick = () => send({ extReset: 1 }, '오늘 연장을 취소했어요');
     document.querySelectorAll('[data-luck]').forEach(b => b.onclick = () => send({ luck: +b.dataset.luck }, `🍀 행운 +${b.dataset.luck}분을 몰래 보냈어요`));
     etBind();
+    document.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => send({ visit: b.dataset.vf }, `${b.textContent.trim()}를 지오에게 보냈어요`));
     $('#gbS').onclick = () => send({ gbell: 1 }, '🔔 골든벨을 몰래 보냈어요');
     $('#gbTs').onclick = () => { const v = [...document.querySelectorAll('[data-gt]')].filter(c => c.checked).map(c => c.dataset.gt); if (!v.length) return toast('하나 이상 골라 주세요'); send({ rules: { gbT: v.length === 3 ? '' : v.join(',') } }, '문제 종류를 저장했어요'); };
     $('#fe').onclick = () => { if (confirm('지금 지오월드를 끝낼까요?')) send({ forceEnd: 1 }, '끝내기를 보냈어요'); };

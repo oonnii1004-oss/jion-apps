@@ -16,7 +16,7 @@
   function status() {
     const d = g.day(), R = g.R(), s = S(), nx = g.checkin ? g.checkin.nextLesson() : null;
     return {
-      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), jar: g.jarMin(), luck: d.luckGot || 0, luckPend: d.luckPend || 0, gbPend: d.gbPend || 0, gbGot: d.gbGot || 0, gbRes: d.gbRes || [], et: g.etest ? g.etest.status() : null, etGot: d.etGot || 0, bonusOpen: !!d.bonusOpen, bonusMax: g.bonusMax(), ext: d.ext || 0,
+      t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), jar: g.jarMin(), luck: d.luckGot || 0, luckPend: d.luckPend || 0, gbPend: d.gbPend || 0, visitPend: d.visitPend || '', visitGo: d.visitGo || 0, friends: (g.S.jen && g.S.jen.met) ? ['jen'] : [], gbGot: d.gbGot || 0, gbRes: d.gbRes || [], et: g.etest ? g.etest.status() : null, etGot: d.etGot || 0, bonusOpen: !!d.bonusOpen, bonusMax: g.bonusMax(), ext: d.ext || 0,
       said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
       ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
       forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,
@@ -46,6 +46,7 @@
     const s = S(), d = g.day(); s.cmdSeq = c.seq;   // 지오 화면에는 아무 알림도 띄우지 않아요 (엄마가 한 걸 아이는 몰라요)
     if (c.date === g.dkey()) {
       if (c.ext) { d.ext = (d.ext || 0) + c.ext; }
+      if (c.visit) d.visitPend = c.visit;   // 📮 친구 보내기: 지오에게 찾아가요 (엄마 이야기 없음)
       if (c.gbell) { d.gbPend = (d.gbPend || 0) + 1; d.gbLater = 0; }   // 🔔 몰래 보내는 골든벨: 지오 화면엔 엄마 이야기 없음
       if (c.luck) { d.luckPend = (d.luckPend || 0) + c.luck; }   // 🍀 몰래 보내는 행운 보너스: 지오 화면엔 알림 없음
       if (c.extReset) { d.ext = 0;  }
