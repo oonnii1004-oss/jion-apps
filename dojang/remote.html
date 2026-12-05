@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2B2622">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>도장깨자 엄마 리모컨</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FBF6EC;--card:#FFFDF8;--ink:#2B2622;--soft:#7A6F66;--line:#E7DDCC;--red:#C8102E;--redbg:#FBE9EC;--gold:#C99A12;--goldbg:#FFF5D6;--rain:#6E9BC7;--rainbg:#EAF2FA}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;padding:12px 12px 96px}
+button,input,select,textarea{font:inherit;color:inherit}
+h1{font:400 22px Jua,sans-serif;margin:2px 0}.sub{font-size:13px;color:var(--soft)}.sub.bad{color:var(--red)}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.dots button{font:400 14px Jua,sans-serif;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--soft);min-height:38px}
+.dots button.on{border-color:var(--red);color:var(--red)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.h2{font:400 18px Jua,sans-serif;margin:0 0 6px}
+.note{font-size:13px;color:var(--soft)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.b{font:400 15px Jua,sans-serif;min-height:42px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;cursor:pointer}
+.b.red{border-color:var(--red);color:var(--red)}.b.ink{background:var(--ink);color:#fff;border-color:var(--ink)}.b.rain{border-color:var(--rain);color:var(--rain)}.b.on{background:var(--rainbg)}
+.bs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tag{font:400 12px Jua,sans-serif;padding:2px 8px;border-radius:999px;background:var(--paper);color:var(--soft);margin-left:4px}
+.tag.g{background:var(--goldbg);color:#8A6A00}.tag.r{background:var(--redbg);color:var(--red)}.tag.e{background:var(--rainbg);color:var(--rain)}
+.chk{display:flex;gap:8px;align-items:center;padding:6px 0}
+.chk input{width:22px;height:22px}
+.opt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.opt label{border:1.5px solid var(--line);border-radius:12px;padding:6px 10px;display:flex;gap:6px;align-items:center;background:#fff}
+textarea,input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:#fff;font-size:15px}
+textarea{min-height:120px}
+.err{color:var(--red);font-size:13px;min-height:18px}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--ink)}
+.nav button{flex:1;min-height:52px;border-radius:14px;border:0;font:400 18px Jua,sans-serif;background:#fff}
+.nav button:disabled{opacity:.35}
+#toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font:400 15px Jua,sans-serif;display:none;z-index:9;max-width:92vw;text-align:center}
+.bar{height:10px;background:var(--paper);border-radius:6px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--red)}
+</style>
+</head>
+<body>
+<h1>🎛 도장깨자 엄마 리모컨</h1><div class="sub" id="sync"></div>
+<div class="dots" id="dots"></div>
+<div id="page"></div>
+<div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
+<div id="toast"></div>
+<script src="core.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '연결·백업'];
+let page = 0;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2400); }
+Sync.outKey = 'dojang_r_outbox'; Sync.cacheKey = 'dojang_r_cache'; Sync.init();
+Sync.onChange = () => render();
+const kidURL = () => location.href.replace(/remote\.html.*$/, '') + '#' + Sync.code;
+const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+function render() {
+  $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
+  $('#prev').disabled = page === 0; $('#next').disabled = page === PAGES.length - 1;
+  if (!Sync.code) { page = 4; }
+  const s = Sync.state;
+  $('#sync').className = 'sub' + (Sync.ok === false ? ' bad' : '');
+  $('#sync').textContent = !Sync.code ? '아직 연결 안 됨' : Sync.ok === false ? '● 연결 확인 필요 (보낼 내용은 보관 중)' : Sync.last ? `● 최신 기록 (${hm(Sync.last)})` : '● 불러오는 중…';
+  const T = today(), comp = compute(s, T);
+  [pDays, pWish, pStar, pProg, pLink][page](s, comp, T);
+}
+
+/* 1. 날짜별 확인 · 취소 · 사정 있는 날 */
+function pDays(s, comp, T) {
+  let h = `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. 아프거나 사정이 있는 날은 '사정 있는 날'. 지오 화면에는 알림이 가지 않아요.</div></div><div class="card">`;
+  for (let k = addD(T, 1), i = 0; i < 22; i++) {
+    k = addD(k, -1); if (k < START) break;
+    const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
+    h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}
+      <div class="note">체크 ${n}/${tasks.length}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
+      <div class="note">${tasks.map(t => `${t.checked ? '✓' : '·'} ${esc(t.name)}${t.what ? ' ' + esc(t.what) : ''}`).join(' &nbsp;')}</div></div>
+      <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
+  }
+  $('#page').innerHTML = h + '</div>';
+  $('#page').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = b.dataset.cx; Sync.set(`days/${k}/done`, null); Sync.set(`days/${k}/cx`, Date.now()); toast(`${fmtMD(k)} 황금 도장을 취소했어요`); });
+  $('#page').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const k = b.dataset.ex, on = !!((Sync.state.days[k] || {}).ex); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? '사정 있는 날을 해제했어요' : '사정 있는 날로 표시했어요'); });
+}
+
+/* 2. 소원 승인 */
+function pWish(s, comp, T) {
+  const rw = rewards(s, comp);
+  const list = Object.entries(s.wish).map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const pend = list.filter(w => w.st === 'pending');
+  let h = `<div class="card"><div class="h2">소원 승인</div><div class="note">승인이나 '다시 써 줘'를 누르면, 지오가 다음에 앱을 열 때 마법 지니가 나타나 알려줘요. 엄마가 정한 건 지오가 몰라요.</div>
+  <div class="note" style="margin-top:6px">지금 소원권 ${rw.avail}장 · 성실 메달 ${rw.M}개 · 완결 ${rw.C}개 · 쓴 소원권 ${rw.used}장</div></div>`;
+  h += pend.length ? pend.map(w => `<div class="card"><div class="h2">“${esc(w.text)}”</div><div class="note">${hm(w.at2 || w.at)} 빈 소원</div>
+    <div class="bs" style="justify-content:flex-start;margin-top:8px"><button class="b ink" data-ok="${w.id}">✨ 승인</button>
+    <select id="rs_${w.id}" class="b">${Object.entries(REDO_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <button class="b red" data-redo="${w.id}">다시 써 줘</button></div></div>`).join('') : `<div class="card note">기다리는 소원이 없어요.</div>`;
+  const past = list.filter(w => w.st !== 'pending');
+  if (past.length) h += `<div class="card"><div class="h2">지난 소원</div>${past.map(w => `<div class="row"><div>“${esc(w.text)}”<div class="note">${w.st === 'ok' ? '✨ 승인 ' + hm(w.okAt) : '다시 써 줘 (' + (REDO_LABEL[w.reason] || '') + ')'}${w.seen ? ' · 지오 확인함' : ' · 지오 아직 못 봄'}</div></div></div>`).join('')}</div>`;
+  $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'ok', okAt: Date.now(), seen: false })); toast('승인했어요. 지니가 알려줄 거예요'); });
+  $('#page').querySelectorAll('[data-redo]').forEach(b => b.onclick = () => { const id = b.dataset.redo; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'redo', reason: $('#rs_' + id).value, seen: false })); toast('다시 써 달라고 전할게요'); });
+}
+
+/* 3. ☆ 문제 목록 → 문제 생성기로 복사 */
+function pStar(s, comp, T) {
+  const L = [];
+  Object.entries(s.rv).forEach(([iid, chs]) => Object.entries(chs || {}).forEach(([ch, qs]) => Object.entries(qs || {}).forEach(([q, v]) => { if (v === 1 || v === 2) L.push({ key: `${iid}|${ch}|${q}`, name: ITEMS[iid] ? ITEMS[iid].name : iid, ch, q, v }); })));
+  L.sort((a, b) => b.v - a.v || a.name.localeCompare(b.name) || a.ch - b.ch || a.q - b.q);
+  let h = `<div class="card"><div class="h2">☆ 문제 목록</div><div class="note">문제를 고르고 '복사'를 누른 뒤, 엄마 폰의 ☆ 문제 생성기에 붙여넣으면 문제지와 정답지를 만들어요.</div></div>`;
+  h += `<div class="card">${L.length ? L.map(x => `<label class="chk"><input type="checkbox" value="${x.key}" ${x.v === 2 ? 'checked' : ''}> ${esc(x.name)} · ${x.ch}차시 ${x.q}번 <span class="tag ${x.v === 2 ? 'r' : 'g'}">${x.v === 2 ? '☆☆' : '☆'}</span></label>`).join('') : '<div class="note">아직 ☆ 문제가 없어요.</div>'}</div>`;
+  if (L.length) h += `<div class="card"><div class="h2">어떤 문제로</div><div class="opt">${[['same', '같은 유형 (숫자만 바꿔서)'], ['similar', '비슷한 유형 (조건 바꿔서)'], ['ext', '확장 (한 단계 어렵게)']].map(([v, t], i) => `<label><input type="radio" name="md" value="${v}" ${i === 0 ? 'checked' : ''}>${t}</label>`).join('')}</div>
+  <div class="h2" style="margin-top:8px">몇 문제씩</div><div class="opt">${[2, 3, 5].map((n, i) => `<label><input type="radio" name="cnt" value="${n}" ${i === 1 ? 'checked' : ''}>${n}문제</label>`).join('')}</div>
+  <div class="err" id="se"></div><button class="b ink" id="copy" style="width:100%">📋 생성기용으로 복사</button><textarea id="out" readonly style="margin-top:8px;display:none"></textarea></div>`;
+  $('#page').innerHTML = h;
+  const c = $('#copy'); if (!c) return;
+  $('#page').querySelectorAll('.chk input').forEach(i => i.onchange = () => { $('#se').textContent = ''; });
+  c.onclick = async () => {
+    const sel = [...$('#page').querySelectorAll('.chk input:checked')].map(i => L.find(x => x.key === i.value));
+    if (!sel.length) { $('#se').textContent = '문제를 하나 이상 골라 주세요'; return; }
+    const md = $('input[name=md]:checked').value, cnt = $('input[name=cnt]:checked').value;
+    const ML = { same: '같은 유형 (숫자만 바꿔서)', similar: '비슷한 유형 (조건 바꿔서)', ext: '확장 (한 단계 어렵게)' };
+    const txt = `[도장깨자 ☆문제]\n대상: 지오 (초등 4학년)\n방식: ${ML[md]}\n문제 수: 문제마다 ${cnt}문제\n문제지와 정답지를 따로 나눠 주세요.\n` + sel.map(x => `- ${x.name} · ${x.ch}차시 ${x.q}번 (${x.v === 2 ? '☆☆' : '☆'})`).join('\n');
+    const o = $('#out'); o.value = txt; o.style.display = 'block';
+    try { await navigator.clipboard.writeText(txt); toast('복사했어요. 생성기에 붙여넣어 주세요'); } catch (e) { o.select(); toast('아래 글을 길게 눌러 복사해 주세요'); }
+  };
+}
+
+/* 4. 진도 보정 · 멘트 */
+function pProg(s, comp, T) {
+  const adj = s.cfg.adj || {};
+  let h = `<div class="card"><div class="h2">진도 보정</div><div class="note">지오가 체크를 빠뜨려서 막대가 실제와 다를 때만 ± 로 맞춰요.</div>`;
+  Object.values(ITEMS).forEach(it => {
+    const p = comp.prog[it.id], pct = it.total ? Math.min(100, Math.round(p / it.total * 100)) : 0, dn = comp.done[it.id];
+    h += `<div class="row"><div><b>${esc(it.name)}</b> ${dn && dn !== '시작 전' ? `<span class="tag r">완결 ${fmtMD(dn)}</span>` : ''}<div class="note">${p}${it.total ? ' / ' + it.total : ''} ${it.unit}${adj[it.id] ? ` (보정 ${adj[it.id] > 0 ? '+' : ''}${adj[it.id]})` : ''}${it.target ? ' · 목표 ' + fmtMD(it.target) : ''}</div>${it.total ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
+    <div class="bs"><button class="b" data-adj="${it.id}" data-d="-1">−</button><button class="b" data-adj="${it.id}" data-d="1">+</button></div></div>`;
+  });
+  h += `</div><div class="card"><div class="h2">엄마가 넣는 멘트</div><div class="note">기본 멘트 ${MENT.length}개에 섞여서 상단에 나와요. 늘 기분 좋게!</div>`;
+  const mm = s.cfg.ment || {};
+  h += Object.entries(mm).map(([id, t]) => `<div class="row"><div>${esc(t)}</div><button class="b red" data-dm="${id}">삭제</button></div>`).join('');
+  h += `<input type="text" id="mt" maxlength="60" placeholder="예: 지오야, 오늘도 엄마는 네 편이야!" style="margin-top:8px"><div class="err" id="me"></div><button class="b ink" id="madd" style="width:100%">멘트 추가</button></div>`;
+  $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { const id = b.dataset.adj, v = Number(((Sync.state.cfg.adj || {})[id]) || 0) + Number(b.dataset.d); Sync.set(`cfg/adj/${id}`, v || null); });
+  $('#page').querySelectorAll('[data-dm]').forEach(b => b.onclick = () => Sync.set(`cfg/ment/${b.dataset.dm}`, null));
+  $('#mt').oninput = () => { $('#me').textContent = ''; };
+  $('#madd').onclick = () => { const t = $('#mt').value.trim(); if (!t) { $('#me').textContent = '멘트를 먼저 적어 주세요'; return; } Sync.set(`cfg/ment/${Date.now()}`, t); toast('멘트를 넣었어요'); };
+}
+
+/* 5. 연결 · 백업 */
+function pLink(s, comp, T) {
+  let h = '';
+  if (!Sync.code) {
+    h += `<div class="card"><div class="h2">처음 연결하기</div><div class="note">도장 수첩을 새로 만들면 엄마만 아는 비밀 코드가 생겨요. 이 코드로 지오 태블릿과 이 리모컨이 같은 기록을 봐요.</div>
+    <button class="b ink" id="mk" style="width:100%;margin-top:8px">📒 새 도장 수첩 만들기</button>
+    <div class="note" style="margin-top:12px">이미 코드가 있으면 붙여넣기</div><input type="text" id="cd" placeholder="비밀 코드"><div class="err" id="ce"></div><button class="b" id="use" style="width:100%">이 코드로 연결</button></div>`;
+  } else {
+    h += `<div class="card"><div class="h2">지오 태블릿 연결</div><div class="note">아래 주소를 지오 태블릿 크롬에서 한 번 열고, 메뉴 → '홈 화면에 추가'를 눌러 주세요. 한 번 열면 태블릿이 코드를 기억해요.</div>
+    <textarea readonly id="ku" style="min-height:70px;margin-top:6px">${esc(kidURL())}</textarea><button class="b ink" id="kc" style="width:100%">📋 지오용 주소 복사</button></div>
+    <div class="card"><div class="h2">기록 백업</div><div class="note">지금까지의 모든 기록(체크, 황금 도장, 취소, 회독, 소원)을 파일로 내려받아요.</div><button class="b" id="bk" style="width:100%;margin-top:6px">💾 백업 파일 받기</button></div>
+    <div class="card"><div class="h2">비밀 코드</div><div class="note">다른 사람에게 알려주지 마세요.</div><code style="word-break:break-all">${esc(Sync.code)}</code></div>`;
+  }
+  $('#page').innerHTML = h;
+  if (!Sync.code) {
+    $('#mk').onclick = () => { localStorage.setItem(DJ_CODE_KEY, rid(28)); Sync.code = localStorage.getItem(DJ_CODE_KEY); Sync.set('cfg/created', Date.now()); toast('새 도장 수첩을 만들었어요'); render(); };
+    $('#cd').oninput = () => { $('#ce').textContent = ''; };
+    $('#use').onclick = () => { const c = $('#cd').value.trim(); if (c.length < 20) { $('#ce').textContent = '코드를 정확히 붙여넣어 주세요'; return; } localStorage.setItem(DJ_CODE_KEY, c); Sync.code = c; Sync.pull(); page = 0; render(); };
+  } else {
+    $('#kc').onclick = async () => { try { await navigator.clipboard.writeText(kidURL()); toast('복사했어요'); } catch (e) { $('#ku').select(); toast('주소를 길게 눌러 복사해 주세요'); } };
+    $('#bk').onclick = () => { const b = new Blob([JSON.stringify({ app: 'dojang', at: new Date().toISOString(), state: Sync.state }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `dojang-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  }
+}
+
+function go(d) { const n = page + d; if (n < 0 || n >= PAGES.length) return; page = n; render(); window.scrollTo(0, 0); }
+$('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
+$('#dots').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { page = Number(b.dataset.p); render(); } };
+render();
+Sync.start(20000);
+</script>
+</body>
+</html>
