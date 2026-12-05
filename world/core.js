@@ -148,7 +148,7 @@ const ITEMS = { ladder: '사다리', candy_lollipop: '막대사탕', candy_choco
 // 음식: 배고픔 회복량
 const FOOD = { apple: 2, carrot: 3, potato: 1, baked_potato: 5, bread: 5, fried_egg: 3, cookie: 2, cake: 7, milk: 2, beetroot: 1, melon: 2, pumpkin_pie: 8, beet_soup: 6, carrot_soup: 6, melon_juice: 4, apple_pie: 8, pancake: 6, salad: 5, potato_soup: 6, omelet: 6, pumpkin_soup: 6 };
 // 게임 규칙 기본값 (부모가 모두 바꿀 수 있어요)
-const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1', tipSec: 8, magicOn: 1, playTown: 0, dogTalk: 3, goneBakery: 0, goneMart: 0, goneEmma: 0, goneMia: 0, gonePlay: 0, magicSec: 5, magicMax: 90, gbT: '', testOn: 1, testCycle: 14, testDow: 5, testDates: '' };
+const RULES = { trainWarm: 10, trainChant: 2, trainCraft: 6, trainSpeed: 1, stepPass: 70, energyPer: 3, energyCap: 300, gameWk: 20, gameWe: 60, gameVac: 60, gameVacWe: 60, vacStart: '', vacEnd: '', rechargeOn: 1, rechargeN: 10, rechargeMin: 5, rechargeMax: 10, rechargeMaxWe: 10, rechargeMaxVac: 10, rechargeMaxVacWe: 10, bonusN: 5, hungerMin: 4, penCap: 6, cropMin: 1, autoJump: 1, checkinOn: 1, writeN: 1, showKo: 0, classDays: '12345', sunHelp: 5, sunDays: 3, flyOn: 1, tipsOn: 1, pasT: '1', tipSec: 8, magicOn: 1, playTown: 0, dogTalk: 3, goneBakery: 0, goneMart: 0, goneEmma: 0, goneMia: 0, gonePlay: 0, magicSec: 5, magicMax: 90, gbT: '', testOn: 1, testCycle: 14, testDow: 5, testDates: '', vacRounds: 3, vacRoundMin: 20, vacBreak: 60, vacMiniN: 10, vacMiniT: 'mix', vacWeOn: 1, vacOpen: 'mom' };
 const TENSES17 = ['현재', '현재진행', '과거', '과거진행', '현재완료', '과거완료', 'will', 'be going to', 'would', 'may', 'might', 'can', 'could', 'must', 'have to', "don't have to", 'should'];
 const MATOF = t => [null, 'dirt', 'dirt', 'wood', 'wood', 'stone', 'stone', 'copper', 'copper', 'iron', 'iron', 'iron', 'gold', 'gold', 'diamond', 'diamond', 'diamond', 'emerald'][t];
 
@@ -538,7 +538,7 @@ function parent(tab) {
   const pos = (v, min, max) => { v = Math.round(+v); return isNaN(v) ? null : Math.max(min, Math.min(max, v)); };
   box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const t = b.dataset.pt, cur = String(R().pasT); let v; if (t === 'all') v = cur === 'all' ? '1' : 'all'; else { const set = new Set(cur === 'all' ? [] : cur.split(',').filter(Boolean)); set.has(t) ? set.delete(t) : set.add(t); v = [...set].sort((a, b) => a - b).join(',') || t; } S.rules = Object.assign({}, S.rules, { pasT: v }); save(); parent('set'); });
   if ($('#testGo')) $('#testGo').onclick = () => { location.href = location.pathname + (TEST ? '' : '?test=1'); };
-  if ($('#peekBack')) $('#peekBack').onclick = async () => { if (!confirm('부모 확인으로 한 것을 모두 지우고 지오가 마지막으로 한 상태로 되돌릴까요?')) return; await peekRestore(); if (api.etest) api.etest.undoToday(); const dd = day(); ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen', 'gbPend', 'gbGot', 'gbRes', 'gbLater'].forEach(k => delete dd[k]); dd.newStages = []; save(); frozen = true; if (api.sync && api.sync.push) { try { await api.sync.push(); } catch (e) {} } location.reload(); };
+  if ($('#peekBack')) $('#peekBack').onclick = async () => { if (!confirm('부모 확인으로 한 것을 모두 지우고 지오가 마지막으로 한 상태로 되돌릴까요?')) return; await peekRestore(); if (api.etest) api.etest.undoToday(); const dd = day(); ['ck', 'train', 'play', 'ext', 'extraSaid', 'wMis', 'ended', 'forceEnd', 'warn5', 'luckGot', 'luckPend', 'bonusOpen', 'gbPend', 'gbGot', 'gbRes', 'gbLater', 'vr'].forEach(k => delete dd[k]); dd.newStages = []; save(); frozen = true; if (api.sync && api.sync.push) { try { await api.sync.push(); } catch (e) {} } location.reload(); };
   if ($('#skipT')) $('#skipT').onclick = async () => { if (api.train.isDone()) return; if (!(await peekStart())) return; const st = api.train.state(); st.done = true; st.step = 99; const dd = day(); dd.ck = Object.assign(dd.ck || {}, { done: true, skip: true }); save(); toast('오늘 훈련을 통과 처리했어요. ✕를 누르면 월드가 열려요'); parent('set'); };
   on('#cur', t => { S.cur = +t.value; toast(`${CURR[S.cur].label}까지 열었어요`); });
   on('#pass', t => { const v = pos(t.value, 30, 100); if (v != null) S.pass = v; t.value = S.pass; });
@@ -577,13 +577,22 @@ function inVac() { const R_ = R(), t = dkey(); return !!(R_.vacStart && R_.vacEn
 function dayKind() { const we = [0, 6].includes(new Date().getDay()); return inVac() ? (we ? 'vacwe' : 'vac') : (we ? 'we' : 'wk'); }
 // 🐷 저금통 = 영어 미션 보너스 + 🍀 행운 보너스. 기본 시간이 끝난 뒤(bonusOpen)에 한꺼번에 열려요
 function jarMin() { return bonusMin() + (day().luckGot || 0) + (day().gbGot || 0) + (day().etGot || 0); }
+// 🏖 방학 회차제: 하루를 짧은 회차 여러 번으로 (회차마다 게임 시간이 따로 · 저금통은 마지막 회차에)
+function vacRM() {
+  const R_ = R(); if (!inVac()) return null; if (dayKind() === 'vacwe' && !+R_.vacWeOn) return null;
+  const max = Math.min(4, Math.max(0, +R_.vacRounds || 0)); if (max < 2) return null;
+  const d = day(); d.vr = d.vr || { n: 1, p0: 0, gift: 0, plan: [], did: [], mini: [] };
+  return { v: d.vr, max, last: d.vr.n >= max, min: Math.max(5, +R_.vacRoundMin || 20), brk: Math.max(10, +R_.vacBreak || 60), mode: R_.vacOpen === 'auto' ? 'auto' : 'mom' };
+}
 function gameLimit() {
-  const R_ = R(), d = day(), k = dayKind(), base = ({ wk: R_.gameWk, we: R_.gameWe, vac: R_.gameVac, vacwe: R_.gameVacWe })[k];
+  const R_ = R(), d = day(), k = dayKind(), rm = vacRM();
+  if (rm) return rm.v.p0 + rm.min + (rm.last && d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
+  const base = ({ wk: R_.gameWk, we: R_.gameWe, vac: R_.gameVac, vacwe: R_.gameVacWe })[k];
   if (!base) return 0;
   return base + (d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
 }
 
-const api = { wordSay, audioBusy, isListening: () => LISTENING, TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { vacRM, wordSay, audioBusy, isListening: () => LISTENING, TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 // 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
 function resetAllTest() { localStorage.removeItem(KEY); }
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }

@@ -421,6 +421,13 @@ function gateCheck() {
     gate.innerHTML = `<div class="box"><div class="h2">📝 오늘은 영어 테스트날이에요!</div><p>오늘은 훈련장 대신 <b>테스트</b>를 봐요.<br>테스트를 마치면 <b>지오월드</b>가 열려요! (약 15~20분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">${ip ? '▶ 테스트 이어서 보기' : '▶ 테스트 시작'}</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
   } else if (trainOn) {
     gate.innerHTML = `<div class="box"><div class="h2">🏋 오늘의 훈련장</div><p>매일 훈련을 먼저 끝내면<br><b>지오월드</b>가 열려요! (약 15~20분)</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 훈련 시작</button></div><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
+  } else if (locked && g.vacRM() && g.vacRM().v.wait && !g.vacRM().v.stop && !g.day().forceEnd) {
+    const rm = g.vacRM(), v = rm.v, can = vacCanOpen(rm), known = vacGiftKnown(rm), pl = (v.plan || []).filter(p => p.r === v.n).slice(-1)[0];
+    gate.innerHTML = `<div class="box"><div style="font:400 64px Jua">${can ? '🎉' : '🎁'}</div><div class="h2">${can ? pick1(V_OPEN) : known ? '🎁 선물 상자가 기다리고 있어요' : pick1(V_MAYBE)}</div>
+      ${can ? `<p style="font:400 22px Jua">${v.n + 1 >= rm.max ? '🌟 오늘의 마지막 모험이 열렸어요!' : '모험이 한 번 더 열렸어요!'}</p><div class="row"><button class="bk g" id="gStart" style="font-size:24px">▶ 모험 출발!</button></div>`
+        : (known ? `<p style="font:400 22px Jua"><b>${vTime(v.endAt + rm.brk * 60000)}</b> 이후 언제든지 열려요</p>` : '') + '<button id="gStart" style="display:none"></button>'}
+      ${pl ? `<p class="note">지오의 계획: ${g.esc(pl.ko)}${pl.en ? ' · ' + g.esc(pl.en) : ''}</p>` : `<div class="row"><button class="bk y" id="gPlan">🐶 쉬는 동안 할 일 정하기</button></div>`}
+      <p class="note">${pick1(V_REST)}</p><div class="row"><button class="bk" id="gParent">👪 부모</button></div></div>`;
   } else if (locked) {
     const d = g.day(), R_ = R(), can = R_.rechargeOn && !d.forceEnd && gameBonus() < g.bonusMax(), won = g.jarMin();
     const left = R_.rechargeN - ((d.extraSaid || 0) % Math.max(1, R_.rechargeN));
@@ -436,6 +443,7 @@ function gateCheck() {
   if (ckOn) { $('#gStart').onclick = () => { gate.classList.remove('on'); g.checkin.run(() => { recheck(); }); waitClose(); }; $('#gParent').onclick = () => { gate.classList.remove('on'); g.parentGate(); waitClose(); }; return; }
   $('#gStart').onclick = () => { gate.classList.remove('on'); if (trainOn && g.etest && g.etest.isToday()) { g.etest.run(() => { recheck(); hud(); if (!locked) say('테스트 끝! 월드가 열렸어! 🎉'); }); return waitClose(); } g.train.run(() => { recheck(); hud(); if (!locked) say('월드가 열렸어! 나무를 눌러 영어 미션을 해 봐!'); }); waitClose(); };
   $('#gParent').onclick = () => { gate.classList.remove('on'); g.parentGate(); waitClose(); };
+  if (locked && !trainOn && g.vacRM() && g.vacRM().v.wait) { if ($('#gStart')) $('#gStart').onclick = () => { gate.classList.remove('on'); vacStart(); waitClose(); }; if ($('#gPlan')) $('#gPlan').onclick = () => { gate.classList.remove('on'); vacPlanAsk(() => { g.closeModal(); gateCheck(); }); }; }
 }
 function waitClose() { const t = setInterval(() => { if (!document.getElementById('modal').classList.contains('on')) { clearInterval(t); recheck(); } }, 500); }
 function recheck() { locked = overLimit(); gateCheck(); hud(); }
@@ -458,11 +466,13 @@ function bonusHint() { const R_ = R(), d = g.day(); if (!R_.rechargeOn || gameBo
 function remainSec() { const lim = g.gameLimit(); return lim ? lim * 60 - (g.day().play || 0) : Infinity; }
 function overLimit() { const d = g.day(); return !!d.forceEnd || (remainSec() <= 0 && !!d.ended); }
 let grace = 0;
+let vacGateK = '';
 function tickTime(dt) {
   if (!g.train.isDone() || g.paused || document.hidden) return;
   const d = g.day();
   if (!locked && d.forceEnd) { locked = true; grace = 0; d.ended = true; g.save(); endScene(); return; }
   if (locked) {
+    const rmw = g.vacRM(); if (rmw && rmw.v.wait && !d.forceEnd) { const k = rmw.v.stop ? 'stop' : vacCanOpen(rmw) ? 'open' : vacGiftKnown(rmw) ? 'gift' : 'maybe'; if (k !== vacGateK) { vacGateK = k; gateCheck(); } return; }   // 🏖 쉬는 시간 (골든벨·행운은 다음 회차에)
     if ((d.gbPend > 0 || GBR) && !d.forceEnd && !gbRun && !g.paused) { if (GBR) gbStart(true); else gbArrive(true); return; }   // 🔔 끝난 뒤에 온 골든벨
     if (d.luckPend > 0 && !d.forceEnd) {   // 🍀 끝난 뒤에 온 행운: 깜짝 보너스 게임
       const n = d.luckPend; d.luckGot = (d.luckGot || 0) + n; d.luckPend = 0; d.bonusOpen = true; d.ended = false; locked = false; grace = 0; g.save(); gateCheck(); hud();
@@ -472,6 +482,13 @@ function tickTime(dt) {
     if (remainSec() > 0 && !d.forceEnd) { locked = false; d.ended = false; grace = 0; gateCheck(); } return;
   }
   d.play = (d.play || 0) + dt;
+  const rm = g.vacRM();
+  if (rm && !rm.last && !rm.v.stop) {   // 🏖 방학 회차 (마지막이 아니면 저금통 없이 회차 끝)
+    const r = remainSec();
+    if (r <= 300 && r > 0 && !d.warn5) { d.warn5 = 1; dogSay('5분 남았어! ⏰'); }
+    if (r <= 0) { if (!grace) dogSay('이제 마무리할 시간이야! 1분 남았어'); grace += dt; if (grace >= 60) roundEnd(rm); } else grace = 0;
+    return;
+  }
   if (remainSec() <= 0 && !d.bonusOpen) {   // ⏰ 기본 시간 끝 → 🐷 저금통 열기
     d.bonusOpen = true; d.warn5 = 0; g.save(); hud();
     if (g.jarMin() > 0) return bonusReveal();
@@ -483,6 +500,72 @@ function tickTime(dt) {
     grace += dt;
     if (grace >= 60) { d.ended = true; locked = true; grace = 0; g.save(); endScene(); }
   } else grace = 0;
+}
+// ───────── 🏖 방학 회차제: 회차가 끝나면 쉬는 시간 → (선물이 오면) 다음 회차: 확인 → 📝 미니 테스트 → 모험 ─────────
+const pick1 = a => a[Math.floor(Math.random() * a.length)];
+const V_GIFT = ['🎁 깜짝 선물! 오늘은 모험이 한 번 더 열려요!', '🎁 우와, 선물 도착! 모험이 한 번 더 있대!', '🐶 룽지가 선물을 물어 왔어! 모험 한 번 더!', '✨ 오늘 운이 좋은데? 모험이 또 열려요!', '🎉 짜잔! 오늘의 깜짝 선물은… 모험 한 번 더!'];
+const V_MAYBE = ['🎁 할 일을 잘하고 있으면 깜짝 선물이 올지도 몰라!', '✨ 멋진 하루를 보내면 선물이 찾아올지도 몰라!', '🐶 룽지가 선물 상자를 찾는 중이야… 기대해 볼까?', '🌈 오늘 하루를 멋지게 보내면 좋은 일이 생길지도!'];
+const V_OPEN = ['🎁 선물 상자가 열렸어요!', '🎉 짜잔! 모험이 또 열렸어요!', '✨ 기다린 보람이 있어! 모험 출발!', '🐶 룽지가 문을 열어 놨어! 가자!'];
+const V_REST = ['물 한 잔 마시고 몸 쭉 펴기! 🙆', '눈도 쉬어 줘야 해! 먼 곳 보기 👀', '스트레칭 한 번 하자! 🤸', '창밖도 한 번 보고 오자! 🌤'];
+const V_PLAN = [['📖', '책 읽기', "I'm going to read a book."], ['🎨', '그림 그리기', "I'm going to draw a picture."], ['🏃', '밖에서 놀기', "I'm going to play outside."], ['🐾', '단어 공부', "I'm going to study words."], ['🍎', '간식 먹기', "I'm going to eat a snack."]];
+// ✏ 직접 쓴 계획 → 아는 낱말이 있으면 영어 문장으로 (사전에 없으면 한국어 그대로 저장)
+const V_DICT = [
+  [/원리셈|연산|수학|문제집|문제 ?풀/, "I'm going to do my math workbook."], [/숙제/, "I'm going to do my homework."], [/일기/, "I'm going to write in my diary."],
+  [/한자/, "I'm going to study Chinese characters."], [/한국사|역사/, "I'm going to read a history book."], [/영어|단어|영단어/, "I'm going to study English words."],
+  [/책|읽/, "I'm going to read a book."], [/그림|그리|색칠/, "I'm going to draw a picture."], [/만들|공작|종이접기|접기/, "I'm going to make something."],
+  [/레고|블록/, "I'm going to play with Lego."], [/줄넘기/, "I'm going to jump rope."], [/자전거/, "I'm going to ride my bike."], [/킥보드/, "I'm going to ride my scooter."],
+  [/축구|공놀이/, "I'm going to play soccer."], [/수영/, "I'm going to go swimming."], [/산책/, "I'm going to take a walk."], [/운동|스트레칭|체조/, "I'm going to exercise."],
+  [/놀이터|밖|나가/, "I'm going to play outside."], [/피아노/, "I'm going to practice the piano."], [/노래/, "I'm going to sing a song."], [/춤/, "I'm going to dance."],
+  [/간식|과자|먹/, "I'm going to eat a snack."], [/점심|밥/, "I'm going to eat lunch."], [/물/, "I'm going to drink some water."], [/우유/, "I'm going to drink some milk."],
+  [/낮잠|잠|쉬/, "I'm going to take a nap."], [/샤워|씻/, "I'm going to take a shower."], [/양치/, "I'm going to brush my teeth."], [/청소|정리/, "I'm going to clean my room."],
+  [/설거지|빨래|도와|심부름/, "I'm going to help my mom."], [/강아지|개|산책시/, "I'm going to play with my dog."], [/동생|누나|형|언니|오빠/, "I'm going to play with my sister."],
+  [/친구/, "I'm going to play with my friend."], [/엄마/, "I'm going to talk with my mom."], [/아빠/, "I'm going to play with my dad."], [/보드게임|게임/, "I'm going to play a board game."], [/편지/, "I'm going to write a letter."]
+];
+function vacEnMatch(t) { for (const [re, en] of V_DICT) if (re.test(t)) return en; return ''; }
+const vTime = ms => { const t = new Date(ms + 59999); return `${t.getHours() > 12 ? '오후 ' + (t.getHours() - 12) : t.getHours() === 12 ? '낮 12' : '오전 ' + t.getHours()}시 ${t.getMinutes()}분`; };
+function vacGiftKnown(rm) { const v = rm.v; return rm.mode === 'auto' ? !v.stop : (v.gift || 0) >= v.n; }
+function vacCanOpen(rm) { const v = rm.v; return v.wait && !g.day().forceEnd && !v.stop && vacGiftKnown(rm) && Date.now() >= v.endAt + rm.brk * 60000; }
+function roundEnd(rm) {   // 회차 끝 (마지막 회차가 아니면)
+  const d = g.day(), v = rm.v; v.wait = 1; v.endAt = Date.now(); vacGateK = ''; d.ended = true; locked = true; grace = 0; d.warn5 = 0; g.save();
+  girl.rotation.x = 0; say('모험 한 판 끝! 🎒'); scene.background.set(0xF0915A);
+  setTimeout(() => {
+    const known = vacGiftKnown(rm), lastNext = v.n + 1 >= rm.max;
+    g.openModal(`<div style="font:400 60px Jua">🎁</div><div class="h2" style="font-size:26px">${known ? pick1(V_GIFT) : pick1(V_MAYBE)}</div>
+      ${known ? `<p style="font:400 21px Jua"><b>${vTime(v.endAt + rm.brk * 60000)}</b> 이후 언제든지 열려요${lastNext ? '<br>마지막 모험에는 🐷 저금통도 열려요!' : ''}</p>` : ''}
+      <p class="note">${pick1(V_REST)}</p><div class="nav"><span></span><button class="bk g" id="veNx">다음 ▶</button></div>`);
+    sfx(known ? 'magic' : 'ding'); $('#veNx').onclick = () => vacPlanAsk(() => { g.closeModal(); gateCheck(); });
+  }, 1200);
+}
+function vacPlanAsk(done) {   // 🐶 쉬는 동안 뭐 할 거야? → 스스로 정하기 (I'm going to ~)
+  const rm = g.vacRM(); if (!rm) return done();
+  g.openModal(`<div class="h2">🐶 ${g.esc(S.dogName)}: "쉬는 동안 뭐 할 거야?"</div>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:center">${V_PLAN.map((p, i) => `<button class="bk" data-vp="${i}" style="min-width:300px;font:700 20px 'Gowun Dodum'">${p[0]} ${g.esc(p[2])}</button>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><input id="vpTx" placeholder="✏️ 직접 쓰기 (예: 원리셈 풀 거야)" style="font:400 19px 'Gowun Dodum';min-height:46px;width:280px;padding:4px 8px;border:3px solid #111;border-radius:8px"><button class="bk y" id="vpGo">적기</button></div>
+    <div class="nav"><button class="bk" id="vpBk">◀ 이전</button><span></span></div>`);
+  $('#vpBk').onclick = () => { g.closeModal(); gateCheck(); };
+  let saved = false; const save = (ko, en) => { if (saved) return; saved = true; rm.v.plan = (rm.v.plan || []).concat([{ r: rm.v.n, ko, en, t: Date.now() }]); g.save(); };
+  const sayIt = (ko, en) => { g.openModal(`<div class="h2">🗣 내 계획을 영어로!</div><div id="vpBox"></div>`); g.sayBox($('#vpBox'), { en, ko: '', pron: '', id: 'plan' }, { free: true, nextLabel: '◀ 다시 고르기', skip: () => vacPlanAsk(done), pass: () => { if (saved) return; save(ko, en); dogSay('좋은 계획이야! 🐶'); setTimeout(done, 900); } }); };
+  document.querySelectorAll('#box [data-vp]').forEach(b => b.onclick = () => { const p = V_PLAN[+b.dataset.vp]; sayIt(`${p[0]} ${p[1]}`, p[2]); });
+  $('#vpGo').onclick = () => { const t = $('#vpTx').value.trim(); if (!t) return say('할 일을 적어 줘! ✏️'); const en = vacEnMatch(t); if (en) return sayIt(t, en); save(t, ''); dogSay('멋진 계획이야! 🐶'); done(); };
+}
+function vacStart() {   // 다음 회차: 계획 돌아보기 → 미니 테스트 → 출발
+  const rm = g.vacRM(); if (!rm || !vacCanOpen(rm)) return gateCheck();
+  const v = rm.v, pl = (v.plan || []).filter(p => p.r === v.n).slice(-1)[0];
+  const go = () => {
+    const n = +R().vacMiniN || 0;
+    const begin = () => { v.n++; v.p0 = (g.day().play || 0) / 60; v.wait = 0; v.cur = null; const d = g.day(); d.ended = false; d.warn5 = 0; locked = false; grace = 0; g.save(); gateCheck(); hud(); const last = v.n >= rm.max; dogSay(last ? '🌟 오늘의 마지막 모험! 저금통도 열려 있어! 🐶' : `${v.n}번째 모험 출발! 🐶`); sfx('magic'); };
+    if (!n) return begin();
+    v.cur = v.cur && v.cur.r === v.n ? v.cur : { r: v.n, st: {} }; g.save();
+    g.etest.runMini(v.cur.st, n, R().vacMiniT || 'mix', res => { v.mini = (v.mini || []).concat([Object.assign({ r: v.n + 1, t: Date.now() }, res)]); g.save(); }, begin);
+  };
+  const open = () => { g.openModal(`<div style="font:400 64px Jua">🎉</div><div class="h2" style="font-size:28px">${pick1(V_OPEN)}</div><p style="font:400 21px Jua">${v.n + 1 >= rm.max ? '🌟 오늘의 마지막 모험!<br>' : `${v.n + 1}번째 모험이에요!<br>`}${+R().vacMiniN ? '📝 미니 테스트 5분만 하면 출발!' : ''}</p><div class="nav"><span></span><button class="bk g" id="voGo" style="font-size:22px">좋아! ▶</button></div>`); sfx('magic'); $('#voGo').onclick = go; };
+  if (pl && !(v.did || []).some(x => x.t === pl.t)) {   // 🐶 "책 다 읽었어?" 스스로 돌아보기 (벌칙 없음)
+    g.openModal(`<div class="h2">🐶 ${g.esc(S.dogName)}: "아까 정한 거 했어?"</div><p style="font:700 22px 'Gowun Dodum'">${g.esc(pl.ko)}${pl.en ? `<br><span style="font-size:18px">${g.esc(pl.en)}</span>` : ''}</p>
+      <div class="row"><button class="bk g" id="vdY" style="font-size:22px">Yes, I did! 😊</button><button class="bk" id="vdN" style="font-size:22px">Not yet.</button></div>`);
+    const rec = ok => { v.did = (v.did || []).concat([{ t: pl.t, r: pl.r, ok }]); g.save(); g.speak(ok ? 'Yes, I did!' : 'Not yet.'); dogSay(ok ? '정말 멋져! 🐶' : '괜찮아, 다음에 하면 돼! 🐶'); setTimeout(open, 900); };
+    $('#vdY').onclick = () => rec(1); $('#vdN').onclick = () => rec(0); return;
+  }
+  open();
 }
 function endScene() { girl.rotation.x = 0; say('오늘 모험 끝!'); dogSay('내일 또 놀자 🐶'); setTimeout(gateCheck, 1800); scene.background.set(0xF0915A); }
 
@@ -5746,5 +5829,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

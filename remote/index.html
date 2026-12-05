@@ -102,6 +102,12 @@ function render() {
       <p style="margin:6px 0 2px"><b>문제 종류</b> <span class="note">(모두 켜면 섞어서 · 원할 때만 바꾸세요)</span></p>
       <div class="row" id="gbT">${[['life', '🗣 생활영어'], ['spell', '✨ 마법 주문'], ['tense', '🚂 시제']].map(([k, l]) => `<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-gt="${k}" ${gbOn(k) ? 'checked' : ''} style="width:24px;height:24px;min-height:0">${l}</label>`).join('')}<button class="bk" id="gbTs">저장</button></div>
       <p class="note">${st.gbPend ? `🔔 ${st.gbPend}번 대기 중 · ` : ''}오늘 결과: ${(st.gbRes || []).length ? st.gbRes.map(r => `${r.n}/${r.of}${r.perfect ? ' 퍼펙트' : ''} · +${r.min}분`).join(', ') : '아직 없어요'}</p></div>
+      ${st.vr ? (() => { const v = st.vr, hm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+        const rows = []; for (let r = 1; r <= v.max; r++) { const pl = v.plan.filter(p => p.r === r).slice(-1)[0], dd = pl && v.did.find(x => x.t === pl.t), mi = v.mini.find(m => m.r === r);
+          if (r > v.n && !pl) continue; rows.push(`<p style="margin:4px 0">${r}회차${r === v.n ? (v.wait ? ' · 끝 (쉬는 중)' : ' · 진행 중') : r < v.n ? ' · 끝' : ''}${mi ? ` · 📝 미니 ${mi.n}/${mi.of}` : ''}${pl ? `<br><span class="note">쉬는 동안 계획: ${esc(pl.ko)}${pl.en ? ' → ' + esc(pl.en) : ''}${dd ? (dd.ok ? ' · ✅ Yes, I did!' : ' · ⏳ Not yet.') : ''}</span>` : ''}${mi && mi.wrong.length ? `<br><span class="note">틀린 것: ${mi.wrong.map(esc).join(' / ')}</span>` : ''}</p>`); }
+        return `<div class="card"><div class="h2">🏖 오늘 방학 회차 (${v.n}/${v.max})</div>${rows.join('')}
+        ${v.wait && !v.stop ? `<p class="note">${v.mode === 'mom' && v.gift < v.n ? '다음 회차는 엄마가 선물을 보내야 열려요. 지오에게는 "할 일을 잘하면 선물이 올지도 몰라"라고만 보여요.' : `다음 회차: ${hm(v.openAt)} 이후 언제든지`}</p>` : ''}
+        ${v.stop ? '<p class="note">오늘은 여기까지로 정했어요</p>' : v.n < v.max ? `<div class="row">${v.mode === 'mom' && v.gift < v.n ? '<button class="bk y" id="vgS">🎁 다음 회차 선물 보내기</button>' : v.mode === 'mom' ? '<span class="note">🎁 선물 보냄</span>' : ''}<button class="bk" id="vsS">오늘은 여기까지</button></div>` : ''}</div>`; })() : ''}
       <div class="card"><div class="h2">📮 친구 보내기</div><p class="note">고른 친구가 지오가 있는 곳으로 찾아가 "Hi, Jio! Can I play with you?" 하고 말을 걸어요. 지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 밤에는 아침까지 기다렸다가 가요.</p>
       <div class="row">${(st.friends || []).map(f => `<button class="bk y" data-vf="${f}">${{ jen: '👧 Jenny' }[f] || f}</button>`).join('') || '<span class="note">아직 이사 온 친구가 없어요</span>'}</div>
       <p class="note">${st.visitPend ? '📮 가는 중이에요 (지오가 월드에 있을 때 도착해요)' : ''}${st.visitGo ? ` 오늘 ${st.visitGo}번 보냈어요` : ''}</p></div>
@@ -112,6 +118,8 @@ function render() {
     $('#exr').onclick = () => send({ extReset: 1 }, '오늘 연장을 취소했어요');
     document.querySelectorAll('[data-luck]').forEach(b => b.onclick = () => send({ luck: +b.dataset.luck }, `🍀 행운 +${b.dataset.luck}분을 몰래 보냈어요`));
     etBind();
+    if ($('#vgS')) $('#vgS').onclick = () => send({ vgift: 1 }, '🎁 다음 회차 선물을 보냈어요');
+    if ($('#vsS')) $('#vsS').onclick = () => confirm('오늘은 여기까지 할까요? 남은 회차가 열리지 않아요.') && send({ vstop: 1 }, '오늘은 여기까지로 정했어요');
     document.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => send({ visit: b.dataset.vf }, `${b.textContent.trim()}를 지오에게 보냈어요`));
     $('#gbS').onclick = () => send({ gbell: 1 }, '🔔 골든벨을 몰래 보냈어요');
     $('#gbTs').onclick = () => { const v = [...document.querySelectorAll('[data-gt]')].filter(c => c.checked).map(c => c.dataset.gt); if (!v.length) return toast('하나 이상 골라 주세요'); send({ rules: { gbT: v.length === 3 ? '' : v.join(',') } }, '문제 종류를 저장했어요'); };
@@ -123,6 +131,7 @@ function render() {
     if (!window.PT) window.PT = new Set(String((st.rules || {}).pasT || '1').split(','));
     const PT = window.PT, R = st.rules || {}, SET = st.set || {};
     const n = (k, l, u) => `<label>${l}<span><input type="number" inputmode="numeric" data-k="${k}" value="${esc(R[k])}"> ${u}</span></label>`;
+    const sl = (k, l, opts) => `<label>${l}<select data-k="${k}" style="min-height:40px">${opts.map(([v, x]) => `<option value="${v}" ${String(R[k]) === String(v) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
     const t = (k, l) => `<label>${l}<input type="checkbox" data-k="${k}" ${+R[k] ? 'checked' : ''} style="width:28px;height:28px;min-height:0"></label>`;
     const sn = (k, l, u) => `<label>${l}<span><input type="number" inputmode="numeric" data-s="${k}" value="${esc(SET[k] != null ? SET[k] : '')}"> ${u}</span></label>`;
     const stg = (k, l) => `<label>${l}<input type="checkbox" data-s="${k}" ${+SET[k] ? 'checked' : ''} style="width:28px;height:28px;min-height:0"></label>`;
@@ -136,6 +145,10 @@ function render() {
         ${n('writeN', '하루 적기 미션', '개')}${n('trainWarm', '몸풀기 복습', '문장')}${n('trainChant', '17시제 챈트', '회')}${n('trainCraft', '조립·변신', '문제')}${t('trainSpeed', '스피드 런 (17문장)')}</div>
       <div class="card"><div class="h2">🏫 학기 중 게임 시간</div>${n('gameWk', '평일 게임 시간', '분')}${n('rechargeMax', '평일 보너스 최대', '분')}${n('gameWe', '주말 게임 시간', '분')}${n('rechargeMaxWe', '주말 보너스 최대', '분')}</div>
       <div class="card"><div class="h2">🏖 방학</div><label>시작일<input type="date" data-k="vacStart" value="${esc(R.vacStart || '')}"></label><label>끝일<input type="date" data-k="vacEnd" value="${esc(R.vacEnd || '')}"></label>
+      <p style="margin:8px 0 2px"><b>회차제</b> <span class="note">(하루를 짧게 여러 번 · 2회 이상이면 켜져요 · 1이면 아래 '방학 게임 시간'으로 한 번에)</span></p>
+      ${n('vacRounds', '하루 회차 수 (1~4)', '회')}${n('vacRoundMin', '회차당 게임 시간', '분')}${n('vacBreak', '회차 사이 쉬는 시간', '분')}${n('vacMiniN', '미니 테스트 문제 수 (0=없음)', '문제')}
+      ${sl('vacMiniT', '미니 테스트 종류', [['mix', '섞어서'], ['sent', '문장만'], ['word', '어휘만']])}${sl('vacOpen', '다음 회차 열기', [['mom', '엄마가 보낼 때만'], ['auto', '자동']])}${t('vacWeOn', '방학 주말에도 회차제')}
+      <p style="margin:8px 0 2px"><b>한 번에 하는 방식</b></p>
       ${n('gameVac', '방학 평일 게임 시간', '분')}${n('rechargeMaxVac', '방학 평일 보너스 최대', '분')}${n('gameVacWe', '방학 주말 게임 시간', '분')}${n('rechargeMaxVacWe', '방학 주말 보너스 최대', '분')}</div>
       <div class="card"><div class="h2">⭐ 보너스</div>${t('rechargeOn', '보너스 시간 켜기')}${n('bonusN', '월드 영어 미션', '개마다')}${n('rechargeN', '시간 끝난 뒤 훈련장에서', '문장마다')}${n('rechargeMin', '한 번에 늘어나는 시간', '분')}<p class="note">게임 시간 0분 = 무제한</p></div>
       <div class="card"><div class="h2">🌍 월드</div>${n('energyPer', '문장 1개당 곡괭이 충전', '블록')}${n('energyCap', '곡괭이 최대치', '블록')}${n('hungerMin', '배고픔 1칸 줄어드는 시간', '분')}${n('cropMin', '작물 한 단계 자라는 시간', '분')}${n('penCap', '울타리 우리 하나에 동물', '마리')}
@@ -149,7 +162,7 @@ function render() {
     $('#dogOff').onclick = () => { document.querySelector('[data-k="dogTalk"]').value = 0; $('#save').click(); };
     $('#save').onclick = () => {
       const rules = {}, set = {};
-      document.querySelectorAll('[data-k]').forEach(e => { const k = e.dataset.k; if (e.type === 'date') rules[k] = e.value || ''; else if (e.type === 'checkbox') { if (R[k] !== undefined) rules[k] = e.checked ? 1 : 0; } else { const v = Math.round(+e.value); if (e.value !== '' && !isNaN(v) && v >= 0) rules[k] = v; } });
+      document.querySelectorAll('[data-k]').forEach(e => { const k = e.dataset.k; if (e.tagName === 'SELECT') rules[k] = e.value; else if (e.type === 'date') rules[k] = e.value || ''; else if (e.type === 'checkbox') { if (R[k] !== undefined) rules[k] = e.checked ? 1 : 0; } else { const v = Math.round(+e.value); if (e.value !== '' && !isNaN(v) && v >= 0) rules[k] = v; } });
       const dsel = [...document.querySelectorAll('[data-day]')].filter(e => e.checked).map(e => e.dataset.day).join(''); if (R.classDays !== undefined) rules.classDays = dsel;
       rules.pasT = PT.has('all') ? 'all' : [...PT].sort((a, b) => a - b).join(',');
       document.querySelectorAll('[data-s]').forEach(e => { const k = e.dataset.s; if (e.type === 'checkbox') { if (SET[k] !== undefined) set[k] = e.checked ? 1 : 0; } else if (k === 'dn') { if (e.value.trim()) set[k] = e.value.trim(); } else if (e.value !== '') set[k] = +e.value; });
