@@ -77,7 +77,7 @@ function pDays(s, comp, T) {
   for (let k = addD(T, 1), i = 0; i < 22; i++) {
     k = addD(k, -1); if (k < START) break;
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
-    h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}
+    h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
       <div class="note">${tasks.map(t => `${t.checked ? '✓' : '·'} ${esc(t.name)}${t.what ? ' ' + esc(t.what) : ''}`).join(' &nbsp;')}</div></div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;

@@ -38,6 +38,14 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .ttl h2{font:400 26px Jua,sans-serif;margin:0}.ttl>span{color:var(--soft);font-size:15px}
 .tag{display:inline-block;font:400 13px Jua,sans-serif;padding:2px 10px;border-radius:8px}
 .t-m{background:var(--mbg);color:var(--mtx)}.t-c{background:var(--cbg);color:var(--ctx)}.t-f{background:var(--fbg);color:var(--ftx)}
+.t-h{background:#FAEEDA;color:#854F0B}.t-e{background:#FBEAF0;color:#993556}.t-j{background:#FAECE7;color:#993C1D}
+.tile .tm{font:400 14px Jua,sans-serif;color:var(--soft)}
+.tile .sb{font-size:14px;color:var(--soft);line-height:1.35}
+.info{grid-column:1/-1;text-align:center;font:400 15px Jua,sans-serif;color:#A8A59C;padding:2px 0;display:flex;align-items:center;gap:10px}
+.info::before,.info::after{content:"";flex:1;height:1px;background:var(--line)}
+.wake{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:var(--card);border:2px dashed var(--gold);border-radius:16px;padding:12px 18px;margin:0 0 12px;text-align:left}
+.wake b{font:400 22px Jua,sans-serif}.wake span{font:400 18px Jua,sans-serif;padding:8px 18px;border-radius:12px;background:var(--goldbg);color:#8A6A00}
+.wake.on{border-style:solid;background:var(--goldbg)}.wake.on span{background:#fff}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .tile{position:relative;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:128px;display:flex;flex-direction:column;gap:4px}
 .tile:active{transform:scale(.98)}
@@ -130,9 +138,10 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '회독', '소원'];
-const TAGC = { '수학': 't-m', '연산': 't-c', '국어': 't-f', '고정': 't-f' };
-const SHORT = { dg42: '단꿈e 4-2', dg51: '단꿈e 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', note: '단꿈노트', oo: '온리원', dkr: '단꿈독해', dkb: '단꿈독서' };
+const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j' };
+const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', djs: '독해력자신감 기술', dja: '독해력자신감 적용', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', note2: '단꿈노트 ☆ 다시', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', dkb: '단꿈독서', hj: '한자 문제집', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
+const FALLBACK = { oo: '학습기', tc: '1강', dkr: '문풀 → 강의', dkb: '힐링 시간', hj: '오늘 분량', ani: '가볍게' };
 const FAR = '2027-08-31';
 let page = 0, rvItem = 'dg42', rvCh = null, rvMax = {}, wkOff = 0, rate = {};
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2400); }
@@ -170,16 +179,20 @@ function pToday(s, comp, rw, T) {
   const tasks = tasksFor(s, T, comp), g = gold(s, T), ex = excused(s, T);
   const n = tasks.filter(t => t.checked).length, all = tasks.length && n === tasks.length;
   let h = `<div class="ttl"><h2>오늘 할 일</h2><span>${n} / ${tasks.length} 동그라미</span></div>`;
+  /* 기상 칸: 방학엔 6:30 기상이 하루 첫 도장 (황금 도장·메달과는 따로) */
+  const up = (s.days[T] || {}).up;
+  if (isVac(T)) h += `<button class="wake ${up ? 'on' : ''}" id="wake"><b>6:30 기상</b><span>${up ? '일어났어요 ✓ ' + pad(new Date(up).getHours()) + ':' + pad(new Date(up).getMinutes()) : '일어났어요!'}</span></button>`;
   if (ex) h += `<div class="rest">🌈 오늘은 쉬는 날이야. 푹 쉬고 와!</div>`;
-  if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; return; }
-  h += `<div class="tiles">` + tasks.map(t => `<button class="tile ${t.checked ? 'on' : ''}" data-t="${t.id}" data-a="${t.amt}">
-    <span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
+  if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); return; }
+  h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''}" data-t="${t.id}" data-a="${t.amt}">
+    ${r.time ? `<span class="tm">${r.time}</span>` : ''}<span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
     <span class="nm">${esc(SHORT[t.id] || t.name)}</span>
-    <span class="amt">${esc(t.what || (t.id === 'note' ? '1회독' : t.id === 'oo' ? '학습기' : '1강'))}</span>
-    ${t.checked ? '<span class="ring"></span>' : ''}</button>`).join('');
+    <span class="amt">${esc(t.what || FALLBACK[t.id] || '오늘 할 일')}</span>${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
+    ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
   h += `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
   $('#panel').innerHTML = h;
+  bindWake(T);
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
     Sync.set(`days/${T}/c/${id}`, on ? null : Number(b.dataset.a));
@@ -193,13 +206,24 @@ function pToday(s, comp, rw, T) {
   };
 }
 
+function bindWake(T) {
+  const w = $('#wake'); if (!w) return;
+  w.onclick = () => {
+    if ((Sync.state.days[T] || {}).up) { Sync.set(`days/${T}/up`, null); toast('원래대로 돌려놨어요'); }
+    else { Sync.set(`days/${T}/up`, Date.now()); toast('일어났다! 오늘 첫 도장 쾅 ☀️'); }
+  };
+}
+
 /* ② 이번 주 플래너: 요일 × 과목 */
 function pWeek(s, comp, rw, T) {
   const mon = addD(monOf(T), wkOff * 7), days = Array.from({ length: 7 }, (_, i) => addD(mon, i));
   const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: T });
-  const order = ['dg42', 'dg51', 'note', 'w42', 'c4', 'w43', 'w44', 'oo', 'dkr', 'dkb'];
+  /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
+  const rowOf = id => ({ chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', djs: 'dj', dja: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
+  const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
+  const order = ['note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'dkb', 'note2', 'hj', 'ani'];
   const rows = [], seen = {};
-  days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { if (!seen[t.id]) { seen[t.id] = 1; rows.push({ id: t.id, tag: t.tag }); } }); });
+  days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const wk = weeks(s, days[6] < T ? days[6] : T).find(w => w.mon === mon) || { g: 0, need: 5, medal: false };
   const isPast = days[6] < T, isFut = days[0] > T;
@@ -208,12 +232,14 @@ function pWeek(s, comp, rw, T) {
   else {
     h += `<div class="tblw"><table class="wk"><colgroup><col style="width:190px"></colgroup><tr><th></th>${days.map(k => `<th class="${k === T ? 'now' : ''}">${WD[dow(k)]}<br><span style="font-size:13px">${fmtMD(k)}</span></th>`).join('')}</tr>`;
     rows.forEach(r => {
-      h += `<tr><td class="n"><span class="tag ${TAGC[r.tag] || 't-f'}">${r.tag}</span>${esc(SHORT[r.id] || r.id)}</td>`;
+      h += `<tr><td class="n"><span class="tag ${TAGC[r.tag] || 't-f'}">${r.tag}</span>${esc(RNAME[r.id] || SHORT[r.id] || r.id)}</td>`;
       days.forEach(k => {
         const cls = k === T ? 'now' : '';
-        const t = k < START ? null : tasksFor(s, k, big).find(x => x.id === r.id);
+        const t = k < START ? null : tasksFor(s, k, big).find(x => rowOf(x.id) === r.id);
         if (!t) { h += `<td class="${cls}"></td>`; return; }
-        const short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2') : (t.id === 'note' ? '1회독' : t.id === 'oo' ? '학습기' : '1강');
+        let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2') : (FALLBACK[t.id] || '');
+        if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
+        if (r.id === 'note' && t.what) short = t.what.split(' ')[1] || t.what;
         if (t.checked && k <= T) h += `<td class="${cls}"><span class="o" title="${esc(t.what)}"></span></td>`;
         else if (k < T) h += `<td class="${cls}"><span class="miss">${esc(short)}</span></td>`;
         else h += `<td class="${cls}"><span class="fut">${esc(short)}</span></td>`;
@@ -254,7 +280,7 @@ function pMap(s, comp, rw, T, proj) {
           const per = rates.length === 1 ? `하루 <b>${rates[0]}${UNIT(it)}</b>씩` : `하루 <b>${rates.join('~')}${UNIT(it)}</b>씩 (방학 평일엔 더 많이)`;
           eq = `<div class="eq">남은 <b>${left}${UNIT(it)}</b> → ${per} 공부하는 날 <b>${n}번</b> → <b>${fmtMD(pd)} 완결 예상</b>${cmp}</div>`;
           const pdTry = pr ? pr.done[id] : null;
-          sp = `<div class="sp">속도 바꿔 보기:${[1, 2, 3].map(r => `<button class="${rate[line.id] === r ? 'on' : ''}" data-ln="${line.id}" data-r="${r}">하루 ${it.unit === '쪽' ? r * 3 + '쪽' : r + UNIT(it)}</button>`).join('')}${pdTry ? `<span>→ <b style="font:400 17px Jua;color:var(--ink)">${fmtMD(pdTry)} 완결</b>${pd && pdTry !== pd ? ` (지금 계획보다 ${Math.abs(diffD(pdTry, pd))}일 ${pdTry < pd ? '빨라요' : '늦어요'})` : ''}</span>` : ''}</div>`;
+          sp = `<div class="sp">속도 바꿔 보기:${[1, 2, 3].map(r => `<button class="${rate[line.id] === r ? 'on' : ''}" data-ln="${line.id}" data-r="${r}">하루 ${it.unit === '쪽' ? r * (it.step || 3) + '쪽' : r + UNIT(it)}</button>`).join('')}${pdTry ? `<span>→ <b style="font:400 17px Jua;color:var(--ink)">${fmtMD(pdTry)} 완결</b>${pd && pdTry !== pd ? ` (지금 계획보다 ${Math.abs(diffD(pdTry, pd))}일 ${pdTry < pd ? '빨라요' : '늦어요'})` : ''}</span>` : ''}</div>`;
         } else if (pd) eq = `<div class="eq">앞 책을 끝내면 시작해요 → 계획대로 하면 <b>${fmtMD(pd)} 완결 예상</b>${cmp}</div>`;
       }
       const lefttxt = it.total ? `${p} / ${it.total}${UNIT(it)}` : `${p}${it.unit} 진행`;
