@@ -142,7 +142,7 @@ const Sync = {
 const itemTotal = (s, it) => it.total;
 const itemBase = (s, it) => it.base + Number((s.cfg.adj || {})[it.id] || 0);
 
-/* opt.assumeAfter: 이 날짜 뒤로는 '계획대로 했다'고 가정해 미래를 미리 계산 (완결 예상일·이번 주 표)
+/* opt.assumeAfter: 이 날짜 뒤로는 (오늘 포함하려면 어제 날짜를 넘김) '계획대로 했다'고 가정해 미래를 미리 계산 (완결 예상일·이번 주 표)
    opt.rate: { lineId: n } 속도 바꿔 보기 — 그 줄의 공부하는 날마다 n(쪽은 n×3)씩 */
 function compute(s, upto, opt) {
   upto = upto || today(); opt = opt || {};
@@ -160,7 +160,7 @@ function compute(s, upto, opt) {
       const future = opt.assumeAfter && k > opt.assumeAfter;
       if (future && opt.rate && opt.rate[line.id] && a > 0) a = opt.rate[line.id] * (it.unit === '쪽' ? (it.step || 3) : 1);
       if (it.total) a = Math.min(a, it.total - prog[id]);
-      if (c[id] != null && !future) a = Number(c[id]);
+      if (c[id] != null) a = Number(c[id]);   /* 이미 한 날은 실제 기록대로 */
       if (a > 0) p.line[line.id] = { id, from: prog[id] + 1, to: prog[id] + a, amt: a };
     });
     const mt = p.line.math;

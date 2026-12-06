@@ -173,7 +173,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612070855"></script>
+<script src="core.js?v=2612070900"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -197,7 +197,7 @@ function render() {
     $('#dots').innerHTML = ''; return;
   }
   const T = today(), comp = compute(s, T), rw = rewards(s, comp);
-  const proj = compute(s, FAR, { assumeAfter: T });
+  const proj = compute(s, FAR, { assumeAfter: addD(T, -1) });
   banner(s, comp, rw, T);
   $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
   $('#prev').classList.toggle('off', page === 0); $('#next').classList.toggle('off', page === PAGES.length - 1);
@@ -225,7 +225,7 @@ function pToday(s, comp, rw, T) {
   /* 방학 첫날: 새로 열린 책 알려 주기 (한 번만) */
   if (T >= VAC_START && !(s.cfg || {}).vacOpenSeen) {
     const nb = LINES.filter(l => l.open === VAC_START).map(l => ITEMS[l.items[0]].name);
-    const hkDone = (spans(compute(s, FAR, { assumeAfter: T })).hk || {}).e;
+    const hkDone = (spans(compute(s, FAR, { assumeAfter: addD(T, -1) })).hk || {}).e;
     h += `<div class="cheer" style="background:var(--goldbg);color:#633806"><b style="color:#8A6A00">🎉 방학 도장이 열렸다!</b><p>새 책 ${nb.length}권: ${esc(nb.join(' · '))}</p><small style="color:#8A6A00">완결 지도 아래쪽에 생겼어. 하나씩 완결 도장 받아 보자!</small>${T < HK_START ? `<p style="font-size:17px;margin-top:8px">📘 내일부터 한능검 시작! 큰별쌤이랑 하루 1강씩 22강을 가면, ${hkDone ? fmtMD(hkDone) + '에 ' : ''}완결이야. 그다음엔 5/23 시험까지 기출로 달려!</p>` : ''}<button id="vacok" style="border-color:var(--gold);color:#8A6A00">좋아!</button></div>`;
   }
   /* 엄마의 응원: 처음 한 번만 안내, 그 뒤로는 하루 하나 */
@@ -353,7 +353,7 @@ function pMap(s, comp, rw, T, proj) {
   openLines(T).forEach(line => {
     h += `<div class="ln">${line.name}</div>`;
     const cur = line.items.find(id => !comp.done[id]);
-    const pr = rate[line.id] ? compute(s, FAR, { assumeAfter: T, rate: { [line.id]: rate[line.id] } }) : null;
+    const pr = rate[line.id] ? compute(s, FAR, { assumeAfter: addD(T, -1), rate: { [line.id]: rate[line.id] } }) : null;
     const sp0 = spans(proj);
     line.items.filter(id => T >= VAC_START || !sp0[id] || sp0[id].s < VAC_START).forEach(id => {
       const it = ITEMS[id], p = comp.prog[id], dn = comp.done[id] && comp.done[id] !== '시작 전' ? comp.done[id] : null;
