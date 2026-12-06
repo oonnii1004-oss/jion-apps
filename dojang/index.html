@@ -171,8 +171,8 @@ function render() {
 function banner(s, comp, rw, T) {
   const next = Object.values(ITEMS).filter(it => it.total && it.target && !comp.done[it.id]).sort((a, b) => a.target < b.target ? -1 : 1)[0];
   const dd = next ? diffD(T, next.target) : null;
-  const sync = Sync.ok === false ? '<span class="sync bad">● 인터넷 연결을 확인해 줘 (기록은 안전하게 보관 중)</span>' : '<span class="sync">● 저장됨</span>';
-  $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)} ${sync}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
+  /* 저장 상태는 지오 화면에 표시하지 않음 (끊겨도 기록은 기기에 보관됐다가 다시 보내짐 · 확인은 엄마 리모컨에서) */
+  $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
   <div class="stats"><div class="st"><small>다음 완결 목표</small><b>${next ? esc(SHORT[next.id]) + ' · ' + fmtMD(next.target) + (dd > 0 ? ' (D-' + dd + ')' : dd === 0 ? ' (D-DAY)' : '') : '모두 완결!'}</b></div>
   <div class="st"><small>소원권까지</small><b>${rw.avail > 0 ? '🎫 소원권 ' + rw.avail + '장!' : `🏅 ${rw.medalNow}/3 · 완결 ${rw.doneNow}/1`}</b></div></div></div>`;
 }
