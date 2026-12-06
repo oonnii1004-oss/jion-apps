@@ -73,8 +73,8 @@ const FIXED = [
   { id: 'chB', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwB },
   { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) },
   { id: 'tc', name: '팀샬롯', tag: '영어', on: k => isVac(k) && isWD(k) },
-  { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => k >= START && dow(k) === 2 && !isVac(k) },
-  { id: 'dkb', name: '단꿈독서', tag: '독해', on: k => k >= START && dow(k) === (isVac(k) ? 6 : 3) },
+  { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => k >= START && dow(k) === 3 && !isVac(k) },
+  { id: 'dkb', name: '단꿈독서', tag: '독해', on: k => k >= START && dow(k) === 6 },
   { id: 'hjd', name: '한자도감', tag: '한자', on: k => isVac(k) && isWE(k) },
   { id: 'ani', name: '동물도감', tag: '매일', on: k => isVac(k) && isWD(k) },
 ];
@@ -146,7 +146,7 @@ function compute(s, upto, opt) {
   const prog = {}, done = {}, plan = {};
   Object.values(ITEMS).forEach(it => { prog[it.id] = itemBase(s, it); if (it.total && prog[it.id] >= it.total) done[it.id] = '시작 전'; });
   const curOf = line => line.items.find(id => !done[id]) || null;
-  /* 단꿈노트 1-2-7: 1회독 = 학기 목·토 / 방학 다음 수학 강의 날 강의 앞, 2회독 = 1회독 다음 날, 3회독 = 1회독 7일 뒤 */
+  /* 단꿈노트 1-2-7: 1회독 = 학기 화·토 / 방학 다음 수학 강의 날 강의 앞, 2회독 = 1회독 다음 날, 3회독 = 1회독 7일 뒤 */
   let lastLec = null; const n1day = {};
   for (let k = START; k <= upto; k = addD(k, 1)) {
     const day = s.days[k] || {}, c = day.c || {};
@@ -161,8 +161,8 @@ function compute(s, upto, opt) {
       if (a > 0) p.line[line.id] = { id, from: prog[id] + 1, to: prog[id] + a, amt: a };
     });
     const mt = p.line.math;
-    /* 1회독 날: 방학 = 다음 수학 강의 날(강의 앞) / 학기 = 목·토 (월 강의 → 목, 금 강의 → 토) */
-    if (lastLec && (isVac(k) ? !!mt : [4, 6].includes(dow(k)))) { n1day[k] = lastLec; lastLec = null; }
+    /* 1회독 날: 방학 = 다음 수학 강의 날(강의 앞) / 학기 = 화·토 (월 강의 → 화, 금 강의 → 토) */
+    if (lastLec && (isVac(k) ? !!mt : [2, 6].includes(dow(k)))) { n1day[k] = lastLec; lastLec = null; }
     const n1 = n1day[k] || null, n2 = n1day[addD(k, -1)] || null, n3 = n1day[addD(k, -7)] || null;
     if (n1 || n2 || n3) p.note = { n1, n2, n3 };
     const part = chubiPart(k), chId = curOf(LINES.find(l => l.id === 'chubi'));
