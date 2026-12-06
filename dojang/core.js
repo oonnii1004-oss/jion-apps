@@ -42,10 +42,13 @@ const ITEMS = {
   dja: { id: 'dja', name: '독해력자신감3 독해적용', unit: '회', total: 30, base: 0, target: '2027-01-13' },
   hk: { id: 'hk', name: '한능검 큰별쌤 22강', unit: '강', total: 22, base: 0, target: '2027-02-05', sub: '강의 듣고 → 당일 확인학습 · 채점·고치기' },
   ch2: { id: 'ch2', name: '추비독 2권', unit: '회차', total: 13, base: 5, target: null, sub: '6회차부터 · 강의 전 이틀에 숙제 나눠 풀기' },
+  hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-02-09', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
   ch3: { id: 'ch3', name: '추비독 3권', unit: '회차', total: null, base: 0, target: null, sub: '방학 동안 갈 수 있는 만큼 (무리하지 않기)' },
 };
 /* 큰별쌤 초등 한능검 강의 제목 */
 const HK_TITLE = ['', '선사 시대의 생활 모습', '최초의 국가 고조선', '여러 나라의 성장', '삼국 시대 1', '삼국 시대 2', '남북국 시대', '고려의 탄생', '고려의 대외 항쟁', '고려의 경제·사회·문화', '조선의 탄생', '조선 전기의 사회와 문화', '임진왜란과 병자호란', '전란 이후의 정치', '전란 이후의 경제와 사회', '조선 후기 문화의 변화', '흥선 대원군의 정책과 개항', '임오군란~대한 제국', '국권 피탈과 국권 수호 운동', '일제의 식민 지배 정책', '일제 강점기 항일 운동', '광복~6·25 전쟁', '민주주의 발전과 통일 노력'];
+/* 한자 어휘 4B: 25번 = 20일차 + 정리 4번 + 급수 시험 맛보기 */
+const HJ_TITLE = ['', '01 改 고칠 개', '02 選 가릴 선', '03 着 붙을 착', '04 位 자리 위', '05 要 중요할 요', '01~05 독해·놀이 정리', '06 雨 비 우', '07 魚 물고기 어', '08 洗 씻을 세', '09 談 말씀 담', '10 電 번개 전', '06~10 독해·놀이 정리', '11 加 더할 가', '12 觀 볼 관', '13 比 견줄 비', '14 建 세울 건', '15 止 그칠 지', '11~15 독해·놀이 정리', '16 能 능할 능', '17 效 본받을 효', '18 必 반드시 필', '19 許 허락할 허', '20 完 완전할 완', '16~20 독해·놀이 정리', '급수 시험 맛보기'];
 const LINES = [
   { id: 'math', name: '수학 강의 · 단꿈e', tag: '수학', items: ['dg42', 'dg51'],
     amt: k => k < START ? 0 : k < MATH_DAILY ? ([1, 5].includes(dow(k)) ? 1 : 0) : (isWE(k) ? 0 : 1) },
@@ -57,6 +60,8 @@ const LINES = [
     amt: k => k < START ? 0 : isVac(k) ? (isWE(k) ? (dow(k) === 6 ? 1 : 0) : 2) : ([1, 3, 4, 5, 6].includes(dow(k)) ? 1 : 0) },
   { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'],
     amt: k => k >= HK_START && isWD(k) ? 1 : 0 },
+  { id: 'hanja', name: '한자 · 한자 어휘', tag: '한자', items: ['hj4b'],
+    amt: k => isVac(k) && isWD(k) ? 1 : 0 },
   { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'],
     amt: k => k >= CHUBI_START && k <= CHUBI_END && [3, 6].includes(dow(k)) ? 1 : 0 },
 ];
@@ -71,7 +76,7 @@ const FIXED = [
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => k >= START && dow(k) === 2 && !isVac(k) },
   { id: 'dkb', name: '단꿈독서', tag: '독해', on: k => k >= START && dow(k) === (isVac(k) ? 6 : 3) },
   { id: 'note2', name: '단꿈노트 ☆ 다시', tag: '수학', on: k => k >= START && dow(k) === 6 },
-  { id: 'hj', name: '한자 문제집', tag: '한자', on: k => isVac(k) && isWD(k) },
+  { id: 'hjd', name: '한자도감', tag: '한자', on: k => isVac(k) && isWE(k) },
   { id: 'ani', name: '동물도감', tag: '매일', on: k => isVac(k) && isWD(k) },
 ];
 
@@ -185,6 +190,7 @@ function tasksFor(s, k, comp) {
     if (line.id === 'hk') { sub = HK_TITLE[x.from] || ''; what = `${x.from}강`; }
     if (line.id === 'chubi') { what = `${SHORT_ITEM[x.id]} ${x.from}회차`; sub = '40분 수업 → 쉬고 → 이어서'; }
     if (line.id === 'math') sub = '강의 듣고 앱 문제까지';
+    if (line.id === 'hanja') { what = HJ_TITLE[x.from] || `${x.from}번`; sub = /정리/.test(what) ? '정리 2쪽' : /맛보기/.test(what) ? '한 권 마지막!' : '하루 4쪽'; }
     out.push({ id: x.id, name: it.name, what, sub, tag: line.tag, amt: x.amt, checked: c[x.id] != null });
   });
   p.fixed.forEach(fid => {
@@ -192,7 +198,6 @@ function tasksFor(s, k, comp) {
     if (fid === 'note' && p.note) { what = `${SHORT_ITEM[p.note.id]} ${p.note.ch}차시`; sub = '지난 강의 문제 · 채점 후 ☆ 표시'; }
     if ((fid === 'chA' || fid === 'chB') && p.hw) { what = `${SHORT_ITEM[p.hw.id]} ${p.hw.n}회차 ${fid === 'chA' ? '앞부분' : '뒷부분'}`; sub = '풀기 → 채점 → 고치기'; }
     if (fid === 'note2') { what = '이번 주 ☆'; sub = '또 틀리면 ☆☆'; }
-    if (fid === 'hj') sub = '오늘 분량 → 한자도감';
     if (fid === 'oo') sub = '수학 빼고';
     out.push({ id: fid, name: f.name, what, sub, tag: f.tag, amt: 1, checked: c[fid] != null });
   });
@@ -200,9 +205,9 @@ function tasksFor(s, k, comp) {
 }
 
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
-const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, djs: 25, dja: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj: 15, ani: 10, dkb: 30, note2: 15, dkr: 40 };
-const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, djs: 1, dja: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, note2: 0, hj: 2, ani: 2 };
-const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'note2', 'chA', 'chB', 'djs', 'dja', 'oo', 'tc', 'dkr', 'dkb', 'hj', 'ani'];
+const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, djs: 25, dja: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, dkb: 30, note2: 15, dkr: 40 };
+const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, djs: 1, dja: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, note2: 0, hj4b: 2, hjd: 0, ani: 2 };
+const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'note2', 'chA', 'chB', 'djs', 'dja', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
