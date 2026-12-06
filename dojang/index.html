@@ -149,7 +149,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j' };
-const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', djs: '독해력자신감 기술', dja: '독해력자신감 적용', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', dkb: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', dkb: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { oo: '학습기', tc: '1강', dkr: '문풀 → 강의', dkb: '힐링 시간', hjd: '새 낱말 추측', ani: '가볍게' };
 const FAR = '2027-08-31';
@@ -253,7 +253,7 @@ function pWeek(s, comp, rw, T) {
   /* 앞으로의 칸은 '오늘 할 일은 다 한다'고 치고 계산 (오늘 칸 자체는 실제 동그라미 그대로) */
   const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: addD(T, -1) });
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
-  const rowOf = id => ({ chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', djs: 'dj', dja: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
+  const rowOf = id => ({ chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
   const order = ['note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
   const rows = [], seen = {};

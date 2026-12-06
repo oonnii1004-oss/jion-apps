@@ -38,8 +38,7 @@ const ITEMS = {
   w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-11' },
   w44: { id: 'w44', name: '원리셈 4-4 소수', unit: 'Day', total: 28, base: 0, target: '2027-02-28' },
   rd: { id: 'rd', name: '빨강도형 D2', unit: '쪽', total: 95, base: 17, target: '2027-01-17', step: 4, sub: '하루 4쪽 · 학기엔 주말, 방학엔 매일' },
-  djs: { id: 'djs', name: '독해력자신감3 독해기술', unit: '회', total: 6, base: 2, target: '2026-12-11' },
-  dja: { id: 'dja', name: '독해력자신감3 독해적용', unit: '회', total: 30, base: 0, target: '2027-01-13' },
+  dj3: { id: 'dj3', name: '독해력자신감3', unit: '회', total: 36, base: 2, target: '2027-01-13', sub: '독해기술 6회 + 독해적용 30회 · 기술 3회부터' },
   hk: { id: 'hk', name: '한능검 큰별쌤 22강', unit: '강', total: 22, base: 0, target: '2027-02-05', sub: '강의 듣고 → 당일 확인학습 · 채점·고치기' },
   ch2: { id: 'ch2', name: '추비독 2권', unit: '회차', total: 13, base: 5, target: null, sub: '6회차부터 · 강의 전 이틀에 숙제 나눠 풀기' },
   hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-02-09', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
@@ -56,7 +55,7 @@ const LINES = [
     amt: (k, it) => { if (k < START) return 0; const n = isVac(k) ? (isWE(k) ? 1 : 2) : 1; return it.unit === '쪽' ? n * 3 : n; } },
   { id: 'geo', name: '도형 · 빨강도형', tag: '도형', items: ['rd'],
     amt: k => k < START ? 0 : (isVac(k) || isWE(k)) ? 4 : 0 },
-  { id: 'dj', name: '독해 · 독해력자신감3', tag: '독해', items: ['djs', 'dja'],
+  { id: 'dj', name: '독해 · 독해력자신감3', tag: '독해', items: ['dj3'],
     amt: k => k < START ? 0 : isVac(k) ? (isWE(k) ? (dow(k) === 6 ? 1 : 0) : 2) : ([1, 2, 4, 5, 6].includes(dow(k)) ? 1 : 0) },   /* 학기: 단꿈독해 수요일이라 월·화·목·금·토 아침 */
   { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'],
     amt: k => k >= HK_START && isWD(k) ? 1 : 0 },
@@ -193,6 +192,8 @@ function tasksFor(s, k, comp) {
     if (line.id === 'hk') { sub = HK_TITLE[x.from] || ''; what = `${x.from}강`; }
     if (line.id === 'chubi') { what = `${SHORT_ITEM[x.id]} ${x.from}회차`; sub = '40분 수업 → 쉬고 → 이어서'; }
     if (line.id === 'math') sub = '강의 듣고 앱 문제까지';
+    if (line.id === 'dj') { const L = n => n <= 6 ? ['기술', n] : ['적용', n - 6], a = L(x.from), b = L(x.to);
+      what = x.from === x.to ? `${a[0]} ${a[1]}회` : a[0] === b[0] ? `${a[0]} ${a[1]}~${b[1]}회` : `${a[0]} ${a[1]}회 · ${b[0]} ${b[1]}회`; }
     if (line.id === 'hanja') { what = HJ_TITLE[x.from] || `${x.from}번`; sub = /정리/.test(what) ? '정리 2쪽' : /맛보기/.test(what) ? '한 권 마지막!' : '하루 4쪽'; }
     out.push({ id: x.id, name: it.name, what, sub, tag: line.tag, amt: x.amt, checked: c[x.id] != null });
   });
@@ -215,9 +216,9 @@ function tasksFor(s, k, comp) {
 }
 
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
-const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, djs: 25, dja: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, dkb: 30, dkr: 40 };
-const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, djs: 1, dja: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2 };
-const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'djs', 'dja', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
+const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, dj3: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, dkb: 30, dkr: 40 };
+const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, dj3: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2 };
+const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
@@ -225,7 +226,7 @@ function dayLayout(s, k, comp) {
   if (!isVac(k)) {
     /* 학기 평일: 아침(7:20) = 독해력자신감, 수요일만 원리셈 / 단꿈수학 강의 = 방과후 / 나머지는 저녁 */
     if (isWE(k)) return tasks.map(t => ({ t }));
-    const calc = ['w42', 'c4', 'w43', 'w44'], am = t => ['djs', 'dja'].includes(t.id) || (dow(k) === 3 && calc.includes(t.id));
+    const calc = ['w42', 'c4', 'w43', 'w44'], am = t => t.id === 'dj3' || (dow(k) === 3 && calc.includes(t.id));
     /* 하교 후(잠깐 쉬고 바로): 월·금 단꿈수학 강의, 화요일 단꿈노트 */
     const pm = t => ['dg42', 'dg51'].includes(t.id) || (dow(k) === 2 && t.id === 'note');
     return tasks.filter(am).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).map(t => ({ t, time: '저녁' })));
@@ -234,13 +235,13 @@ function dayLayout(s, k, comp) {
   const slotOf = t => we ? (t.id === 'dkb' ? 1 : 0) : SLOT[t.id] != null ? SLOT[t.id] : 1;
   const g = [[], [], []]; tasks.forEach(t => g[slotOf(t)].push(t));
   /* 킥복싱 날: 오후가 15:20을 넘기면 넘치는 칸은 저녁으로 */
-  if (kick) { let m = 13 * 60; const keep = []; g[1].forEach(t => { const d = (DUR[t.id] || 20) * (t.id === 'dja' || t.id === 'djs' ? t.amt : 1); if (m + d <= 15 * 60 + 20) { keep.push(t); m += d; } else g[2].push(t); }); g[1] = keep; }
+  if (kick) { let m = 13 * 60; const keep = []; g[1].forEach(t => { const d = (DUR[t.id] || 20) * (t.id === 'dj3' ? t.amt : 1); if (m + d <= 15 * 60 + 20) { keep.push(t); m += d; } else g[2].push(t); }); g[1] = keep; }
   const out = [], start = [9 * 60, 13 * 60, 18 * 60 + 30];
   g.forEach((arr, i) => {
     if (i === 1 && arr.length && g[0].length) out.push({ info: '점심' });
     if (i === 2 && arr.length) out.push({ info: kick ? '15:20 킥복싱 · 저녁' : '저녁' });
     let m = start[i];
-    arr.forEach(t => { out.push({ t, time: we && i === 1 ? '오후' : hhmm(m) }); m += (DUR[t.id] || 20) * (t.id === 'dja' || t.id === 'djs' ? t.amt : 1); });
+    arr.forEach(t => { out.push({ t, time: we && i === 1 ? '오후' : hhmm(m) }); m += (DUR[t.id] || 20) * (t.id === 'dj3' ? t.amt : 1); });
   });
   if (kick && !g[2].length) out.push({ info: '15:20 킥복싱' });
   return out;
