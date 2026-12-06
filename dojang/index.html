@@ -108,6 +108,30 @@ table.wk{width:100%;border-collapse:collapse;table-layout:fixed;min-width:640px}
 .num small{font-size:14px}
 .num.s1{background:var(--goldbg);border-color:var(--gold);color:#8A6A00}.num.s2{background:var(--redbg);border-color:var(--red);color:var(--red)}.num.s3{background:var(--fbg);border-color:var(--ftx);color:var(--ftx)}
 .legend{font-size:14px;color:var(--soft);margin:10px 2px}
+.fl{overflow-x:auto;margin:4px -4px 0;padding:0 4px 24px}
+.flg{position:relative;min-width:880px;display:grid;grid-template-columns:118px minmax(0,1fr);row-gap:8px}
+.flg .rl{font:400 15px Jua,sans-serif;color:var(--soft);display:flex;align-items:center;min-height:40px;line-height:1.2}
+.flg .tr{position:relative;min-height:40px}
+.flg .mo,.flg .tr{z-index:1}
+.flg .mo{position:relative;height:26px;font:400 14px Jua,sans-serif;color:var(--soft)}
+.flg .mo span{position:absolute;top:2px;transform:translateX(4px);white-space:nowrap}
+.flg .mo span.y{color:var(--ink)}
+.flbg{position:absolute;top:0;bottom:0;pointer-events:none}
+.flbg.vac{background:#FFF5D6;border-radius:6px}
+.flbg.ml{border-left:1px dashed var(--line)}
+.flbg.now{border-left:2px solid var(--red)}
+.flbg.now b{position:absolute;bottom:-20px;transform:translateX(-50%);background:var(--card);padding:0 4px;font:400 12px Jua,sans-serif;color:var(--red);white-space:nowrap}
+.bar2{position:absolute;top:5px;height:30px;border-radius:8px;font:400 13px/30px Jua,sans-serif;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;z-index:2;border:1px solid transparent}
+.bar2.on{outline:3px solid var(--red);outline-offset:1px}
+.bar2.dn{opacity:.45}
+.bar2.open{-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent);mask-image:linear-gradient(90deg,#000 70%,transparent)}
+.bar2.plan{background:#fff !important;border:2px dashed currentColor}
+.flag{position:absolute;top:4px;font-size:22px;transform:translateX(-50%);z-index:2}
+.fltop .tr{min-height:28px}.fltop .rl{min-height:28px;font-size:13px}
+.ev{position:absolute;top:3px;font:400 13px Jua,sans-serif;white-space:nowrap;transform:translateX(-2px);padding:2px 8px;border-radius:8px;background:var(--bg);color:var(--soft);z-index:2}
+.fdet{margin:14px 0 0;background:var(--bg);border-radius:14px;padding:12px 16px;font-size:16px}
+.fdet b{font:400 18px Jua,sans-serif}
+.later{border:2px dashed var(--line);border-radius:10px;height:30px;margin-top:5px;font:400 13px/26px Jua,sans-serif;color:#A8A59C;padding:0 10px;position:absolute;z-index:1}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .box{border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .box h4{font:400 17px Jua,sans-serif;margin:0 0 6px}
@@ -144,15 +168,16 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612062333"></script>
+<script src="core.js?v=2612062350"></script>
 <script>
 const $ = s => document.querySelector(s);
-const PAGES = ['오늘', '이번 주', '완결 지도', '회독', '소원'];
+const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j' };
 const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', dkb: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { oo: '학습기', tc: '1강', dkr: '문풀 → 강의', dkb: '힐링 시간', hjd: '새 낱말 추측', ani: '가볍게' };
-const FAR = '2027-08-31';
+const FAR = '2027-12-31';
+let flSel = null;
 let page = 0, rvItem = 'dg42', rvCh = null, rvMax = {}, wkOff = 0, rate = {};
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2400); }
 
@@ -171,7 +196,7 @@ function render() {
   banner(s, comp, rw, T);
   $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
   $('#prev').classList.toggle('off', page === 0); $('#next').classList.toggle('off', page === PAGES.length - 1);
-  [pToday, pWeek, pMap, pReview, pWish][page](s, comp, rw, T, proj);
+  [pToday, pWeek, pMap, pFlow, pReview, pWish][page](s, comp, rw, T, proj);
   genieCheck(s);
 }
 
@@ -301,7 +326,8 @@ function pMap(s, comp, rw, T, proj) {
     h += `<div class="ln">${line.name}</div>`;
     const cur = line.items.find(id => !comp.done[id]);
     const pr = rate[line.id] ? compute(s, FAR, { assumeAfter: T, rate: { [line.id]: rate[line.id] } }) : null;
-    line.items.forEach(id => {
+    const sp0 = spans(proj);
+    line.items.filter(id => T >= VAC_START || !sp0[id] || sp0[id].s < VAC_START).forEach(id => {
       const it = ITEMS[id], p = comp.prog[id], dn = comp.done[id] && comp.done[id] !== '시작 전' ? comp.done[id] : null;
       const pct = it.total ? Math.min(100, Math.round(p / it.total * 100)) : 0;
       const st = dn ? '' : id === cur ? '<span class="pill now">진행 중</span>' : '<span class="pill">대기</span>';
@@ -331,6 +357,62 @@ function pMap(s, comp, rw, T, proj) {
 }
 
 /* ④ 회독 기록 */
+/* 책마다 계획상 시작일·끝나는 날 (proj = 오늘 뒤로는 계획대로 했다고 가정한 계산) */
+function spans(proj) {
+  const o = {};
+  Object.keys(proj.plan).sort().forEach(k => Object.values(proj.plan[k].line).forEach(x => { if (!o[x.id]) o[x.id] = { s: k, e: k }; o[x.id].e = k; }));
+  Object.keys(o).forEach(id => { const d = proj.done[id]; if (d && d !== '시작 전') o[id].e = d; o[id].fin = !!(d && d !== '시작 전'); });
+  return o;
+}
+
+/* ④ 전체 흐름: 한 해 동안 책이 어떻게 이어지는지 (막대는 지오 속도에 맞춰 늘었다 줄었다) */
+const FL0 = '2026-12-01', FL1 = '2027-12-31';
+const FLROW = [
+  { nm: '수학 강의', line: 'math', c: 't-m' }, { nm: '연산', line: 'calc', c: 't-c' }, { nm: '도형', line: 'geo', c: 't-c' },
+  { nm: '독해', line: 'dj', c: 't-f' }, { nm: '추비독', line: 'chubi', c: 't-f' }, { nm: '한국사', line: 'hk', c: 't-h' }, { nm: '한자', line: 'hanja', c: 't-j' },
+];
+const FLSHORT = { dg42: '4-2', dg51: '5-1 →', w42: '4-2', c4: 'C4', w43: '4-3', w44: '4-4', rd: 'D2', dj3: '자신감3', hk: '강의', ch2: '2권', ch3: '3권', hj4b: '4B', gc: '기출 1-2-7' };
+const HK_EXAM = '2027-05-23';
+function pFlow(s, comp, rw, T, proj) {
+  const sp = spans(proj), N = diffD(FL0, FL1) + 1, X = k => (Math.max(0, Math.min(N, diffD(FL0, k))) / N * 100).toFixed(2) + '%';
+  const W = (a, b) => (Math.max(0.6, (diffD(a, b) + 1) / N * 100)).toFixed(2) + '%';
+  /* 기출: 강의 끝난 다음 날부터 시험까지 (2월 첫 기출부터) */
+  const hkE = sp.hk ? sp.hk.e : null, gcS = hkE ? addD(hkE, 1) : null;
+  const info = {};
+  let bg = `<div class="flbg vac" style="left:${X(VAC_START)};width:${W(VAC_START, VAC_END)}"></div>`;
+  for (let m = 0; m < 13; m++) { const d = new Date(2026, 11 + m, 1), k = dkey(d); bg += `<div class="flbg ml" style="left:${X(k)}"></div>`; }
+  const nowL = T >= FL0 && T <= FL1 ? `<div class="flbg now" style="left:${X(T)}"><b>오늘</b></div>` : '';
+  let mo = '';
+  for (let m = 0; m < 13; m++) { const d = new Date(2026, 11 + m, 1), k = dkey(d); mo += `<span class="${d.getMonth() === 0 ? 'y' : ''}" style="left:${X(k)}">${d.getMonth() === 0 ? "'27 " : ''}${d.getMonth() + 1}월</span>`; }
+  let rows = `<div class="rl"></div><div class="mo">${mo}</div>`;
+  rows += `<div class="rl fltop">큰 일정</div><div class="tr fltop"><span class="ev" style="left:${X(VAC_START)}">❄️ 겨울방학</span><span class="ev" style="left:${X('2027-03-02')}">🏫 5학년</span><span class="ev" style="left:${X(HK_EXAM)}">🏁 한능검</span></div>`;
+  FLROW.forEach(r => {
+    const line = LINES.find(l => l.id === r.line); let tr = '';
+    line.items.forEach(id => {
+      const x = sp[id]; if (!x) return; const it = ITEMS[id], open = !it.total && !x.fin && x.e >= addD(FL1, -7);
+      info[id] = { nm: it.name, s: x.s, e: x.e, fin: x.fin, open };
+      tr += `<button class="bar2 tag ${r.c} ${x.fin && x.e <= T ? 'dn' : ''} ${open ? 'open' : ''} ${flSel === id ? 'on' : ''}" data-f="${id}" style="left:${X(x.s)};width:${W(x.s, open ? FL1 : x.e)}">${x.fin && x.e <= T ? '📜 ' : ''}${FLSHORT[id] || ''}</button>`;
+    });
+    if (r.line === 'hk' && gcS) {
+      info.gc = { nm: '한능검 시대별 기출 (1-2-7 회독)', s: gcS, e: HK_EXAM, plan: true };
+      tr += `<button class="bar2 tag ${r.c} plan ${flSel === 'gc' ? 'on' : ''}" data-f="gc" style="left:${X(gcS)};width:${W(gcS, addD(HK_EXAM, -1))}">${FLSHORT.gc}</button><span class="flag" style="left:${X(HK_EXAM)}">🏁</span>`;
+    }
+    rows += `<div class="rl">${r.nm}</div><div class="tr">${tr}</div>`;
+  });
+  rows += `<div class="rl" style="color:#A8A59C">앞으로</div><div class="tr"><span class="later" style="left:${X('2027-03-02')};right:0">5학년 1학기·2학기 책은 정해지면 여기에 생겨요</span></div>`;
+  const nDone = Object.values(sp).filter(x => x.fin && x.e <= T).length;
+  let h = `<div class="ttl"><h2>전체 흐름 · 2027</h2><span>완결 증서 ${nDone}장 · 막대를 누르면 날짜가 보여요</span></div>`;
+  h += `<div class="fl"><div class="flg">${rows}<div style="position:absolute;left:118px;right:0;top:0;bottom:0;pointer-events:none;z-index:0">${bg}</div><div style="position:absolute;left:118px;right:0;top:0;bottom:0;pointer-events:none;z-index:4">${nowL}</div></div></div>`;
+  const d = flSel && info[flSel];
+  if (d) {
+    const left = d.fin ? '' : diffD(T, d.e);
+    h += `<div class="fdet"><b>${esc(d.nm)}</b><br>${d.plan ? '강의 끝나면 바로' : d.s <= T ? fmtMD(d.s) + '에 시작했어' : fmtMD(d.s) + ' 시작'} → ${d.open ? '끝나는 날은 책을 받으면 정해요' : d.plan ? fmtMD(d.e) + ' 시험 날까지' : d.fin && d.e <= T ? fmtMD(d.e) + ' 완결! 📜' : fmtMD(d.e) + ' 완결 예상' + (left > 0 ? ` (${left}일 남음)` : '')}</div>`;
+  }
+  h += `<p class="legend">노란 칸은 겨울방학, 빨간 줄은 오늘이에요. 막대는 계획대로 하면 끝나는 날까지 그려져요. 밀리면 길어지고, 앞서 가면 짧아져요. 점선 막대는 아직 시작 전인 큰 계획, 📜는 완결한 책이에요.</p>`;
+  $('#panel').innerHTML = h;
+  $('#panel').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { flSel = flSel === b.dataset.f ? null : b.dataset.f; render(); });
+}
+
 function pReview(s, comp, rw, T) {
   /* 아직 시작 안 한 책(5-1 등)은 숨김 — 첫 강의를 들으면(진도가 생기면) 나타남 */
   const notes = Object.values(ITEMS).filter(it => it.note && (comp.prog[it.id] > 0 || Object.keys((s.rv || {})[it.id] || {}).length || Object.keys((s.rvn || {})[it.id] || {}).length));
@@ -406,7 +488,7 @@ function genieCheck(s) {
     const o = document.createElement('div'); o.className = 'ov';
     o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">"완결 책이 ${rw0.C}권이나 돼!!<br>이건 못 참지! 소원권 하나 투척이요 ㅎㅎ 🎫"</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
     document.body.appendChild(o);
-    o.querySelector('button').onclick = () => { o.remove(); Sync.set('cfg/bonusSeen', rw0.bonus); genieShown = false; page = 4; render(); };
+    o.querySelector('button').onclick = () => { o.remove(); Sync.set('cfg/bonusSeen', rw0.bonus); genieShown = false; page = 5; render(); };
     return;
   }
   const w = Object.entries(s.wish).find(([, x]) => (x.st === 'ok' || x.st === 'redo') && !x.seen);
@@ -415,7 +497,7 @@ function genieCheck(s) {
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>엄마에게 소원 성취 증서를 보여 줘!"` : `"${esc(REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
   document.body.appendChild(o);
-  o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${id}/seen`, true); genieShown = false; if (!ok) { page = 4; render(); } };
+  o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${id}/seen`, true); genieShown = false; if (!ok) { page = 5; render(); } };
 }
 
 function go(d) { const n = page + d; if (n < 0 || n >= PAGES.length) return; page = n; if (page === 1) wkOff = 0; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
