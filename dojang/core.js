@@ -75,8 +75,8 @@ const FIXED = [
   { id: 'tc', name: '팀샬롯', tag: '영어', on: k => isVac(k) && isWD(k) },
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => false },   /* 2026-12 학기부터 쉼 (프리패스, 단꿈노트 습관이 먼저) — 3월에 다시 정함 */
   { id: 'dkb', name: '단꿈독서', tag: '독해', on: k => k >= START && dow(k) === 6 },
-  { id: 'hjd', name: '한자도감', tag: '한자', on: k => isVac(k) && isWE(k) },
-  { id: 'ani', name: '동물도감', tag: '매일', on: k => isVac(k) && isWD(k) },
+  { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && isWE(k) },   /* 토·일 (한자 문제집 없는 날) */
+  { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && isWD(k) },   /* 월~금 저녁 */
 ];
 
 /* ---------- 상태 ---------- */
