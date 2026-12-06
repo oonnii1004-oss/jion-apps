@@ -41,6 +41,9 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .t-h{background:#FAEEDA;color:#854F0B}.t-e{background:#FBEAF0;color:#993556}.t-j{background:#FAECE7;color:#993C1D}
 .tile .tm{font:400 14px Jua,sans-serif;color:var(--soft)}
 .tile .sb{font-size:14px;color:var(--soft);line-height:1.35}
+.tile .go{align-self:flex-start;margin-top:auto;font:400 14px Jua,sans-serif;padding:4px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--soft)}
+.tile .go.run{border-color:var(--red);color:var(--red);background:var(--redbg)}
+.tile .took{margin-top:auto;font:400 14px Jua,sans-serif;color:var(--soft)}
 .info{grid-column:1/-1;text-align:center;font:400 15px Jua,sans-serif;color:#A8A59C;padding:2px 0;display:flex;align-items:center;gap:10px}
 .info::before,.info::after{content:"";flex:1;height:1px;background:var(--line)}
 .wake{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:var(--card);border:2px dashed var(--gold);border-radius:16px;padding:12px 18px;margin:0 0 12px;text-align:left}
@@ -188,13 +191,22 @@ function pToday(s, comp, rw, T) {
     ${r.time ? `<span class="tm">${r.time}</span>` : ''}<span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
     <span class="nm">${esc(SHORT[t.id] || t.name)}</span>
     <span class="amt">${esc(t.what || FALLBACK[t.id] || '오늘 할 일')}</span>${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
+    ${timer(T, t)}
     ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
   h += `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
   $('#panel').innerHTML = h;
   bindWake(T);
+  $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
+    e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
+    if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
+    else { Sync.set(`days/${T}/t/${id}`, { s: Date.now() }); toast('시작! 다 하면 칸을 눌러 동그라미 ⏱'); }
+  });
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
+    const tx = (((Sync.state.days[T] || {}).t) || {})[id];
+    if (!on && tx && tx.s && !tx.e) Sync.set(`days/${T}/t/${id}/e`, Date.now());
+    if (on && tx && tx.e) Sync.set(`days/${T}/t/${id}/e`, null);
     Sync.set(`days/${T}/c/${id}`, on ? null : Number(b.dataset.a));
     if (on && gold(Sync.state, T)) { Sync.set(`days/${T}/done`, null); toast('동그라미를 풀어서 황금 도장도 잠깐 내려놨어'); }
   });
@@ -204,6 +216,15 @@ function pToday(s, comp, rw, T) {
     if (!ok) { toast('아직 동그라미 안 한 칸이 있어!'); return; }
     Sync.set(`days/${T}/done`, Date.now()); toast('황금 도장 쾅! 🌟');
   };
+}
+
+/* 칸 아래 시간 재기: ▶ 시작 → (진행 중 ⏱ n분째) → 동그라미 치면 '걸린 시간 n분' */
+function timer(T, t) {
+  const x = (((Sync.state.days[T] || {}).t) || {})[t.id];
+  if (x && x.s && x.e) return `<span class="took">⏱ ${Math.max(1, Math.round((x.e - x.s) / 60000))}분 걸렸어</span>`;
+  if (t.checked) return '';
+  if (x && x.s) return `<span class="go run" data-go="${t.id}" role="button">⏱ ${Math.max(0, Math.floor((Date.now() - x.s) / 60000))}분째 · 누르면 취소</span>`;
+  return `<span class="go" data-go="${t.id}" role="button">▶ 시작</span>`;
 }
 
 function bindWake(T) {
@@ -371,7 +392,7 @@ function genieCheck(s) {
 function go(d) { const n = page + d; if (n < 0 || n >= PAGES.length) return; page = n; if (page === 1) wkOff = 0; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 $('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
 $('#dots').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { page = Number(b.dataset.p); if (page === 1) wkOff = 0; render(); } };
-let lastDay = today(); setInterval(() => { if (today() !== lastDay) { lastDay = today(); render(); } }, 60000);
+let lastDay = today(); setInterval(() => { const run = page === 0 && document.querySelector('.go.run'); if (today() !== lastDay || run) { lastDay = today(); render(); } }, 60000);
 
 render();
 Sync.start(25000);

@@ -78,7 +78,7 @@ function pDays(s, comp, T) {
     k = addD(k, -1); if (k < START) break;
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
-      <div class="note">체크 ${n}/${tasks.length}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
+      <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
       <div class="note">${tasks.map(t => `${t.checked ? '✓' : '·'} ${esc(t.name)}${t.what ? ' ' + esc(t.what) : ''}`).join(' &nbsp;')}</div></div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
   }
@@ -131,7 +131,9 @@ function pStar(s, comp, T) {
 /* 4. 진도 보정 · 멘트 */
 function pProg(s, comp, T) {
   const adj = s.cfg.adj || {};
-  let h = `<div class="card"><div class="h2">진도 보정</div><div class="note">지오가 체크를 빠뜨려서 막대가 실제와 다를 때만 ± 로 맞춰요.</div>`;
+  const ts = timeStats(s), NM = id => (ITEMS[id] && ITEMS[id].name) || ((FIXED.find(f => f.id === id) || {}).name) || id;
+  let h = `<div class="card"><div class="h2">걸린 시간 (지오가 ▶ 시작을 누른 칸만)</div><div class="note">시행착오 기간 기록이에요. 방학 하루 분량을 정할 때 써요.</div>${Object.keys(ts).length ? Object.entries(ts).map(([id, a]) => { const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length); return `<div class="row"><div><b>${esc(NM(id))}</b><div class="note">${a.length}번 잰 기록: ${a.slice(-6).join('분, ')}분</div></div><b>평균 ${avg}분</b></div>`; }).join('') : '<div class="note" style="margin-top:6px">아직 잰 기록이 없어요.</div>'}</div>`;
+  h += `<div class="card"><div class="h2">진도 보정</div><div class="note">지오가 체크를 빠뜨려서 막대가 실제와 다를 때만 ± 로 맞춰요.</div>`;
   Object.values(ITEMS).forEach(it => {
     const p = comp.prog[it.id], pct = it.total ? Math.min(100, Math.round(p / it.total * 100)) : 0, dn = comp.done[it.id];
     h += `<div class="row"><div><b>${esc(it.name)}</b> ${dn && dn !== '시작 전' ? `<span class="tag r">완결 ${fmtMD(dn)}</span>` : ''}<div class="note">${p}${it.total ? ' / ' + it.total : ''} ${it.unit}${adj[it.id] ? ` (보정 ${adj[it.id] > 0 ? '+' : ''}${adj[it.id]})` : ''}${it.target ? ' · 목표 ' + fmtMD(it.target) : ''}</div>${it.total ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>

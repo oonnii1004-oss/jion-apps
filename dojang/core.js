@@ -146,7 +146,7 @@ function compute(s, upto, opt) {
   const prog = {}, done = {}, plan = {};
   Object.values(ITEMS).forEach(it => { prog[it.id] = itemBase(s, it); if (it.total && prog[it.id] >= it.total) done[it.id] = '시작 전'; });
   const curOf = line => line.items.find(id => !done[id]) || null;
-  /* 단꿈노트 1-2-7: 1회독 = 강의 다음 날(학기) / 다음 수학 강의 날 강의 앞(방학), 2회독 = 1회독 다음 날, 3회독 = 1회독 7일 뒤 */
+  /* 단꿈노트 1-2-7: 1회독 = 학기 목·토 / 방학 다음 수학 강의 날 강의 앞, 2회독 = 1회독 다음 날, 3회독 = 1회독 7일 뒤 */
   let lastLec = null; const n1day = {};
   for (let k = START; k <= upto; k = addD(k, 1)) {
     const day = s.days[k] || {}, c = day.c || {};
@@ -161,7 +161,8 @@ function compute(s, upto, opt) {
       if (a > 0) p.line[line.id] = { id, from: prog[id] + 1, to: prog[id] + a, amt: a };
     });
     const mt = p.line.math;
-    if (lastLec && (isVac(k) ? !!mt : true)) { n1day[k] = lastLec; lastLec = null; }
+    /* 1회독 날: 방학 = 다음 수학 강의 날(강의 앞) / 학기 = 목·토 (월 강의 → 목, 금 강의 → 토) */
+    if (lastLec && (isVac(k) ? !!mt : [4, 6].includes(dow(k)))) { n1day[k] = lastLec; lastLec = null; }
     const n1 = n1day[k] || null, n2 = n1day[addD(k, -1)] || null, n3 = n1day[addD(k, -7)] || null;
     if (n1 || n2 || n3) p.note = { n1, n2, n3 };
     const part = chubiPart(k), chId = curOf(LINES.find(l => l.id === 'chubi'));
@@ -260,6 +261,20 @@ function allMarks(s) {
   ids.forEach(id => { const chs = new Set(Object.keys((s.rv || {})[id] || {}).concat(Object.keys((s.rvn || {})[id] || {})));
     chs.forEach(ch => Object.entries(marksOf(s, id, ch)).forEach(([q, v]) => L.push({ id, ch: Number(ch), q: Number(q), v }))); });
   return L;
+}
+
+/* ---------- 걸린 시간 (시행착오 기간) : days/<날짜>/t/<칸> = { s: 시작, e: 끝 } ---------- */
+function timeStats(s, since) {
+  const out = {};
+  Object.entries(s.days || {}).forEach(([k, d]) => {
+    if (since && k < since) return;
+    Object.entries((d && d.t) || {}).forEach(([id, x]) => {
+      if (!x || !x.s || !x.e || x.e <= x.s) return;
+      const m = Math.round((x.e - x.s) / 60000); if (m < 1 || m > 240) return;
+      (out[id] = out[id] || []).push(m);
+    });
+  });
+  return out;
 }
 
 /* 황금 도장: 지오가 '다 했어요'를 누른 날 (엄마가 리모컨에서 취소하면 done이 지워지고 cx에 취소 기록만 남음) */
