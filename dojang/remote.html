@@ -107,11 +107,10 @@ function pWish(s, comp, T) {
 
 /* 3. ☆ 문제 목록 → 문제 생성기로 복사 */
 function pStar(s, comp, T) {
-  const L = [];
-  Object.entries(s.rv).forEach(([iid, chs]) => Object.entries(chs || {}).forEach(([ch, qs]) => Object.entries(qs || {}).forEach(([q, v]) => { if (v === 1 || v === 2) L.push({ key: `${iid}|${ch}|${q}`, name: ITEMS[iid] ? ITEMS[iid].name : iid, ch, q, v }); })));
+  const L = allMarks(s).filter(x => x.v % 2 === 1).map(x => ({ key: `${x.id}|${x.ch}|${x.q}`, name: ITEMS[x.id] ? ITEMS[x.id].name : x.id, ch: x.ch, q: x.q, v: (x.v + 1) / 2 }));
   L.sort((a, b) => b.v - a.v || a.name.localeCompare(b.name) || a.ch - b.ch || a.q - b.q);
   let h = `<div class="card"><div class="h2">☆ 문제 목록</div><div class="note">문제를 고르고 '복사'를 누른 뒤, 엄마 폰의 ☆ 문제 생성기에 붙여넣으면 문제지와 정답지를 만들어요.</div></div>`;
-  h += `<div class="card">${L.length ? L.map(x => `<label class="chk"><input type="checkbox" value="${x.key}" ${x.v === 2 ? 'checked' : ''}> ${esc(x.name)} · ${x.ch}차시 ${x.q}번 <span class="tag ${x.v === 2 ? 'r' : 'g'}">${x.v === 2 ? '☆☆' : '☆'}</span></label>`).join('') : '<div class="note">아직 ☆ 문제가 없어요.</div>'}</div>`;
+  h += `<div class="card">${L.length ? L.map(x => `<label class="chk"><input type="checkbox" value="${x.key}" ${x.v >= 2 ? 'checked' : ''}> ${esc(x.name)} · ${x.ch}차시 ${x.q}번 <span class="tag ${x.v >= 2 ? 'r' : 'g'}">${'☆'.repeat(x.v)}</span></label>`).join('') : '<div class="note">아직 ☆ 문제가 없어요.</div>'}</div>`;
   if (L.length) h += `<div class="card"><div class="h2">어떤 문제로</div><div class="opt">${[['same', '같은 유형 (숫자만 바꿔서)'], ['similar', '비슷한 유형 (조건 바꿔서)'], ['ext', '확장 (한 단계 어렵게)']].map(([v, t], i) => `<label><input type="radio" name="md" value="${v}" ${i === 0 ? 'checked' : ''}>${t}</label>`).join('')}</div>
   <div class="h2" style="margin-top:8px">몇 문제씩</div><div class="opt">${[2, 3, 5].map((n, i) => `<label><input type="radio" name="cnt" value="${n}" ${i === 1 ? 'checked' : ''}>${n}문제</label>`).join('')}</div>
   <div class="err" id="se"></div><button class="b ink" id="copy" style="width:100%">📋 생성기용으로 복사</button><textarea id="out" readonly style="margin-top:8px;display:none"></textarea></div>`;
@@ -123,7 +122,7 @@ function pStar(s, comp, T) {
     if (!sel.length) { $('#se').textContent = '문제를 하나 이상 골라 주세요'; return; }
     const md = $('input[name=md]:checked').value, cnt = $('input[name=cnt]:checked').value;
     const ML = { same: '같은 유형 (숫자만 바꿔서)', similar: '비슷한 유형 (조건 바꿔서)', ext: '확장 (한 단계 어렵게)' };
-    const txt = `[도장깨자 ☆문제]\n대상: 지오 (초등 4학년)\n방식: ${ML[md]}\n문제 수: 문제마다 ${cnt}문제\n문제지와 정답지를 따로 나눠 주세요.\n` + sel.map(x => `- ${x.name} · ${x.ch}차시 ${x.q}번 (${x.v === 2 ? '☆☆' : '☆'})`).join('\n');
+    const txt = `[도장깨자 ☆문제]\n대상: 지오 (초등 4학년)\n방식: ${ML[md]}\n문제 수: 문제마다 ${cnt}문제\n문제지와 정답지를 따로 나눠 주세요.\n` + sel.map(x => `- ${x.name} · ${x.ch}차시 ${x.q}번 (${'☆'.repeat(x.v)}, 아직 ○ 없음)`).join('\n');
     const o = $('#out'); o.value = txt; o.style.display = 'block';
     try { await navigator.clipboard.writeText(txt); toast('복사했어요. 생성기에 붙여넣어 주세요'); } catch (e) { o.select(); toast('아래 글을 길게 눌러 복사해 주세요'); }
   };

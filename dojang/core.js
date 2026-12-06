@@ -68,21 +68,20 @@ const LINES = [
 /* 추비독 숙제: 강의 직전 이틀에 나눠서 — 월·목 앞부분, 화·금 뒷부분 (강의는 수·토) */
 const chubiPart = k => k >= CHUBI_START && k <= CHUBI_END ? ({ 1: 'A', 4: 'A', 2: 'B', 5: 'B' })[dow(k)] || null : null;
 const FIXED = [
-  { id: 'note', name: '단꿈노트 1회독', tag: '수학', on: (k, ctx) => !!ctx.note },
+  { id: 'note', name: '단꿈노트', tag: '수학', on: (k, ctx) => !!ctx.note },
   { id: 'chA', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwA },
   { id: 'chB', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwB },
   { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) },
   { id: 'tc', name: '팀샬롯', tag: '영어', on: k => isVac(k) && isWD(k) },
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => k >= START && dow(k) === 2 && !isVac(k) },
   { id: 'dkb', name: '단꿈독서', tag: '독해', on: k => k >= START && dow(k) === (isVac(k) ? 6 : 3) },
-  { id: 'note2', name: '단꿈노트 ☆ 다시', tag: '수학', on: k => k >= START && dow(k) === 6 },
   { id: 'hjd', name: '한자도감', tag: '한자', on: k => isVac(k) && isWE(k) },
   { id: 'ani', name: '동물도감', tag: '매일', on: k => isVac(k) && isWD(k) },
 ];
 
 /* ---------- 상태 ---------- */
-const freshState = () => ({ days: {}, rv: {}, wish: {}, cfg: {} });
-function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
+const freshState = () => ({ days: {}, rv: {}, rvn: {}, wish: {}, cfg: {} });
+function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
 
 /* 경로 쓰기: 상태 객체에 op 적용 (낙관적 반영) */
 function applyOp(s, op) {
@@ -147,7 +146,8 @@ function compute(s, upto, opt) {
   const prog = {}, done = {}, plan = {};
   Object.values(ITEMS).forEach(it => { prog[it.id] = itemBase(s, it); if (it.total && prog[it.id] >= it.total) done[it.id] = '시작 전'; });
   const curOf = line => line.items.find(id => !done[id]) || null;
-  let lastLec = null;   // 단꿈노트: 지난 수학 강의 차시 → 다음 수학 강의 날 그 강의 앞에서 1회독
+  /* 단꿈노트 1-2-7: 1회독 = 강의 다음 날(학기) / 다음 수학 강의 날 강의 앞(방학), 2회독 = 1회독 다음 날, 3회독 = 1회독 7일 뒤 */
+  let lastLec = null; const n1day = {};
   for (let k = START; k <= upto; k = addD(k, 1)) {
     const day = s.days[k] || {}, c = day.c || {};
     const p = { line: {}, fixed: [] };
@@ -161,7 +161,9 @@ function compute(s, upto, opt) {
       if (a > 0) p.line[line.id] = { id, from: prog[id] + 1, to: prog[id] + a, amt: a };
     });
     const mt = p.line.math;
-    if (mt && lastLec) { p.note = lastLec; lastLec = null; }
+    if (lastLec && (isVac(k) ? !!mt : true)) { n1day[k] = lastLec; lastLec = null; }
+    const n1 = n1day[k] || null, n2 = n1day[addD(k, -1)] || null, n3 = n1day[addD(k, -7)] || null;
+    if (n1 || n2 || n3) p.note = { n1, n2, n3 };
     const part = chubiPart(k), chId = curOf(LINES.find(l => l.id === 'chubi'));
     if (part && chId) p.hw = { id: chId, n: prog[chId] + 1, part };
     const ctx = { note: p.note, hwA: p.hw && part === 'A', hwB: p.hw && part === 'B' };
@@ -195,9 +197,16 @@ function tasksFor(s, k, comp) {
   });
   p.fixed.forEach(fid => {
     const f = FIXED.find(z => z.id === fid); let what = '', sub = '';
-    if (fid === 'note' && p.note) { what = `${SHORT_ITEM[p.note.id]} ${p.note.ch}차시`; sub = '지난 강의 문제 · 채점 후 ☆ 표시'; }
+    if (fid === 'note' && p.note) {
+      const { n1, n2, n3 } = p.note, nm = x => `${SHORT_ITEM[x.id]} ${x.ch}차시`, cnt = x => starCount(s, x.id, x.ch);
+      const star = x => k <= today() ? ` ☆${cnt(x)}개` : ' ☆';
+      const pre = [n3 && `3회독 ${nm(n3)}${star(n3)}`, n2 && `2회독 ${nm(n2)}${star(n2)}`].filter(Boolean);
+      if (n1) { what = `1회독 ${nm(n1)}`; sub = pre.length ? '먼저 ' + pre.join(' → ') : '모르면 ☆'; }
+      else { what = pre.join(' · '); sub = n3 ? '알면 ○, 또 틀리면 ☆ 하나 더' : '알면 ☆에 ○, 또 틀리면 ☆☆'; }
+      const all = [n3, n2].filter(Boolean);
+      if (!n1 && k <= today() && all.every(x => cnt(x) === 0)) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
+    }
     if ((fid === 'chA' || fid === 'chB') && p.hw) { what = `${SHORT_ITEM[p.hw.id]} ${p.hw.n}회차 ${fid === 'chA' ? '앞부분' : '뒷부분'}`; sub = '풀기 → 채점 → 고치기'; }
-    if (fid === 'note2') { what = '이번 주 ☆'; sub = '또 틀리면 ☆☆'; }
     if (fid === 'oo') sub = '수학 빼고';
     out.push({ id: fid, name: f.name, what, sub, tag: f.tag, amt: 1, checked: c[fid] != null });
   });
@@ -205,9 +214,9 @@ function tasksFor(s, k, comp) {
 }
 
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
-const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, djs: 25, dja: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, dkb: 30, note2: 15, dkr: 40 };
-const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, djs: 1, dja: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, note2: 0, hj4b: 2, hjd: 0, ani: 2 };
-const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'note2', 'chA', 'chB', 'djs', 'dja', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
+const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, djs: 25, dja: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, dkb: 30, dkr: 40 };
+const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, djs: 1, dja: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2 };
+const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'djs', 'dja', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
@@ -227,6 +236,30 @@ function dayLayout(s, k, comp) {
   });
   if (kick && !g[2].length) out.push({ info: '15:20 킥복싱' });
   return out;
+}
+
+/* ---------- 회독 표시 (단꿈노트) ----------
+   한 문제에 표시가 쌓인다: ☆(1) → ☆○(2) → ☆☆(3) → ☆☆○(4) → ☆☆☆(5) → ☆☆☆○(6)
+   별 개수 = 틀린 횟수, ○ = 결국 맞힘. 새 기록은 rvn에, 예전 rv(1 ☆ / 2 ☆☆ / 3 ✓)는 읽을 때만 바꿔 본다. */
+const MARK = ['', '☆', '☆○', '☆☆', '☆☆○', '☆☆☆', '☆☆☆○'];
+const OLD2NEW = { 1: 1, 2: 3, 3: 2 };
+function markOf(s, id, ch, q) {
+  const n = (((s.rvn || {})[id] || {})[ch] || {})[q];
+  if (n != null) return Number(n) || 0;
+  const o = (((s.rv || {})[id] || {})[ch] || {})[q];
+  return o ? (OLD2NEW[o] || 0) : 0;
+}
+function marksOf(s, id, ch) {
+  const out = {}, a = ((s.rv || {})[id] || {})[ch] || {}, b = ((s.rvn || {})[id] || {})[ch] || {};
+  Object.keys(a).concat(Object.keys(b)).forEach(q => { const v = markOf(s, id, ch, q); if (v) out[q] = v; });
+  return out;
+}
+const starCount = (s, id, ch) => Object.keys(marksOf(s, id, ch)).length;
+function allMarks(s) {
+  const L = [], ids = new Set(Object.keys(s.rv || {}).concat(Object.keys(s.rvn || {})));
+  ids.forEach(id => { const chs = new Set(Object.keys((s.rv || {})[id] || {}).concat(Object.keys((s.rvn || {})[id] || {})));
+    chs.forEach(ch => Object.entries(marksOf(s, id, ch)).forEach(([q, v]) => L.push({ id, ch: Number(ch), q: Number(q), v }))); });
+  return L;
 }
 
 /* 황금 도장: 지오가 '다 했어요'를 누른 날 (엄마가 리모컨에서 취소하면 done이 지워지고 cx에 취소 기록만 남음) */

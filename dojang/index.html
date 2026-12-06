@@ -139,7 +139,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j' };
-const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', djs: '독해력자신감 기술', dja: '독해력자신감 적용', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', note2: '단꿈노트 ☆ 다시', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', dkb: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', djs: '독해력자신감 기술', dja: '독해력자신감 적용', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', dkb: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { oo: '학습기', tc: '1강', dkr: '문풀 → 강의', dkb: '힐링 시간', hjd: '새 낱말 추측', ani: '가볍게' };
 const FAR = '2027-08-31';
@@ -221,7 +221,7 @@ function pWeek(s, comp, rw, T) {
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', djs: 'dj', dja: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
-  const order = ['note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'dkb', 'note2', 'hj4b', 'hjd', 'ani'];
+  const order = ['note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
@@ -239,7 +239,7 @@ function pWeek(s, comp, rw, T) {
         if (!t) { h += `<td class="${cls}"></td>`; return; }
         let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2') : (FALLBACK[t.id] || '');
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
-        if (r.id === 'note' && t.what) short = t.what.split(' ')[1] || t.what;
+        if (r.id === 'note' && t.what) short = t.what.startsWith('1회독') ? (t.what.split(' ')[2] || t.what) : t.what.split(' ')[0];
         if (t.checked && k <= T) h += `<td class="${cls}"><span class="o" title="${esc(t.what)}"></span></td>`;
         else if (k < T) h += `<td class="${cls}"><span class="miss">${esc(short)}</span></td>`;
         else h += `<td class="${cls}"><span class="fut">${esc(short)}</span></td>`;
@@ -296,29 +296,28 @@ function pMap(s, comp, rw, T, proj) {
 function pReview(s, comp, rw, T) {
   const notes = Object.values(ITEMS).filter(it => it.note);
   const it = ITEMS[rvItem], prog = comp.prog[rvItem], maxCh = Math.max(1, it.total ? Math.min(prog, it.total) : prog);
-  const r = (s.rv[rvItem]) || {};
   if (rvCh == null || rvCh > maxCh) rvCh = Math.max(1, Math.min(maxCh, prog));
-  const cur = r[rvCh] || {};
-  const top = Math.max(20, ...Object.keys(cur).map(Number)), shown = Math.max(top, rvMax[rvItem + rvCh] || 20);
-  const st = v => v === 1 ? '☆' : v === 2 ? '☆☆' : v === 3 ? '✓' : '';
+  const cur = marksOf(s, rvItem, rvCh);
+  const shown = Math.max(20, ...Object.keys(cur).map(Number), rvMax[rvItem + rvCh] || 20);
   let h = `<div class="ttl"><h2>회독 기록</h2><span>단꿈노트</span></div>
   <div class="chips">${notes.map(x => `<button class="chip ${x.id === rvItem ? 'on' : ''}" data-it="${x.id}">${x.name}</button>`).join('')}</div>
-  <div class="chips">${Array.from({ length: maxCh }, (_, i) => i + 1).map(n => { const has = Object.values(r[n] || {}).some(v => v === 1 || v === 2); return `<button class="chip ${n === rvCh ? 'on' : ''}" data-ch="${n}">${n}차시${has ? ' ☆' : ''}</button>`; }).join('')}</div>
-  <div class="nums">${Array.from({ length: shown }, (_, i) => i + 1).map(q => { const v = cur[q] || 0; return `<button class="num s${v}" data-q="${q}">${q}<small>${st(v)}</small></button>`; }).join('')}<button class="num" id="more" style="font-size:16px">+ 번호 더</button></div>
-  <p class="legend">틀린 번호를 누르면 ☆ → 2회독에서 또 틀리면 한 번 더 ☆☆ → 맞히면 한 번 더 ✓ → 한 번 더 누르면 지워져요</p>`;
+  <div class="chips">${Array.from({ length: maxCh }, (_, i) => i + 1).map(n => { const has = Object.values(marksOf(s, rvItem, n)).some(v => v % 2 === 1); return `<button class="chip ${n === rvCh ? 'on' : ''}" data-ch="${n}">${n}차시${has ? ' ☆' : ''}</button>`; }).join('')}</div>
+  <div class="nums">${Array.from({ length: shown }, (_, i) => i + 1).map(q => { const v = cur[q] || 0; return `<button class="num ${v ? (v % 2 ? 's1' : 's3') : ''} ${v >= 3 && v % 2 ? 's2' : ''}" data-q="${q}">${q}<small>${MARK[v]}</small></button>`; }).join('')}<button class="num" id="more" style="font-size:16px">+ 번호 더</button></div>
+  <div class="box" style="margin-top:12px"><h4>표시하는 법 (단꿈노트와 똑같이)</h4>
+  <div class="legend" style="margin:4px 0">1회독: 모르면 ☆ · 2회독(다음 날): 알면 ☆에 ○, 또 틀리면 ☆☆ · 3회독(일주일 뒤): 알면 ○, 또 틀리면 ☆ 하나 더<br>번호를 누를 때마다 ☆ → ☆○ → ☆☆ → ☆☆○ → ☆☆☆ → ☆☆☆○ 순서로 쌓여요. 잘못 눌렀으면 계속 눌러 처음으로.</div></div>`;
   const L1 = [], L2 = [];
-  Object.entries(s.rv).forEach(([iid, chs]) => Object.entries(chs || {}).forEach(([ch, qs]) => Object.entries(qs || {}).forEach(([q, v]) => {
-    const tag = `<span class="q">${esc(SHORT[iid] || iid)} · ${ch}차시 ${q}번</span>`;
-    if (v === 1) L1.push(tag); if (v === 2) L2.push(tag);
-  })));
-  h += `<div class="two"><div class="box"><h4>☆ 2회독 할 문제 · ${L1.length}개</h4>${L1.join('') || '<span class="legend">아직 없어요</span>'}<div class="legend">단원이 끝나면 다시 풀어요</div></div>
-  <div class="box"><h4>☆☆ 3회독 할 문제 · ${L2.length}개</h4>${L2.join('') || '<span class="legend">아직 없어요</span>'}<div class="legend">2월 정리 주간에 다시 풀어요</div></div></div>`;
+  allMarks(s).forEach(x => {
+    const tag = `<span class="q">${esc(SHORT[x.id] || x.id)} · ${x.ch}차시 ${x.q}번 ${MARK[x.v]}</span>`;
+    if (x.v % 2 === 1) L1.push(tag); else L2.push(tag);
+  });
+  h += `<div class="two"><div class="box"><h4>아직 ○ 없는 문제 · ${L1.length}개</h4>${L1.join('') || '<span class="legend">없어요!</span>'}<div class="legend">다음 회독 날 다시 풀어요</div></div>
+  <div class="box"><h4>○ 받은 문제 · ${L2.length}개</h4>${L2.join('') || '<span class="legend">아직 없어요</span>'}<div class="legend">다시 풀어서 맞힌 문제예요</div></div></div>`;
   $('#panel').innerHTML = h;
   $('#panel').querySelectorAll('[data-it]').forEach(b => b.onclick = () => { rvItem = b.dataset.it; rvCh = null; render(); });
   $('#panel').querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { rvCh = Number(b.dataset.ch); render(); });
   $('#panel').querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
-    const q = b.dataset.q, v = ((Sync.state.rv[rvItem] || {})[rvCh] || {})[q] || 0, nv = (v + 1) % 4;
-    Sync.set(`rv/${rvItem}/${rvCh}/${q}`, nv ? nv : null);
+    const q = b.dataset.q, v = markOf(Sync.state, rvItem, rvCh, q), nv = (v + 1) % 7;
+    Sync.set(`rvn/${rvItem}/${rvCh}/${q}`, nv);
   });
   $('#more').onclick = () => { rvMax[rvItem + rvCh] = shown + 5; render(); };
 }
