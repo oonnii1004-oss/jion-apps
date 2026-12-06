@@ -128,7 +128,8 @@ const Sync={code:'',ok:null,loaded:false,
     showSync();if(!openModal)render()},
   start(){this.pull();setInterval(()=>this.pull(),30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.pull()});window.addEventListener('online',()=>this.pull())}};
 function showSync(){const el=document.getElementById('sync');if(!el)return;const n=Sync.out().length;
-  el.textContent=!Sync.code?'처음 받은 연결 링크로 한 번 열어 주세요':Sync.ok===false?`인터넷 연결을 확인해 주세요 · 기록은 이 기기에 안전하게 보관 중${n?` (${n}개 대기)`:''}`:Sync.ok?'기록 저장됨 ✓':'불러오는 중…';
+  if(!parent){el.textContent='';return}  /* 아이 화면엔 저장 안내를 보이지 않음 — 부모님 모드에서만 */
+  el.textContent=!Sync.code?'처음 받은 연결 링크로 한 번 열어 주세요':Sync.ok===false?`아직 서버에 못 올림 · 기록은 이 기기에 보관 중${n?` (${n}개 대기)`:''}`:Sync.ok?'기록 저장됨 ✓':'불러오는 중…';
   el.style.color=Sync.ok===false||!Sync.code?'#e0473a':''}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -250,6 +251,7 @@ function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   $('#app').innerHTML=tab==='dex'?dexView():tab==='plan'?planView():seriesView(tab);
   const p=pending().length;$('#say').textContent=p?`스티커 ${p}장이 기다리고 있어! 🎁`:SAYS[new Date().getDate()%SAYS.length];
+  showSync();
   $('#pbtn').innerHTML=parent?'<span class="pmode">부모님 모드 켜짐</span> 끄기':'🔒 부모님 모드';
 }
 /* ---------- 시트 ---------- */
