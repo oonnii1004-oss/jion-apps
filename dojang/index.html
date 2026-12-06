@@ -238,7 +238,8 @@ function bindWake(T) {
 /* ② 이번 주 플래너: 요일 × 과목 */
 function pWeek(s, comp, rw, T) {
   const mon = addD(monOf(T), wkOff * 7), days = Array.from({ length: 7 }, (_, i) => addD(mon, i));
-  const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: T });
+  /* 앞으로의 칸은 '오늘 할 일은 다 한다'고 치고 계산 (오늘 칸 자체는 실제 동그라미 그대로) */
+  const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: addD(T, -1) });
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', djs: 'dj', dja: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
