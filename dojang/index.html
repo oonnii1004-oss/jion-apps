@@ -107,6 +107,11 @@ table.wk{width:100%;border-collapse:collapse;table-layout:fixed;min-width:640px}
 .num{min-height:64px;border-radius:14px;border:1px solid var(--line);background:#fff;font:400 22px Jua,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .num small{font-size:14px}
 .num.s1{background:var(--goldbg);border-color:var(--gold);color:#8A6A00}.num.s2{background:var(--redbg);border-color:var(--red);color:var(--red)}.num.s3{background:var(--fbg);border-color:var(--ftx);color:var(--ftx)}
+.guide{background:#FAEEDA;border-radius:16px;padding:12px 18px;margin:0 0 12px;color:#633806}
+.guide>b{font:400 17px Jua,sans-serif;color:#854F0B}
+.guide ol{margin:6px 0 0;padding-left:24px;font-size:17px;line-height:1.6}
+.guide p{margin:6px 0 0;font-size:15px}
+.guide.one{font:400 16px Jua,sans-serif}
 .legend{font-size:14px;color:var(--soft);margin:10px 2px}
 .fl{overflow-x:auto;margin:4px -4px 0;padding:0 4px 24px}
 .flg{position:relative;min-width:880px;display:grid;grid-template-columns:118px minmax(0,1fr);row-gap:8px}
@@ -168,7 +173,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612062350"></script>
+<script src="core.js?v=2612070510"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -220,13 +225,15 @@ function pToday(s, comp, rw, T) {
   /* 방학 첫날: 새로 열린 책 알려 주기 (한 번만) */
   if (T >= VAC_START && !(s.cfg || {}).vacOpenSeen) {
     const nb = LINES.filter(l => l.open === VAC_START).map(l => ITEMS[l.items[0]].name);
-    h += `<div class="cheer" style="background:var(--goldbg);color:#633806"><b style="color:#8A6A00">🎉 방학 도장이 열렸다!</b><p>새 책 ${nb.length}권: ${esc(nb.join(' · '))}</p><small style="color:#8A6A00">완결 지도 아래쪽에 생겼어. 하나씩 완결 도장 받아 보자!</small><button id="vacok" style="border-color:var(--gold);color:#8A6A00">좋아!</button></div>`;
+    const hkDone = (spans(compute(s, FAR, { assumeAfter: T })).hk || {}).e;
+    h += `<div class="cheer" style="background:var(--goldbg);color:#633806"><b style="color:#8A6A00">🎉 방학 도장이 열렸다!</b><p>새 책 ${nb.length}권: ${esc(nb.join(' · '))}</p><small style="color:#8A6A00">완결 지도 아래쪽에 생겼어. 하나씩 완결 도장 받아 보자!</small>${T < HK_START ? `<p style="font-size:17px;margin-top:8px">📘 내일부터 한능검 시작! 큰별쌤이랑 하루 1강씩 22강을 가면, ${hkDone ? fmtMD(hkDone) + '에 ' : ''}완결이야. 그다음엔 5/23 시험까지 기출로 달려!</p>` : ''}<button id="vacok" style="border-color:var(--gold);color:#8A6A00">좋아!</button></div>`;
   }
   /* 엄마의 응원: 처음 한 번만 안내, 그 뒤로는 하루 하나 */
   const ch = cheerOf(s, T), introNeed = !(s.cfg || {}).cheerSeen;
   h += `<div class="cheer">${introNeed ? '<div class="intro">💌 엄마가 시험 준비로 미리 쌓아 둔 응원 메시지를 보내 드립니다. 매일 하나씩 열어 봐!</div>' : ''}<b>💌 엄마의 응원</b><p>${esc(ch.text)}</p>${ch.mom ? '<small>✍️ 오늘 엄마가 직접 쓴 응원이야</small>' : ''}${introNeed ? '<button id="cheerok">알겠어!</button>' : ''}</div>`;
   if (ex) h += `<div class="rest">🌈 오늘은 쉬는 날이야. 푹 쉬고 와!</div>`;
   if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); bindCheer(); return; }
+  h += hkGuide(s, T, comp);
   h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''}" data-t="${t.id}" data-a="${t.amt}">
     ${r.time ? `<span class="tm">${r.time}</span>` : ''}<span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
     <span class="nm">${esc(SHORT[t.id] || t.name)}</span>
@@ -244,6 +251,7 @@ function pToday(s, comp, rw, T) {
   });
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
+    if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
     const tx = (((Sync.state.days[T] || {}).t) || {})[id];
     if (!on && tx && tx.s && !tx.e) Sync.set(`days/${T}/t/${id}/e`, Date.now());
     if (on && tx && tx.e) Sync.set(`days/${T}/t/${id}/e`, null);
@@ -256,6 +264,26 @@ function pToday(s, comp, rw, T) {
     if (!ok) { toast('아직 동그라미 안 한 칸이 있어!'); return; }
     Sync.set(`days/${T}/done`, Date.now()); toast('황금 도장 쾅! 🌟');
   };
+}
+
+/* 한능검 강의 안내: 1~5강 박스 전체 → 6~9강 한 줄 → 10강부터 칸만 (빼먹은 날만 박스 다시) */
+const hkLec = (comp, k) => { const x = comp.plan[k] && comp.plan[k].line.hk; return x ? x.from : 0; };
+function hkGuide(s, T, comp) {
+  const n = hkLec(comp, T); if (!n) return '';
+  const miss = !!(s.days[T] || {}).hkbox;
+  if (n <= 5 || miss) return `<div class="guide"><b>📘 한능검 하는 법${miss ? ' · 오늘 한 번 더 보자!' : ''}</b><ol>
+    <li>교재 펴고 영상 틀기</li><li>강의 듣기</li><li>10분 쉬기</li><li>확인학습 문제 풀기</li><li>채점하기</li>
+    <li>틀린 문제는 해설에서 찾아가기 → 한 번 읽기 → <b>❶❷❸</b> 번호 붙은 곳 보기 → 고쳐 쓰기</li><li>칸 누르기 ⭕</li></ol>
+    <p>💡 해설의 ❶❷❸이 시험에 나오는 핵심이야. 이렇게 공부하는 거야!</p></div>`;
+  if (n <= 9) return `<div class="guide one">📘 한능검: 영상 → 강의 → 10분 쉬기 → 풀기 → 채점 → 해설 <b>❶❷❸</b></div>`;
+  return '';
+}
+function hkAsk(T, yes) {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><div class="gface">📘</div><p class="gtalk" style="margin:10px 0 16px">틀린 문제, 해설 <b>❶❷❸</b>까지 봤어?<br><span style="font-size:16px;color:var(--soft)">다 맞았으면 응!</span></p><button class="btn" id="hky">응, 다 했어!</button> <button class="btn" id="hkn" style="background:#fff;color:var(--soft);border:1px solid var(--line)">앗, 아직</button></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#hky').onclick = () => { o.remove(); yes(); };
+  o.querySelector('#hkn').onclick = () => { o.remove(); Sync.set(`days/${T}/hkbox`, 1); toast('하는 법을 다시 띄워 놨어. 해설 보고 와서 눌러 줘!'); };
 }
 
 /* 칸 아래 시간 재기: ▶ 시작 → (진행 중 ⏱ n분째) → 동그라미 치면 '걸린 시간 n분' */
