@@ -49,6 +49,11 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .wake{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:var(--card);border:2px dashed var(--gold);border-radius:16px;padding:12px 18px;margin:0 0 12px;text-align:left}
 .wake b{font:400 22px Jua,sans-serif}.wake span{font:400 18px Jua,sans-serif;padding:8px 18px;border-radius:12px;background:var(--goldbg);color:#8A6A00}
 .wake.on{border-style:solid;background:var(--goldbg)}.wake.on span{background:#fff}
+.cheer{background:#FBEAF0;border-radius:16px;padding:12px 18px;margin:0 0 12px;color:#72243E}
+.cheer b{font:400 15px Jua,sans-serif;color:#993556}.cheer p{margin:4px 0 0;font:700 19px/1.45 "Gowun Batang",serif;word-break:keep-all}
+.cheer small{display:block;margin-top:4px;color:#993556;font-size:13px}
+.cheer .intro{font-size:15px;margin:0 0 6px;color:#72243E}
+.cheer button{margin-top:8px;font:400 16px Jua,sans-serif;padding:6px 16px;border-radius:10px;background:#fff;color:#993556;border:1px solid #ED93B1}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .tile{position:relative;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:128px;display:flex;flex-direction:column;gap:4px}
 .tile:active{transform:scale(.98)}
@@ -187,8 +192,11 @@ function pToday(s, comp, rw, T) {
   /* 기상 칸: 방학엔 6:30 기상이 하루 첫 도장 (황금 도장·메달과는 따로) */
   const up = (s.days[T] || {}).up;
   if (isVac(T)) h += `<button class="wake ${up ? 'on' : ''}" id="wake"><b>6:30 기상</b><span>${up ? '일어났어요 ✓ ' + pad(new Date(up).getHours()) + ':' + pad(new Date(up).getMinutes()) : '일어났어요!'}</span></button>`;
+  /* 엄마의 응원: 처음 한 번만 안내, 그 뒤로는 하루 하나 */
+  const ch = cheerOf(s, T), introNeed = !(s.cfg || {}).cheerSeen;
+  h += `<div class="cheer">${introNeed ? '<div class="intro">💌 엄마가 시험 준비로 미리 쌓아 둔 응원 메시지를 보내 드립니다. 매일 하나씩 열어 봐!</div>' : ''}<b>💌 엄마의 응원</b><p>${esc(ch.text)}</p>${ch.mom ? '<small>✍️ 오늘 엄마가 직접 쓴 응원이야</small>' : ''}${introNeed ? '<button id="cheerok">알겠어!</button>' : ''}</div>`;
   if (ex) h += `<div class="rest">🌈 오늘은 쉬는 날이야. 푹 쉬고 와!</div>`;
-  if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); return; }
+  if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); bindCheer(); return; }
   h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''}" data-t="${t.id}" data-a="${t.amt}">
     ${r.time ? `<span class="tm">${r.time}</span>` : ''}<span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
     <span class="nm">${esc(SHORT[t.id] || t.name)}</span>
@@ -198,7 +206,7 @@ function pToday(s, comp, rw, T) {
   h += `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
   $('#panel').innerHTML = h;
-  bindWake(T);
+  bindWake(T); bindCheer();
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
@@ -228,6 +236,8 @@ function timer(T, t) {
   if (x && x.s) return `<span class="go run" data-go="${t.id}" role="button">⏱ ${Math.max(0, Math.floor((Date.now() - x.s) / 60000))}분째 · 누르면 취소</span>`;
   return `<span class="go" data-go="${t.id}" role="button">▶ 시작</span>`;
 }
+
+function bindCheer() { const b = $('#cheerok'); if (b) b.onclick = () => Sync.set('cfg/cheerSeen', Date.now()); }
 
 function bindWake(T) {
   const w = $('#wake'); if (!w) return;

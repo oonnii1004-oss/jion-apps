@@ -133,6 +133,13 @@ function pProg(s, comp, T) {
   const adj = s.cfg.adj || {};
   const ts = timeStats(s), NM = id => (ITEMS[id] && ITEMS[id].name) || ((FIXED.find(f => f.id === id) || {}).name) || id;
   let h = `<div class="card"><div class="h2">걸린 시간 (지오가 ▶ 시작을 누른 칸만)</div><div class="note">시행착오 기간 기록이에요. 방학 하루 분량을 정할 때 써요.</div>${Object.keys(ts).length ? Object.entries(ts).map(([id, a]) => { const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length); return `<div class="row"><div><b>${esc(NM(id))}</b><div class="note">${a.length}번 잰 기록: ${a.slice(-6).join('분, ')}분</div></div><b>평균 ${avg}분</b></div>`; }).join('') : '<div class="note" style="margin-top:6px">아직 잰 기록이 없어요.</div>'}</div>`;
+  const cheers = Object.entries((s.cfg || {}).cheer || {}).filter(([k]) => k >= T).sort();
+  h += `<div class="card"><div class="h2">💌 오늘의 엄마 응원</div><div class="note">평소엔 미리 쌓아 둔 응원이 하루 하나씩 떠요. 직접 쓰고 싶은 날은 학습 전에 여기 남기면 그날은 이 글이 대신 떠요. 지오에게 알림은 가지 않아요.</div>
+  <div class="note" style="margin-top:6px">오늘 지오 화면: “${esc(cheerOf(s, T).text)}”</div>
+  <input type="date" id="cd2" value="${T}" style="margin-top:8px;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:8px;background:#fff">
+  <textarea id="ct" maxlength="120" placeholder="예: 지오야, 엄마 오늘 시험 공부 잘했어! 지오도 화이팅!" style="min-height:80px;margin-top:6px"></textarea><div class="err" id="cte"></div>
+  <button class="b ink" id="cadd" style="width:100%">응원 남기기</button>
+  ${cheers.map(([k, t]) => `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b><div class="note">${esc(t)}</div></div><button class="b red" data-dc="${k}">삭제</button></div>`).join('')}</div>`;
   h += `<div class="card"><div class="h2">진도 보정</div><div class="note">지오가 체크를 빠뜨려서 막대가 실제와 다를 때만 ± 로 맞춰요.</div>`;
   Object.values(ITEMS).forEach(it => {
     const p = comp.prog[it.id], pct = it.total ? Math.min(100, Math.round(p / it.total * 100)) : 0, dn = comp.done[it.id];
@@ -146,6 +153,9 @@ function pProg(s, comp, T) {
   $('#page').innerHTML = h;
   $('#page').querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { const id = b.dataset.adj, v = Number(((Sync.state.cfg.adj || {})[id]) || 0) + Number(b.dataset.d); Sync.set(`cfg/adj/${id}`, v || null); });
   $('#page').querySelectorAll('[data-dm]').forEach(b => b.onclick = () => Sync.set(`cfg/ment/${b.dataset.dm}`, null));
+  $('#ct').oninput = () => { $('#cte').textContent = ''; };
+  $('#cadd').onclick = () => { const t = $('#ct').value.trim(), k = $('#cd2').value; if (!t) { $('#cte').textContent = '응원 글을 먼저 적어 주세요'; return; } if (!k) { $('#cte').textContent = '날짜를 골라 주세요'; return; } Sync.set(`cfg/cheer/${k}`, t); toast(`${fmtMD(k)} 응원을 남겼어요`); };
+  $('#page').querySelectorAll('[data-dc]').forEach(b => b.onclick = () => Sync.set(`cfg/cheer/${b.dataset.dc}`, null));
   $('#mt').oninput = () => { $('#me').textContent = ''; };
   $('#madd').onclick = () => { const t = $('#mt').value.trim(); if (!t) { $('#me').textContent = '멘트를 먼저 적어 주세요'; return; } Sync.set(`cfg/ment/${Date.now()}`, t); toast('멘트를 넣었어요'); };
 }
