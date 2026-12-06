@@ -213,7 +213,8 @@ function tasksFor(s, k, comp) {
       if (!n1 && k <= today() && all.every(x => cnt(x) === 0)) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
     }
     if ((fid === 'chA' || fid === 'chB') && p.hw) { what = `${SHORT_ITEM[p.hw.id]} ${p.hw.n}회차 ${fid === 'chA' ? '앞부분' : '뒷부분'}`; sub = '풀기 → 채점 → 고치기'; }
-    if (fid === 'oo') sub = '수학 빼고';
+    /* 온리원 수학은 정주연쌤 강의(5-1 1단원)가 시작되면 뺌 — 그 전엔 수학까지 다 */
+    if (fid === 'oo') sub = comp.done.dg42 && comp.done.dg42 !== '시작 전' && comp.done.dg42 < k ? '수학 빼고' : '';
     out.push({ id: fid, name: f.name, what, sub, tag: f.tag, amt: 1, checked: c[fid] != null });
   });
   return out;
