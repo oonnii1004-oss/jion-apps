@@ -106,8 +106,10 @@ const Sync = {
 const itemTotal = (s, it) => it.total;
 const itemBase = (s, it) => it.base + Number((s.cfg.adj || {})[it.id] || 0);
 
-function compute(s, upto) {
-  upto = upto || today();
+/* opt.assumeAfter: 이 날짜 뒤로는 '계획대로 했다'고 가정해 미래를 미리 계산 (완결 예상일·이번 주 표)
+   opt.rate: { lineId: n } 속도 바꿔 보기 — 그 줄의 공부하는 날마다 n(쪽은 n×3)씩 */
+function compute(s, upto, opt) {
+  upto = upto || today(); opt = opt || {};
   const prog = {}, done = {}, plan = {};
   Object.values(ITEMS).forEach(it => { prog[it.id] = itemBase(s, it); if (it.total && prog[it.id] >= it.total) done[it.id] = '시작 전'; });
   const curOf = line => line.items.find(id => !done[id]) || null;
@@ -117,14 +119,21 @@ function compute(s, upto) {
     LINES.forEach(line => {
       const id = curOf(line); if (!id) return;
       const it = ITEMS[id]; let a = line.amt(k, it);
+      const future = opt.assumeAfter && k > opt.assumeAfter;
+      if (future && opt.rate && opt.rate[line.id] && a > 0) a = opt.rate[line.id] * (it.unit === '쪽' ? 3 : 1);
       if (it.total) a = Math.min(a, it.total - prog[id]);
-      if (c[id] != null) a = Number(c[id]);
+      if (c[id] != null && !future) a = Number(c[id]);
       if (a > 0) p.line[line.id] = { id, from: prog[id] + 1, to: prog[id] + a, amt: a };
     });
     const mt = p.line.math; const ctx = { mathToday: !!mt, noteItem: mt && ITEMS[mt.id].note };
     p.fixed = FIXED.filter(f => f.on(k, ctx)).map(f => f.id);
     plan[k] = p;
-    Object.values(p.line).forEach(x => { if (c[x.id] != null) { prog[x.id] += Number(c[x.id]); const it = ITEMS[x.id]; if (it.total && prog[x.id] >= it.total && !done[x.id]) done[x.id] = k; } });
+    const future = opt.assumeAfter && k > opt.assumeAfter;
+    Object.values(p.line).forEach(x => {
+      const add = future ? x.amt : (c[x.id] != null ? Number(c[x.id]) : 0);
+      if (!add) return; prog[x.id] += add; const it = ITEMS[x.id];
+      if (it.total && prog[x.id] >= it.total && !done[x.id]) done[x.id] = k;
+    });
   }
   return { prog, done, plan };
 }
