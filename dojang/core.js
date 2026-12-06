@@ -57,13 +57,17 @@ const LINES = [
     amt: k => k < START ? 0 : (isVac(k) || isWE(k)) ? 4 : 0 },
   { id: 'dj', name: '독해 · 독해력자신감3', tag: '독해', items: ['dj3'],
     amt: k => k < START ? 0 : isVac(k) ? (isWE(k) ? (dow(k) === 6 ? 1 : 0) : 2) : ([1, 2, 4, 5, 6].includes(dow(k)) ? 1 : 0) },   /* 학기: 단꿈독해 수요일이라 월·화·목·금·토 아침 */
-  { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'],
+  { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'], open: VAC_START,
     amt: k => k >= HK_START && isWD(k) ? 1 : 0 },
-  { id: 'hanja', name: '한자 · 한자 어휘', tag: '한자', items: ['hj4b'],
+  { id: 'hanja', name: '한자 · 한자 어휘', tag: '한자', items: ['hj4b'], open: VAC_START,
     amt: k => isVac(k) && isWD(k) ? 1 : 0 },
-  { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'],
+  { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: VAC_START,
     amt: k => k >= CHUBI_START && k <= CHUBI_END && [3, 6].includes(dow(k)) ? 1 : 0 },
 ];
+/* 완결 지도·완결 목표에 보이는 줄: 아직 열리지 않은 줄(방학에 시작하는 책)은 숨김 */
+const openLines = k => LINES.filter(l => !l.open || k >= l.open);
+const openItemIds = k => openLines(k).flatMap(l => l.items);
+
 /* 추비독 숙제: 강의 직전 이틀에 나눠서 — 월·목 앞부분, 화·금 뒷부분 (강의는 수·토) */
 const chubiPart = k => k >= CHUBI_START && k <= CHUBI_END ? ({ 1: 'A', 4: 'A', 2: 'B', 5: 'B' })[dow(k)] || null : null;
 const FIXED = [

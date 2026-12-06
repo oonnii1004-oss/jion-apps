@@ -176,7 +176,7 @@ function render() {
 }
 
 function banner(s, comp, rw, T) {
-  const next = Object.values(ITEMS).filter(it => it.total && it.target && !comp.done[it.id]).sort((a, b) => a.target < b.target ? -1 : 1)[0];
+  const vis = openItemIds(T), next = Object.values(ITEMS).filter(it => vis.includes(it.id) && it.total && it.target && !comp.done[it.id]).sort((a, b) => a.target < b.target ? -1 : 1)[0];
   const dd = next ? diffD(T, next.target) : null;
   /* 저장 상태는 지오 화면에 표시하지 않음 (끊겨도 기록은 기기에 보관됐다가 다시 보내짐 · 확인은 엄마 리모컨에서) */
   $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
@@ -192,6 +192,11 @@ function pToday(s, comp, rw, T) {
   /* 기상 칸: 방학엔 6:30 기상이 하루 첫 도장 (황금 도장·메달과는 따로) */
   const up = (s.days[T] || {}).up;
   if (isVac(T)) h += `<button class="wake ${up ? 'on' : ''}" id="wake"><b>6:30 기상</b><span>${up ? '일어났어요 ✓ ' + pad(new Date(up).getHours()) + ':' + pad(new Date(up).getMinutes()) : '일어났어요!'}</span></button>`;
+  /* 방학 첫날: 새로 열린 책 알려 주기 (한 번만) */
+  if (T >= VAC_START && !(s.cfg || {}).vacOpenSeen) {
+    const nb = LINES.filter(l => l.open === VAC_START).map(l => ITEMS[l.items[0]].name);
+    h += `<div class="cheer" style="background:var(--goldbg);color:#633806"><b style="color:#8A6A00">🎉 방학 도장이 열렸다!</b><p>새 책 ${nb.length}권: ${esc(nb.join(' · '))}</p><small style="color:#8A6A00">완결 지도 아래쪽에 생겼어. 하나씩 완결 도장 받아 보자!</small><button id="vacok" style="border-color:var(--gold);color:#8A6A00">좋아!</button></div>`;
+  }
   /* 엄마의 응원: 처음 한 번만 안내, 그 뒤로는 하루 하나 */
   const ch = cheerOf(s, T), introNeed = !(s.cfg || {}).cheerSeen;
   h += `<div class="cheer">${introNeed ? '<div class="intro">💌 엄마가 시험 준비로 미리 쌓아 둔 응원 메시지를 보내 드립니다. 매일 하나씩 열어 봐!</div>' : ''}<b>💌 엄마의 응원</b><p>${esc(ch.text)}</p>${ch.mom ? '<small>✍️ 오늘 엄마가 직접 쓴 응원이야</small>' : ''}${introNeed ? '<button id="cheerok">알겠어!</button>' : ''}</div>`;
@@ -237,7 +242,7 @@ function timer(T, t) {
   return `<span class="go" data-go="${t.id}" role="button">▶ 시작</span>`;
 }
 
-function bindCheer() { const b = $('#cheerok'); if (b) b.onclick = () => Sync.set('cfg/cheerSeen', Date.now()); }
+function bindCheer() { const b = $('#cheerok'); if (b) b.onclick = () => Sync.set('cfg/cheerSeen', Date.now()); const v = $('#vacok'); if (v) v.onclick = () => Sync.set('cfg/vacOpenSeen', Date.now()); }
 
 function bindWake(T) {
   const w = $('#wake'); if (!w) return;
@@ -292,7 +297,7 @@ function pWeek(s, comp, rw, T) {
 function pMap(s, comp, rw, T, proj) {
   const nDone = Object.keys(comp.done).filter(id => comp.done[id] !== '시작 전').length;
   let h = `<div class="ttl"><h2>완결 지도</h2><span>완결 도장 ${nDone}개</span></div>`;
-  LINES.forEach(line => {
+  openLines(T).forEach(line => {
     h += `<div class="ln">${line.name}</div>`;
     const cur = line.items.find(id => !comp.done[id]);
     const pr = rate[line.id] ? compute(s, FAR, { assumeAfter: T, rate: { [line.id]: rate[line.id] } }) : null;
