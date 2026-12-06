@@ -226,8 +226,9 @@ function dayLayout(s, k, comp) {
     /* 학기 평일: 아침(7:20) = 독해력자신감, 수요일만 원리셈 / 단꿈수학 강의 = 방과후 / 나머지는 저녁 */
     if (isWE(k)) return tasks.map(t => ({ t }));
     const calc = ['w42', 'c4', 'w43', 'w44'], am = t => ['djs', 'dja'].includes(t.id) || (dow(k) === 3 && calc.includes(t.id));
-    const pm = t => ['dg42', 'dg51'].includes(t.id);   /* 월·금 단꿈수학 강의는 방과후(14시 집 도착 뒤) */
-    return tasks.filter(am).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).map(t => ({ t, time: '방과후' })), tasks.filter(t => !am(t) && !pm(t)).map(t => ({ t, time: '저녁' })));
+    /* 하교 후(잠깐 쉬고 바로): 월·금 단꿈수학 강의, 화요일 단꿈노트 */
+    const pm = t => ['dg42', 'dg51'].includes(t.id) || (dow(k) === 2 && t.id === 'note');
+    return tasks.filter(am).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).map(t => ({ t, time: '저녁' })));
   }
   const we = isWE(k), kick = kickDay(k);
   const slotOf = t => we ? (t.id === 'dkb' ? 1 : 0) : SLOT[t.id] != null ? SLOT[t.id] : 1;
