@@ -144,7 +144,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612062324"></script>
+<script src="core.js?v=2612062333"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '회독', '소원'];
@@ -181,7 +181,7 @@ function banner(s, comp, rw, T) {
   /* 저장 상태는 지오 화면에 표시하지 않음 (끊겨도 기록은 기기에 보관됐다가 다시 보내짐 · 확인은 엄마 리모컨에서) */
   $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
   <div class="stats"><div class="st"><small>다음 완결 목표</small><b>${next ? esc(SHORT[next.id]) + ' · ' + fmtMD(next.target) + (dd > 0 ? ' (D-' + dd + ')' : dd === 0 ? ' (D-DAY)' : '') : '모두 완결!'}</b></div>
-  <div class="st"><small>소원권까지</small><b>${rw.avail > 0 ? '🎫 소원권 ' + rw.avail + '장!' : `🏅 ${rw.medalNow}/3 · 완결 ${rw.doneNow}/1`}</b></div></div></div>`;
+  <div class="st"><small>소원권까지</small><b>${rw.avail > 0 ? '🎫 소원권 ' + rw.avail + '장!' : `🏅 성실 메달 ${rw.medalNow}/3`}</b></div></div></div>`;
 }
 
 /* ① 오늘: 칸을 누르면 동그라미 */
@@ -286,7 +286,7 @@ function pWeek(s, comp, rw, T) {
     });
     h += `<tr><td class="n">황금 도장</td>${days.map(k => `<td>${k < START ? '' : gold(s, k) ? '<span class="gd">★</span>' : excused(s, k) ? '<span class="ex">🌈</span>' : ''}</td>`).join('')}</tr></table></div>`;
   }
-  h += `<div class="wsum"><div><small>${isFut ? '이 주 목표' : '이 주 황금 도장'}</small><b>${isFut ? '황금 도장 5개' : wk.medal ? '🏅 성실 메달 획득!' : `${wk.g} / ${wk.need}${isPast ? '' : ` · ${Math.max(0, wk.need - wk.g)}개 더!`}`}</b></div><div><small>모은 성실 메달</small><b>🏅 ${rw.M}개</b></div><div><small>소원권까지</small><b>${rw.avail > 0 ? '🎫 도착!' : `🏅 ${rw.medalNow}/3 · 📕 ${rw.doneNow}/1`}</b></div></div>
+  h += `<div class="wsum"><div><small>${isFut ? '이 주 목표' : '이 주 황금 도장'}</small><b>${isFut ? '황금 도장 5개' : wk.medal ? '🏅 성실 메달 획득!' : `${wk.g} / ${wk.need}${isPast ? '' : ` · ${Math.max(0, wk.need - wk.g)}개 더!`}`}</b></div><div><small>모은 성실 메달</small><b>🏅 ${rw.M}개</b></div><div><small>소원권까지</small><b>${rw.avail > 0 ? '🎫 도착!' : `🏅 ${rw.medalNow}/3`}</b></div></div>
   <p class="legend">빨간 동그라미는 한 것, 점선은 지나간 날 못 한 것, 글씨만 있는 칸은 앞으로 할 양이에요. 그날을 다 채우면 요일 옆에 ★</p>`;
   $('#panel').innerHTML = h;
   $('#wp').onclick = () => { wkOff--; render(); }; $('#wn').onclick = () => { wkOff++; render(); };
@@ -296,7 +296,7 @@ function pWeek(s, comp, rw, T) {
 /* ③ 완결 지도: 막대 + 계산식 + 속도 바꿔 보기 */
 function pMap(s, comp, rw, T, proj) {
   const nDone = Object.keys(comp.done).filter(id => comp.done[id] !== '시작 전').length;
-  let h = `<div class="ttl"><h2>완결 지도</h2><span>완결 도장 ${nDone}개</span></div>`;
+  let h = `<div class="ttl"><h2>완결 지도</h2><span>완결 증서 ${nDone}장</span></div>`;
   openLines(T).forEach(line => {
     h += `<div class="ln">${line.name}</div>`;
     const cur = line.items.find(id => !comp.done[id]);
@@ -374,11 +374,11 @@ function pWish(s, comp, rw, T) {
     h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"${esc(REDO[open.reason] || REDO.later)}"</div></div>
     <p class="legend">지난 소원: “${esc(open.text)}”</p><textarea id="wt" maxlength="80" placeholder="다시 빌고 싶은 소원을 적어 줘"></textarea><div class="err" id="we"></div><button class="btn" id="wgo">🌟 다시 소원 빌기</button>`;
   } else if (rw.avail > 0) {
-    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"완결 도장과 성실 메달을 모았구나! 지오의 소원을 들려줘 ✨"</div></div>
+    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"소원권이 생겼어! 지오의 소원을 들려줘 ✨"</div></div>
     <textarea id="wt" maxlength="80" placeholder="예: 주말에 가족이랑 영화관 가기"></textarea><div class="err" id="we"></div><button class="btn" id="wgo">🌟 소원 빌기</button>`;
   } else {
-    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"완결 도장 하나와 성실 메달 세 개를 모으면 내가 나타날게. 그때 소원을 들려줘!"</div></div>
-    <div class="mets"><div><small>성실 메달</small><b>🏅 ${rw.medalNow} / 3</b></div><div><small>완결 도장</small><b>📕 ${rw.doneNow} / 1</b></div><div><small>지금까지 이룬 소원</small><b>✨ ${certs.length}개</b></div></div>`;
+    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"성실 메달 세 개를 모으면 내가 나타날게. 그때 소원을 들려줘!"</div></div>
+    <div class="mets"><div><small>성실 메달</small><b>🏅 ${rw.medalNow} / 3</b></div><div><small>모은 완결 증서</small><b>📕 ${rw.C}장</b></div><div><small>지금까지 이룬 소원</small><b>✨ ${certs.length}개</b></div></div>`;
   }
   h += `<div class="ln" style="margin-top:22px">📜 소원 성취 증서 보관함</div>`;
   h += certs.length ? `<div class="certs">${certs.map(c => `<div class="cert"><h4>소원 성취 증서</h4><p>“${esc(c.text)}”</p><small>${c.okAt ? fmtLong(dkey(new Date(c.okAt))) : ''} · 마법 지니</small><span class="seal">지니<small>인증</small></span></div>`).join('')}</div>` : `<div class="empty">첫 증서가 여기에 날짜와 함께 들어와요</div>`;
@@ -399,6 +399,16 @@ function pWish(s, comp, rw, T) {
 let genieShown = false;
 function genieCheck(s) {
   if (genieShown) return;
+  /* 완결 보너스: 완결 증서가 기준을 넘을 때마다 한 번, 깜짝 소원권 투척 */
+  const rw0 = rewards(s, compute(s, today())), seenB = Number((s.cfg || {}).bonusSeen) || 0;
+  if (rw0.bonus > seenB) {
+    genieShown = true;
+    const o = document.createElement('div'); o.className = 'ov';
+    o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">"완결 책이 ${rw0.C}권이나 돼!!<br>이건 못 참지! 소원권 하나 투척이요 ㅎㅎ 🎫"</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
+    document.body.appendChild(o);
+    o.querySelector('button').onclick = () => { o.remove(); Sync.set('cfg/bonusSeen', rw0.bonus); genieShown = false; page = 4; render(); };
+    return;
+  }
   const w = Object.entries(s.wish).find(([, x]) => (x.st === 'ok' || x.st === 'redo') && !x.seen);
   if (!w) return; genieShown = true;
   const [id, x] = w, ok = x.st === 'ok';

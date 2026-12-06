@@ -49,7 +49,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612062324"></script>
+<script src="core.js?v=2612062333"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '연결·백업'];
@@ -93,7 +93,8 @@ function pWish(s, comp, T) {
   const list = Object.entries(s.wish).map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (b.at || 0) - (a.at || 0));
   const pend = list.filter(w => w.st === 'pending');
   let h = `<div class="card"><div class="h2">소원 승인</div><div class="note">승인이나 '다시 써 줘'를 누르면, 지오가 다음에 앱을 열 때 마법 지니가 나타나 알려줘요. 엄마가 정한 건 지오가 몰라요.</div>
-  <div class="note" style="margin-top:6px">지금 소원권 ${rw.avail}장 · 성실 메달 ${rw.M}개 · 완결 ${rw.C}개 · 쓴 소원권 ${rw.used}장</div></div>`;
+  <div class="note" style="margin-top:6px">지금 소원권 ${rw.avail}장 · 성실 메달 ${rw.M}개(→ ${rw.reg}장) · 완결 증서 ${rw.C}장(→ 보너스 ${rw.bonus}장) · 쓴 소원권 ${rw.used}장</div>
+  <div class="row"><div><b>완결 보너스 기준</b><div class="note">완결 증서 ${bonusEvery(s)}장마다 깜짝 소원권 1장 (지오에겐 기준이 안 보여요)</div></div><div class="bs"><button class="b" data-bn="-1">−</button><button class="b" data-bn="1">+</button></div></div></div>`;
   h += pend.length ? pend.map(w => `<div class="card"><div class="h2">“${esc(w.text)}”</div><div class="note">${hm(w.at2 || w.at)} 빈 소원</div>
     <div class="bs" style="justify-content:flex-start;margin-top:8px"><button class="b ink" data-ok="${w.id}">✨ 승인</button>
     <select id="rs_${w.id}" class="b">${Object.entries(REDO_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
@@ -101,6 +102,7 @@ function pWish(s, comp, T) {
   const past = list.filter(w => w.st !== 'pending');
   if (past.length) h += `<div class="card"><div class="h2">지난 소원</div>${past.map(w => `<div class="row"><div>“${esc(w.text)}”<div class="note">${w.st === 'ok' ? '✨ 승인 ' + hm(w.okAt) : '다시 써 줘 (' + (REDO_LABEL[w.reason] || '') + ')'}${w.seen ? ' · 지오 확인함' : ' · 지오 아직 못 봄'}</div></div></div>`).join('')}</div>`;
   $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-bn]').forEach(b => b.onclick = () => { const v = Math.max(1, bonusEvery(Sync.state) + Number(b.dataset.bn)); Sync.set('cfg/bonusEvery', v); toast(`완결 증서 ${v}장마다 보너스`); });
   $('#page').querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'ok', okAt: Date.now(), seen: false })); toast('승인했어요. 지니가 알려줄 거예요'); });
   $('#page').querySelectorAll('[data-redo]').forEach(b => b.onclick = () => { const id = b.dataset.redo; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'redo', reason: $('#rs_' + id).value, seen: false })); toast('다시 써 달라고 전할게요'); });
 }

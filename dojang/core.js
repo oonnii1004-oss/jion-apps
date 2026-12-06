@@ -304,13 +304,16 @@ function weeks(s, upto) {
   return out;
 }
 
+/* 소원권: 성실 메달 3개마다 1장 (기본) + 완결 증서 N장마다 깜짝 보너스 1장 (N은 엄마 리모컨, 기본 5 · 지오에겐 기준 안 보임) */
+const bonusEvery = s => Math.max(1, Number((s.cfg || {}).bonusEvery) || 5);
 function rewards(s, comp) {
   const W = weeks(s);
   const M = W.filter(w => w.medal).length;
   const C = Object.keys(comp.done).filter(id => comp.done[id] !== '시작 전').length;
+  const reg = Math.floor(M / 3), bonus = Math.floor(C / bonusEvery(s));
   const used = Object.keys(s.wish).length;
-  const avail = Math.max(0, Math.min(Math.floor(M / 3), C) - used);
-  return { M, C, used, avail, medalNow: Math.min(3, Math.max(0, M - 3 * used)), doneNow: Math.min(1, Math.max(0, C - used)), weeks: W };
+  const avail = Math.max(0, reg + bonus - used);
+  return { M, C, reg, bonus, used, avail, medalNow: M % 3, weeks: W };
 }
 
 /* ---------- 멘트 ---------- */
