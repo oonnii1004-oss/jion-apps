@@ -332,7 +332,9 @@ function pMap(s, comp, rw, T, proj) {
 
 /* ④ 회독 기록 */
 function pReview(s, comp, rw, T) {
-  const notes = Object.values(ITEMS).filter(it => it.note);
+  /* 아직 시작 안 한 책(5-1 등)은 숨김 — 첫 강의를 들으면(진도가 생기면) 나타남 */
+  const notes = Object.values(ITEMS).filter(it => it.note && (comp.prog[it.id] > 0 || Object.keys((s.rv || {})[it.id] || {}).length || Object.keys((s.rvn || {})[it.id] || {}).length));
+  if (!notes.find(x => x.id === rvItem) && notes.length) { rvItem = notes[0].id; rvCh = null; }
   const it = ITEMS[rvItem], prog = comp.prog[rvItem], maxCh = Math.max(1, it.total ? Math.min(prog, it.total) : prog);
   if (rvCh == null || rvCh > maxCh) rvCh = Math.max(1, Math.min(maxCh, prog));
   const cur = marksOf(s, rvItem, rvCh);
