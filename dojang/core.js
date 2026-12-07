@@ -84,7 +84,7 @@ const FIXED = [
   { id: 'tc', name: '팀샬롯', tag: '영어', on: k => isVac(k) && isWD(k) },
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => false },   /* 2026-12 학기부터 쉼 (프리패스, 단꿈노트 습관이 먼저) — 3월에 다시 정함 */
   { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && isWE(k) },   /* 토·일 (한자 문제집 없는 날) */
-  { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && isWD(k) },   /* 월~금 저녁 */
+  { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && (isWD(k) || dow(k) === 6) },   /* 월~금 저녁 + 토요일 보스데이 (주6일) */
 ];
 
 /* ---------- 상태 ---------- */
@@ -219,6 +219,7 @@ function tasksFor(s, k, comp) {
       if (!n1 && k <= today() && all.every(x => cnt(x) === 0)) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
     }
     if ((fid === 'chA' || fid === 'chB') && p.hw) { what = `${SHORT_ITEM[p.hw.id]} ${p.hw.n}회차 ${fid === 'chA' ? '앞부분' : '뒷부분'}`; sub = '풀기 → 채점 → 고치기'; }
+    if (fid === 'ani' && dow(k) === 6) what = '보스데이';
     /* 온리원 수학은 정주연쌤 강의(5-1 1단원)가 시작되면 뺌 — 그 전엔 수학까지 다 */
     if (fid === 'oo') sub = comp.done.dg42 && comp.done.dg42 !== '시작 전' && comp.done.dg42 < k ? '수학 빼고' : '';
     out.push({ id: fid, name: f.name, what, sub, tag: f.tag, amt: 1, checked: c[fid] != null });
