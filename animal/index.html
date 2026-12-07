@@ -579,8 +579,7 @@ ${tkAdmin()}
 <div class="sec">보스 테스트 기록</div>${(S.bossLog||[]).length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>보스</th><th>점수</th><th>결과</th></tr></thead><tbody>${S.bossLog.slice(-12).reverse().map(x=>`<tr><td>${x.d}</td><td>보스 ${x.b+1}</td><td class="n">${x.pct}점</td><td>${x.pct>=80?'✅ 통과':'다시 도전'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">아직 없어요.</p>'}
 <div class="sec">최근 2주 출석</div><div class="days">${days.map(([n,y])=>`<span class="${y?'y':''}">${n}</span>`).join('')}</div>
 <div class="sec">자주 틀리는 단어</div>${wl.length?`<div class="scroll"><table class="stack"><thead><tr><th>단어</th><th>뜻</th><th>발음</th><th>틀린 횟수</th></tr></thead><tbody>${wl.slice(0,20).map(o=>`<tr><td><b>${esc(o.w)}</b></td><td>${esc(o.m)}</td><td>${esc(o.p)}</td><td class="n">${S.wrong[o.w]}회</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">아직 없어요.</p>'}
-<div class="sec">전체 단어 목록 (${W.length}개)</div><input type="search" id="q" placeholder="영어나 뜻으로 찾기"><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>단계</th><th>단어</th><th>뜻</th><th>한글 발음</th><th>예문</th></tr></thead><tbody id="tb"></tbody></table></div>
-<p class="note">출처: 교육부 고시 제2022-33호 영어과 교육과정 [별표 3] 기본 어휘 중 초등 권장(*) 어휘. 철자 변형(colour 등)은 한 단어로 합쳤어요.</p>
+<div class="sec">⚙️ 설정</div>
 <div class="sec">📆 공부하는 요일</div><p class="note">고른 요일에만 새 미션이 열려요. 나머지는 쉬는 날(🌈)이고, 연속 출석도 끊기지 않아요.</p>
 <div class="row" style="justify-content:flex-start;margin-top:0" id="sdw">${[1,2,3,4,5,6,0].map(d=>`<button class="sdb ${SD().includes(d)?'on':''}" data-sd="${d}">${DNM[d]}</button>`).join('')}</div>
 <p class="note">지금: 공부 ${SD().length}일 · 쉬는 날 ${restTxt()} · 🏅 메달은 황금 스티커 주 ${needG()}개</p>
@@ -600,9 +599,11 @@ ${tkAdmin()}
 <div class="sec">🎬 축하 화면 미리보기</div><p class="note">진도에는 영향이 없어요.</p><div class="row" style="justify-content:flex-start;margin-top:0"><button class="btn v" id="pv1">🏰 보스 클리어 화면</button><button class="btn" id="pv2">⭐ 스테이지 완료 화면</button></div>
 <div class="sec">노래 선물 화면</div><button class="btn alt" id="gr">💌 다음에 열 때 선물 화면 다시 보여주기</button>
 <div class="sec">비밀번호 바꾸기</div><button class="btn alt" id="pc">🔑 새 비밀번호 정하기</button>
-<div class="sec">진도 초기화</div><button class="btn alt" id="rs">🗑️ 처음부터 다시</button><span id="rc"></span>`;
+<div class="sec">진도 초기화</div><button class="btn alt" id="rs">🗑️ 처음부터 다시</button><span id="rc"></span>
+<div class="sec">📖 전체 단어 목록 (${W.length}개)</div><button class="btn v" id="wlT">▼ 펼쳐 보기</button><div id="wlB" style="display:none;margin-top:10px"><input type="search" id="q" placeholder="영어나 뜻으로 찾기"><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>단계</th><th>단어</th><th>뜻</th><th>한글 발음</th><th>예문</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note">출처: 교육부 고시 제2022-33호 영어과 교육과정 [별표 3] 기본 어휘 중 초등 권장(*) 어휘. 철자 변형(colour 등)은 한 단어로 합쳤어요.</p></div>`;
 const fill=()=>{const k=$('#q').value.trim().toLowerCase();$('#tb').innerHTML=W.filter(o=>!k||o.w.toLowerCase().includes(k)||o.m.includes(k)).map(o=>`<tr><td class="n">${(o.i/10|0)+1}${S.cleared[o.i/10|0]?' ✅':''}</td><td><b>${esc(o.w)}</b> ${o.e}</td><td>${esc(o.m)}</td><td>${esc(o.p)}</td><td>${esc(o.x)}</td></tr>`).join('')};
-$('#q').oninput=fill;fill();
+$('#q').oninput=fill;let wlF=false;$('#wlT').onclick=()=>{const o=$('#wlB').style.display==='none';$('#wlB').style.display=o?'':'none';$('#wlT').textContent=o?'▲ 접기':'▼ 펼쳐 보기';if(o&&!wlF){wlF=true;fill()}};
 bindCal(()=>{gateOk=true;parent()});
 app.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{app.querySelectorAll('.cd.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');const k=b.dataset.day,d=dayOf(k),thisWeek=monOf(k)===monOf(today())&&k<=today()&&!isSun(k);
 const what=!d.m?'영어 미션 안 함':d.m==='old'?'영어 미션 함':d.m==='r'?'복습 미션':d.m[0]==='b'?`보스 ${(+d.m.slice(1))+1} (${d.st}점)`:`스테이지 ${(+d.m.slice(1))+1} · 별 ${d.st||'-'}개 · 틀린 ${d.mi??'-'}개 · 약 ${d.min||'-'}분`;
