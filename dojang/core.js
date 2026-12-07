@@ -42,8 +42,11 @@ const ITEMS = {
   hk: { id: 'hk', name: '한능검 큰별쌤 22강', unit: '강', total: 22, base: 0, target: '2027-02-05', sub: '강의 듣고 → 당일 확인학습 · 채점·고치기' },
   ch2: { id: 'ch2', name: '추비독 2권', unit: '회차', total: 13, base: 5, target: null, sub: '6회차부터 · 강의 전 이틀에 숙제 나눠 풀기' },
   hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-02-09', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
+  ds2: { id: 'ds2', name: '단꿈독서 고전명작 2', unit: '차시', total: 48, base: 21, target: null, sub: '24단원 × 2차시 · 토요일 1차시씩' },
   ch3: { id: 'ch3', name: '추비독 3권', unit: '회차', total: null, base: 0, target: null, sub: '방학 동안 갈 수 있는 만큼 (무리하지 않기)' },
 };
+/* 단꿈독서 고전명작 2: 단원마다 1차시 설쌤의 강독(강의 2개) · 2차시 설쌤의 메시지(강의 1개+문제) */
+const DS_TITLE = { 11: '80일간의 세계 일주', 12: '아라비안나이트', 13: '엄마 찾아 삼만 리', 14: '플랜더스의 개', 15: '사람은 무엇으로 사는가', 16: '왕자와 거지', 17: '소공녀', 18: '올리버 트위스트', 19: '15소년 표류기', 20: '지킬 박사와 하이드', 21: '오페라의 유령', 22: '몬테크리스토 백작', 23: '셜록 홈스 Ⅱ', 24: '아르센 뤼팽 Ⅱ' };
 /* 큰별쌤 초등 한능검 강의 제목 */
 const HK_TITLE = ['', '선사 시대의 생활 모습', '최초의 국가 고조선', '여러 나라의 성장', '삼국 시대 1', '삼국 시대 2', '남북국 시대', '고려의 탄생', '고려의 대외 항쟁', '고려의 경제·사회·문화', '조선의 탄생', '조선 전기의 사회와 문화', '임진왜란과 병자호란', '전란 이후의 정치', '전란 이후의 경제와 사회', '조선 후기 문화의 변화', '흥선 대원군의 정책과 개항', '임오군란~대한 제국', '국권 피탈과 국권 수호 운동', '일제의 식민 지배 정책', '일제 강점기 항일 운동', '광복~6·25 전쟁', '민주주의 발전과 통일 노력'];
 /* 한자 어휘 4B: 25번 = 20일차 + 정리 4번 + 급수 시험 맛보기 */
@@ -63,9 +66,12 @@ const LINES = [
     amt: k => isVac(k) && isWD(k) ? 1 : 0 },
   { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: VAC_START,
     amt: k => k >= CHUBI_START && k <= CHUBI_END && [3, 6].includes(dow(k)) ? 1 : 0 },
+  /* 단꿈독서: 토요일 1차시 — 진도만 따라가고 완결 지도·흐름엔 아직 안 넣음(지오와 상의 후 정함) */
+  { id: 'dsr', name: '단꿈독서', tag: '독해', items: ['ds2'], hide: true,
+    amt: k => k >= START && dow(k) === 6 ? 1 : 0 },
 ];
 /* 완결 지도·완결 목표에 보이는 줄: 아직 열리지 않은 줄(방학에 시작하는 책)은 숨김 */
-const openLines = k => LINES.filter(l => !l.open || k >= l.open);
+const openLines = k => LINES.filter(l => !l.hide && (!l.open || k >= l.open));
 const openItemIds = k => openLines(k).flatMap(l => l.items);
 
 /* 추비독 숙제: 강의 직전 이틀에 나눠서 — 월·목 앞부분, 화·금 뒷부분 (강의는 수·토) */
@@ -77,14 +83,13 @@ const FIXED = [
   { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) },
   { id: 'tc', name: '팀샬롯', tag: '영어', on: k => isVac(k) && isWD(k) },
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => false },   /* 2026-12 학기부터 쉼 (프리패스, 단꿈노트 습관이 먼저) — 3월에 다시 정함 */
-  { id: 'dkb', name: '단꿈독서', tag: '독해', on: k => k >= START && dow(k) === 6 },
   { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && isWE(k) },   /* 토·일 (한자 문제집 없는 날) */
   { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && isWD(k) },   /* 월~금 저녁 */
 ];
 
 /* ---------- 상태 ---------- */
-const freshState = () => ({ days: {}, rv: {}, rvn: {}, wish: {}, cfg: {} });
-function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
+const freshState = () => ({ days: {}, rv: {}, rvn: {}, rvq: {}, wish: {}, cfg: {} });
+function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
 
 /* 경로 쓰기: 상태 객체에 op 적용 (낙관적 반영) */
 function applyOp(s, op) {
@@ -198,6 +203,7 @@ function tasksFor(s, k, comp) {
     if (line.id === 'math') sub = '강의 듣고 앱 문제까지';
     if (line.id === 'dj') { const L = n => n <= 6 ? ['기술', n] : ['적용', n - 6], a = L(x.from), b = L(x.to);
       what = x.from === x.to ? `${a[0]} ${a[1]}회` : a[0] === b[0] ? `${a[0]} ${a[1]}~${b[1]}회` : `${a[0]} ${a[1]}회 · ${b[0]} ${b[1]}회`; }
+    if (line.id === 'dsr') { const u = Math.ceil(x.from / 2); what = `${u} ${DS_TITLE[u] || ''}`; sub = x.from % 2 ? '1차시 · 설쌤의 강독' : '2차시 · 설쌤의 메시지'; }
     if (line.id === 'hanja') { what = HJ_TITLE[x.from] || `${x.from}번`; sub = /정리/.test(what) ? '정리 2쪽' : /맛보기/.test(what) ? '한 권 마지막!' : '하루 4쪽'; }
     out.push({ id: x.id, name: it.name, what, sub, tag: line.tag, amt: x.amt, checked: c[x.id] != null });
   });
@@ -221,9 +227,9 @@ function tasksFor(s, k, comp) {
 }
 
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
-const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, dj3: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, dkb: 30, dkr: 40 };
-const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, dj3: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, dkb: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2 };
-const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'dkb', 'hj4b', 'hjd', 'ani'];
+const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, dj3: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, ds2: 30, dkr: 40 };
+const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, dj3: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, ds2: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2 };
+const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
@@ -237,7 +243,7 @@ function dayLayout(s, k, comp) {
     return tasks.filter(am).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).map(t => ({ t, time: '저녁' })));
   }
   const we = isWE(k), kick = kickDay(k);
-  const slotOf = t => we ? (t.id === 'dkb' ? 1 : 0) : SLOT[t.id] != null ? SLOT[t.id] : 1;
+  const slotOf = t => we ? (t.id === 'ds2' ? 1 : 0) : SLOT[t.id] != null ? SLOT[t.id] : 1;
   const g = [[], [], []]; tasks.forEach(t => g[slotOf(t)].push(t));
   /* 킥복싱 날: 오후가 15:20을 넘기면 넘치는 칸은 저녁으로 */
   if (kick) { let m = 13 * 60; const keep = []; g[1].forEach(t => { const d = (DUR[t.id] || 20) * (t.id === 'dj3' ? t.amt : 1); if (m + d <= 15 * 60 + 20) { keep.push(t); m += d; } else g[2].push(t); }); g[1] = keep; }
