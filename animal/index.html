@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>초등 영단어 800</title>
+<title>동물도감</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#FFD9CF">
+<meta name="application-name" content="동물도감">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
@@ -153,13 +158,19 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const KEY='vocab800_v1';
 const fresh=()=>({cleared:{},wrong:{},days:[],best:0,maxStreak:0,sound:true,updated:0,boss:{},bossLog:[],daily:{},medals:{},tickets:[],clearedAt:{}});
 let S=fresh();try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(fresh(),JSON.parse(r))}catch(e){}
-let ref=null,pushing=false,again=false,tmr=null,syncNote='이 기기에 저장 중';
-async function push(){if(!ref)return;if(pushing){again=true;return}pushing=true;try{await ref.set({state:JSON.parse(JSON.stringify(S))});syncNote='☁️ 태블릿·폰 진도 연결됨'}catch(e){}pushing=false;if(again){again=false;push()}}
+const FB='https://jio-world-4f01a-default-rtdb.asia-southeast1.firebasedatabase.app/animal/',CK='animal_code';
+let code='',pushing=false,again=false,tmr=null,syncNote='이 기기에 저장 중',seed=null,cloudOk=false;
+try{const h=(location.hash||'').slice(1);if(h.length>=20){const [c,sd]=h.split('~');localStorage.setItem(CK,c);if(sd){const b=atob(sd.replace(/-/g,'+').replace(/_/g,'/'));seed=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,x=>x.charCodeAt(0))))}history.replaceState(null,'',location.pathname)}code=localStorage.getItem(CK)||''}catch(e){}
+const furl=p=>FB+code+'/'+p+'.json';
+function norm(r){r=Object.assign(fresh(),r||{});['cleared','wrong','boss','daily','medals','clearedAt'].forEach(k=>{const v=r[k];if(Array.isArray(v)){const o={};v.forEach((x,i)=>{if(x!=null)o[i]=x});r[k]=o}else if(!v||typeof v!=='object')r[k]={}});['days','bossLog','tickets'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=r[k]&&typeof r[k]==='object'?Object.values(r[k]):[];r[k]=r[k].filter(x=>x!=null)});if(r.studyDays&&!Array.isArray(r.studyDays))r.studyDays=Object.values(r.studyDays);r.tickets=r.tickets.map(t=>Object.assign({wish:'',ws:'none',reason:'',tries:0,res:null,rv:[],rvDone:false,done:false,gift:false},t,{rv:Array.isArray(t.rv)?t.rv:(t.rv?Object.values(t.rv):[])}));return r}
+async function push(){if(!code)return;if(pushing){again=true;return}pushing=true;try{const r=await fetch(furl('state'),{method:'PUT',body:JSON.stringify(S)});if(!r.ok)throw 0;cloudOk=true;syncNote='☁️ 기록 자동 저장됨';const d=today();let bk='';try{bk=localStorage.getItem('animal_bk')||''}catch(e){}if(bk!==d){const b=await fetch(furl('backup/'+d),{method:'PUT',body:JSON.stringify(S)});if(b.ok)try{localStorage.setItem('animal_bk',d)}catch(e){}}}catch(e){syncNote='⚠️ 인터넷이 끊겨 이 기기에만 저장 중 (연결되면 자동 저장)'}pushing=false;if(again){again=false;push()}}
 function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(tmr);tmr=setTimeout(push,1200)}
-async function pull(){if(!ref)return;try{const sn=await ref.get();const r=sn.exists&&sn.data().state;if(r&&r.updated>S.updated){S=Object.assign(fresh(),r);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(view==='home')home()}else if(S.updated&&(!r||S.updated>r.updated))push();syncNote='☁️ 태블릿·폰 진도 연결됨'}catch(e){}}
-const CAPS={};const T0=Date.now();
-if(window.claude)['db','user','dictation','tts'].forEach(n=>{CAPS[n]='기다리는 중';try{claude.use(n).then(v=>{CAPS[n]=(v?'OK':'없음(null)')+' '+((Date.now()-T0)/1000).toFixed(1)+'초'},e=>{CAPS[n]='오류 '+(e&&e.code||e)})}catch(e){CAPS[n]='예외 '+e}});
-(async()=>{try{if(!window.claude)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);let id=null;try{id=user&&await user.id()}catch(e){CAPS.uid='오류 '+(e&&e.code||e)}CAPS.uid=CAPS.uid||(id?'OK':'없음');if(!db||!id)return;ref=db.collection('data/users/'+id).doc('vocab800');await pull()}catch(e){}})();
+function adopt(r){S=norm(r);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+async function pull(){if(!code)return;try{const g=await fetch(furl('state'));if(!g.ok)throw 0;const r=await g.json();cloudOk=true;
+if(seed){const sd=norm(seed);seed=null;const best=[sd,S,r].filter(x=>x&&x.updated).sort((a,b)=>b.updated-a.updated)[0];if(best&&best!==r){adopt(best);await push();if(view==='home')home();syncNote='☁️ 기록 자동 저장됨';return}}
+if(r&&r.updated>S.updated){adopt(r);if(view==='home')home()}else if(S.updated&&(!r||S.updated>r.updated))push();syncNote='☁️ 기록 자동 저장됨'}catch(e){syncNote='⚠️ 인터넷이 끊겨 이 기기에만 저장 중 (연결되면 자동 저장)'}}
+const CAPS={};
+S=norm(S);if(seed){const sd=norm(seed);if((sd.updated||0)>(S.updated||0)){S=sd;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}seed=null}pull();setInterval(()=>{if(view==='home')pull()},60000);window.addEventListener('online',()=>{push();pull()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='home')pull()});
 /* sound */
 let ac=null;function tone(fs,d=.12,type='sine'){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();fs.forEach((f,k)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.18,ac.currentTime+k*d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+k*d+d*1.6);o.connect(g).connect(ac.destination);o.start(ac.currentTime+k*d);o.stop(ac.currentTime+k*d+d*1.7)})}catch(e){}}
@@ -183,7 +194,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 function burst(n=24,set=['⭐','✨','🎉','💖','🌟']){for(let i=0;i<n;i++){const s=document.createElement('div');s.className='burst';s.textContent=set[i%set.length];s.style.left=(40+Math.random()*20)+'vw';s.style.top='45vh';s.style.setProperty('--x',(Math.random()*90-45)+'vw');s.style.setProperty('--y',(Math.random()*-60+10)+'vh');document.body.appendChild(s);setTimeout(()=>s.remove(),1300)}}
 /* derived */
 const bkDays=()=>S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;
-const needBk=()=>clearedN()>0&&(bkDays()===null||bkDays()>=7);
+const needBk=()=>!cloudOk&&clearedN()>0&&(bkDays()===null||bkDays()>=7);
 const mkCode=()=>'V8:'+btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({},S,{lastBackup:undefined})))));
 const clearedN=()=>Object.keys(S.cleared).length;
 const NB=Math.ceil(ST.length/5);const bossOk=b=>(S.boss[b]||0)>=80;const bossOpen=b=>{for(let s=5*b;s<Math.min(5*b+5,ST.length);s++)if(!S.cleared[s])return false;return true};
@@ -564,7 +575,7 @@ const wl=wrongList(),days=[];for(let k=13;k>=0;k--){const d=new Date();d.setDate
 app.innerHTML=topBar('👨‍👩‍👧 부모님 화면')+`<div class="sec" style="margin-top:0">📅 출석·플래너 달력</div>${calHTML(calYM||(calYM=ymOf(today())),true)}<div id="dayd" class="card" style="text-align:left;padding:16px"><p class="note">날짜를 누르면 그날 기록이 보여요. 이번 주 날짜는 플래너 완료를 나중에 표시할 수 있어요.</p></div>
 ${tkAdmin()}
 <div class="stats" style="margin-top:16px"><div><b>${clearedN()}/${ST.length}</b>스테이지</div><div><b>${learned().length}</b>배운 단어</div><div><b>${streak()}일</b>연속 출석</div><div><b>${wl.length}</b>복습할 단어</div><div><b>${S.best}점</b>스피드 최고</div><div><b>${Object.keys(S.medals||{}).length}개</b>성실 메달</div><div><b>${Object.keys(S.boss||{}).filter(b=>bossOk(+b)).length}/${NB}</b>보스 통과</div></div>
-<p class="note">${syncNote}. 태블릿과 폰에서 같은 Claude 계정으로 열면 진도가 이어져요.</p>
+<p class="note">${syncNote}${code?' · 하루 한 번 자동 백업':''}</p>
 <div class="sec">보스 테스트 기록</div>${(S.bossLog||[]).length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>보스</th><th>점수</th><th>결과</th></tr></thead><tbody>${S.bossLog.slice(-12).reverse().map(x=>`<tr><td>${x.d}</td><td>보스 ${x.b+1}</td><td class="n">${x.pct}점</td><td>${x.pct>=80?'✅ 통과':'다시 도전'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">아직 없어요.</p>'}
 <div class="sec">최근 2주 출석</div><div class="days">${days.map(([n,y])=>`<span class="${y?'y':''}">${n}</span>`).join('')}</div>
 <div class="sec">자주 틀리는 단어</div>${wl.length?`<div class="scroll"><table class="stack"><thead><tr><th>단어</th><th>뜻</th><th>발음</th><th>틀린 횟수</th></tr></thead><tbody>${wl.slice(0,20).map(o=>`<tr><td><b>${esc(o.w)}</b></td><td>${esc(o.m)}</td><td>${esc(o.p)}</td><td class="n">${S.wrong[o.w]}회</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">아직 없어요.</p>'}
@@ -585,7 +596,7 @@ ${tkAdmin()}
 <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn alt" id="cp">📋 복사</button><button class="btn" id="im">📥 가져오기</button><span id="imc"></span></div>
 <div class="sec">🔓 스테이지 직접 열기</div><p class="note">코드로 못 옮길 때만 써요. 깬 스테이지 수를 넣으면 그만큼 별 3개로 열어줘요.</p>
 <form id="uf" class="row" style="justify-content:flex-start;margin-top:0"><input type="number" id="un" min="1" max="${ST.length}" placeholder="예: 3" style="max-width:140px"><button class="btn alt">열기</button></form>
-<div class="sec">🔧 기기 점검</div>${!window.claude?`<div class="stats"><div><b>${DICT?'✅':'❌'}</b>🎤 발음 체크(마이크)</div><div><b>✅</b>진도는 이 태블릿에 저장</div></div><p class="note">이 앱은 Claude 밖에서 실행 중이라 Claude 연결 항목은 없어요.</p>`:''}<div class="stats" style="${!window.claude?'display:none':''}"><div><b>${ref?'✅':'❌'}</b>Claude 로그인·진도 연결</div><div><b>${DICT?'✅':'❌'}</b>🎤 발음 체크(마이크)${DICT?(SRMODE?' · 크롬 음성인식':' · Claude'):''}</div><div><b>${window.claude?'✅':'❌'}</b>Claude 연결</div></div><p class="note" style="${!window.claude?'display:none':''}">상세: ${['db','user','dictation','tts','uid'].map(k=>k+'='+esc(CAPS[k]||'-')).join(' · ')} · 크롬음성인식=${(window.SpeechRecognition||window.webkitSpeechRecognition)?'있음':'없음'}${SRBLOCK?' (오류: '+esc(SRBLOCK)+')':''}</p><button class="btn alt" data-go="parent">🔄 다시 점검</button><p class="note">브라우저: ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome|CriOS|Safari|Firefox|wv)[^ ;)]*/g)||['알 수 없음']).join(' · '))}</p>
+<div class="sec">🔧 기기 점검</div>${!window.claude?`<div class="stats"><div><b>${DICT?'✅':'❌'}</b>🎤 발음 체크(마이크)</div><div><b>${cloudOk?'✅':'❌'}</b>☁️ 기록 자동 저장</div></div>`:''}<div class="stats" style="${!window.claude?'display:none':''}"><div><b>${cloudOk?'✅':'❌'}</b>Claude 로그인·진도 연결</div><div><b>${DICT?'✅':'❌'}</b>🎤 발음 체크(마이크)${DICT?(SRMODE?' · 크롬 음성인식':' · Claude'):''}</div><div><b>${window.claude?'✅':'❌'}</b>Claude 연결</div></div><p class="note" style="${!window.claude?'display:none':''}">상세: ${['db','user','dictation','tts','uid'].map(k=>k+'='+esc(CAPS[k]||'-')).join(' · ')} · 크롬음성인식=${(window.SpeechRecognition||window.webkitSpeechRecognition)?'있음':'없음'}${SRBLOCK?' (오류: '+esc(SRBLOCK)+')':''}</p><button class="btn alt" data-go="parent">🔄 다시 점검</button><p class="note">브라우저: ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome|CriOS|Safari|Firefox|wv)[^ ;)]*/g)||['알 수 없음']).join(' · '))}</p>
 <div class="sec">🎬 축하 화면 미리보기</div><p class="note">진도에는 영향이 없어요.</p><div class="row" style="justify-content:flex-start;margin-top:0"><button class="btn v" id="pv1">🏰 보스 클리어 화면</button><button class="btn" id="pv2">⭐ 스테이지 완료 화면</button></div>
 <div class="sec">노래 선물 화면</div><button class="btn alt" id="gr">💌 다음에 열 때 선물 화면 다시 보여주기</button>
 <div class="sec">비밀번호 바꾸기</div><button class="btn alt" id="pc">🔑 새 비밀번호 정하기</button>
