@@ -49,7 +49,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612071300"></script>
+<script src="core.js?v=2612082035"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '연결·백업'];
@@ -69,6 +69,8 @@ function render() {
   $('#sync').textContent = !Sync.code ? '아직 연결 안 됨' : Sync.ok === false ? '● 연결 확인 필요 (보낼 내용은 보관 중)' : Sync.last ? `● 최신 기록 (${hm(Sync.last)})` : '● 불러오는 중…';
   const T = today(), comp = compute(s, T);
   [pDays, pWish, pStar, pProg, pLink][page](s, comp, T);
+  /* 단꿈노트 1회독이 2개 이상 밀리면 엄마에게만 한 줄 (지오 화면엔 안 뜸) */
+  if (Sync.code && comp.noteLate >= 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">📒 단꿈노트 1회독이 <b>${comp.noteLate}개</b> 밀려 있어요. 지오 화면엔 하루 1개씩 순서대로 떠요.</div>`);
 }
 
 /* 1. 날짜별 확인 · 취소 · 사정 있는 날 */

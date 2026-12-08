@@ -154,8 +154,13 @@ function compute(s, upto, opt) {
   const prog = {}, done = {}, plan = {};
   Object.values(ITEMS).forEach(it => { prog[it.id] = itemBase(s, it); if (it.total && prog[it.id] >= it.total) done[it.id] = '시작 전'; });
   const curOf = line => line.items.find(id => !done[id]) || null;
-  /* 단꿈노트 1-2-7: 1회독 = 학기 화·토 / 방학 다음 수학 강의 날 강의 앞, 2회독 = 1회독 다음 날, 3회독 = 1회독 7일 뒤 */
-  let lastLec = null; const n1day = {};
+  /* 단꿈노트 1-2-7 — '실제로 한 날' 기준 (2026-12-08 결정)
+     1회독: 강의 뒤 첫 노트 날(학기 화·토 / 방학 다음 평일)부터, 할 때까지 다음 노트 날로 넘어감 · 하루 1개, 강의 순서대로
+     2회독: 1회독을 실제로 한 다음 날 · 3회독: 1회독을 실제로 한 날 + 7일 · 못 하면 다음 노트 날로 넘어감
+     노트 날: 학기 = 목·일 빼고(목은 하교 후 바로 운동, 일요일은 쉼) / 방학 = 평일 */
+  const noteDay = k => isVac(k) ? isWD(k) : ![0, 4].includes(dow(k));
+  const firstN1 = L => { let d = addD(L, 1); while (!(isVac(d) ? isWD(d) : [2, 6].includes(dow(d)))) d = addD(d, 1); return d; };
+  const Q = [], P2 = [], P3 = [];
   for (let k = START; k <= upto; k = addD(k, 1)) {
     const day = s.days[k] || {}, c = day.c || {};
     const p = { line: {}, fixed: [] };
@@ -169,9 +174,15 @@ function compute(s, upto, opt) {
       if (a > 0) p.line[line.id] = { id, from: prog[id] + 1, to: prog[id] + a, amt: a };
     });
     const mt = p.line.math;
-    /* 1회독 날: 방학 = 다음 수학 강의 날(강의 앞) / 학기 = 화·토 (월 강의 → 화, 금 강의 → 토) */
-    if (lastLec && (isVac(k) ? !!mt : [2, 6].includes(dow(k)))) { n1day[k] = lastLec; lastLec = null; }
-    const n1 = n1day[k] || null, n2 = n1day[addD(k, -1)] || null, n3 = n1day[addD(k, -7)] || null;
+    const futureK = opt.assumeAfter && k > opt.assumeAfter;
+    /* 다시 볼 ☆이 하나도 없는 2·3회독은 할 게 없으니 지나간 날엔 저절로 끝 */
+    if (!futureK) [P2, P3].forEach(P => { for (let i = P.length - 1; i >= 0; i--) if (P[i].due <= k && starCount(s, P[i].id, P[i].ch) === 0) P.splice(i, 1); });
+    let n1 = null, n2 = null, n3 = null;
+    if (noteDay(k)) {
+      if (Q[0] && Q[0].from <= k) n1 = { ...Q[0], late: Q[0].from < k };
+      n2 = P2.find(x => x.due <= k) || null;
+      n3 = P3.find(x => x.due <= k) || null;
+    }
     if (n1 || n2 || n3) p.note = { n1, n2, n3 };
     const part = chubiPart(k), chId = curOf(LINES.find(l => l.id === 'chubi'));
     if (part && chId) p.hw = { id: chId, n: prog[chId] + 1, part };
@@ -179,14 +190,20 @@ function compute(s, upto, opt) {
     p.fixed = FIXED.filter(f => f.on(k, ctx)).map(f => f.id);
     plan[k] = p;
     const future = opt.assumeAfter && k > opt.assumeAfter;
-    if (mt && ITEMS[mt.id].note && (future || c[mt.id] != null)) lastLec = { id: mt.id, ch: mt.from };
+    if (p.note && (future || c.note != null)) {
+      const { n1, n2, n3 } = p.note;
+      if (n1) { Q.shift(); P2.push({ id: n1.id, ch: n1.ch, due: addD(k, 1) }); P3.push({ id: n1.id, ch: n1.ch, due: addD(k, 7) }); }
+      if (n2) P2.splice(P2.indexOf(n2), 1);
+      if (n3) P3.splice(P3.indexOf(n3), 1);
+    }
+    if (mt && ITEMS[mt.id].note && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k) });
     Object.values(p.line).forEach(x => {
       const add = future ? x.amt : (c[x.id] != null ? Number(c[x.id]) : 0);
       if (!add) return; prog[x.id] += add; const it = ITEMS[x.id];
       if (it.total && prog[x.id] >= it.total && !done[x.id]) done[x.id] = k;
     });
   }
-  return { prog, done, plan };
+  return { prog, done, plan, noteLate: Q.filter(x => x.from < upto).length };
 }
 
 const SHORT_ITEM = { dg42: '4-2', dg51: '5-1', ch2: '2권', ch3: '3권' };
@@ -213,7 +230,7 @@ function tasksFor(s, k, comp) {
       const { n1, n2, n3 } = p.note, nm = x => `${SHORT_ITEM[x.id]} ${x.ch}차시`, cnt = x => starCount(s, x.id, x.ch);
       const star = x => k <= today() ? ` ☆${cnt(x)}개` : ' ☆';
       const pre = [n3 && `3회독 ${nm(n3)}${star(n3)}`, n2 && `2회독 ${nm(n2)}${star(n2)}`].filter(Boolean);
-      if (n1) { what = `1회독 ${nm(n1)}`; sub = pre.length ? '먼저 ' + pre.join(' → ') : '모르면 ☆'; }
+      if (n1) { what = `1회독 ${nm(n1)}`; sub = (n1.late ? '지난번 거부터 하자 · ' : '') + (pre.length ? '먼저 ' + pre.join(' → ') : '모르면 ☆'); }
       else { what = pre.join(' · '); sub = n3 ? '알면 ○, 또 틀리면 ☆ 하나 더' : '알면 ☆에 ○, 또 틀리면 ☆☆'; }
       const all = [n3, n2].filter(Boolean);
       if (!n1 && k <= today() && all.every(x => cnt(x) === 0)) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
