@@ -24,6 +24,7 @@ h1{font:400 22px Jua,sans-serif;margin:2px 0}.sub{font-size:13px;color:var(--sof
 .note{font-size:13px;color:var(--soft)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
+.tks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tk{font:400 14px Jua,sans-serif;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px dashed var(--line);background:#fff;color:var(--soft);cursor:pointer}.tk.on{border:1.5px solid #3B8B5A;background:#EAF6EE;color:#2E6B45}
 .b{font:400 15px Jua,sans-serif;min-height:42px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;cursor:pointer}
 .b.red{border-color:var(--red);color:var(--red)}.b.ink{background:var(--ink);color:#fff;border-color:var(--ink)}.b.rain{border-color:var(--rain);color:var(--rain)}.b.on{background:var(--rainbg)}
 .bs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -49,7 +50,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612090832"></script>
+<script src="core.js?v=2612090845"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '연결·백업'];
@@ -75,17 +76,25 @@ function render() {
 
 /* 1. 날짜별 확인 · 취소 · 사정 있는 날 */
 function pDays(s, comp, T) {
-  let h = `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. 아프거나 사정이 있는 날은 '사정 있는 날'. 지오 화면에는 알림이 가지 않아요.</div></div><div class="card">`;
+  let h = `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. 아프거나 사정이 있는 날은 '사정 있는 날'. 지오 화면에는 알림이 가지 않아요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
   for (let k = addD(T, 1), i = 0; i < 22; i++) {
     k = addD(k, -1); if (k < START) break;
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
-      <div class="note">${tasks.map(t => `${t.checked ? '✓' : '·'} ${esc(t.name)}${t.what ? ' ' + esc(t.what) : ''}`).join(' &nbsp;')}</div></div>
+      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : '○'} ${esc(t.name)}${t.what ? ' ' + esc(t.what) : ''}</button>`).join('')}</div></div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
   $('#page').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = b.dataset.cx; Sync.set(`days/${k}/done`, null); Sync.set(`days/${k}/cx`, Date.now()); toast(`${fmtMD(k)} 황금 도장을 취소했어요`); });
+  $('#page').querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
+    const [k, id, amt] = b.dataset.tk.split('|'), on = b.classList.contains('on');
+    Sync.set(`days/${k}/c/${id}`, on ? null : Number(amt));
+    const st = Sync.state, ts = tasksFor(st, k, compute(st, k)), all = ts.length && ts.every(t => t.checked), d = st.days[k] || {};
+    if (all && !d.done) { Sync.set(`days/${k}/done`, Date.now()); Sync.set(`days/${k}/mom`, true); toast(`${fmtMD(k)} 체크했어요 · 칸이 다 차서 황금 도장도 찍었어요`); }
+    else if (!all && d.done && on) { Sync.set(`days/${k}/done`, null); toast(`${fmtMD(k)} 체크를 풀었어요 · 황금 도장도 내려놨어요`); }
+    else toast(on ? `${fmtMD(k)} 체크를 풀었어요` : `${fmtMD(k)} 체크했어요`);
+  });
   $('#page').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const k = b.dataset.ex, on = !!((Sync.state.days[k] || {}).ex); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? '사정 있는 날을 해제했어요' : '사정 있는 날로 표시했어요'); });
 }
 

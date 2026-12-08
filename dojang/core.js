@@ -81,9 +81,9 @@ const FIXED = [
   { id: 'chA', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwA },
   { id: 'chB', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwB },
   { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) },
-  { id: 'tc', name: '팀샬롯', tag: '영어', on: k => isVac(k) && isWD(k) },
+  { id: 'tc', name: '팀샬롯', tag: '영어', on: k => k >= '2026-12-09' },   /* 매일 (2026-12-09부터) */
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => false },   /* 2026-12 학기부터 쉼 (프리패스, 단꿈노트 습관이 먼저) — 3월에 다시 정함 */
-  { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && isWE(k) },   /* 토·일 (한자 문제집 없는 날) */
+  { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && (isWE(k) || (dow(k) === 3 && k <= '2027-01-06')) },   /* 토·일 (한자 문제집 없는 날) + 1/6까지 수요일 */
   { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && (isWD(k) || dow(k) === 6) },   /* 월~금 저녁 + 토요일 보스데이 (주6일) */
 ];
 
