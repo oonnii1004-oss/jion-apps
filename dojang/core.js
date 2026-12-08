@@ -59,7 +59,7 @@ const LINES = [
   { id: 'geo', name: '도형 · 빨강도형', tag: '도형', items: ['rd'],
     amt: k => k < START ? 0 : (isVac(k) || isWE(k)) ? 4 : 0 },
   { id: 'dj', name: '독해 · 독해력자신감3', tag: '독해', items: ['dj3'],
-    amt: k => k < START ? 0 : isVac(k) ? (isWE(k) ? (dow(k) === 6 ? 1 : 0) : 2) : ([1, 2, 4, 5, 6].includes(dow(k)) ? 1 : 0) },   /* 학기: 단꿈독해 수요일이라 월·화·목·금·토 아침 */
+    amt: k => k < START ? 0 : isVac(k) ? (isWE(k) ? (dow(k) === 6 ? 1 : 0) : 2) : (dow(k) !== 0 ? 1 : 0) },   /* 학기: 월~토 아침 (단꿈독해 쉬는 동안 수요일도 — 3월에 다시 정함) */
   { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'], open: VAC_START,
     amt: k => k >= HK_START && isWD(k) ? 1 : 0 },
   { id: 'hanja', name: '한자 · 한자 어휘', tag: '한자', items: ['hj4b'], open: VAC_START,
@@ -255,7 +255,7 @@ function dayLayout(s, k, comp) {
   if (!isVac(k)) {
     /* 학기 평일: 아침(7:20) = 독해력자신감, 수요일만 원리셈 / 단꿈수학 강의 = 방과후 / 나머지는 저녁 */
     if (isWE(k)) return tasks.map(t => ({ t }));
-    const calc = ['w42', 'c4', 'w43', 'w44'], am = t => t.id === 'dj3' || (dow(k) === 3 && calc.includes(t.id));
+    const am = t => t.id === 'dj3';   /* 아침은 독해력자신감 하나 · 원리셈은 매일 저녁 */
     /* 하교 후(잠깐 쉬고 바로): 월·금 단꿈수학 강의, 화요일 단꿈노트 */
     const pm = t => ['dg42', 'dg51'].includes(t.id) || (dow(k) === 2 && t.id === 'note');
     return tasks.filter(am).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).map(t => ({ t, time: '저녁' })));
