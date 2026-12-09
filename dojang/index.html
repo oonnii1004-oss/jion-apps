@@ -115,6 +115,11 @@ table.wk{width:100%;border-collapse:collapse;table-layout:fixed;min-width:640px}
 .guide ol{margin:6px 0 0;padding-left:24px;font-size:17px;line-height:1.6}
 .guide p{margin:6px 0 0;font-size:15px}
 .guide.one{font:400 16px Jua,sans-serif}
+.shelf{background:#FFF8E6;border:1px solid #F1DFAF;border-radius:16px;padding:12px 16px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.shelf>b{font:400 18px Jua,sans-serif;color:#8A6A00;margin-right:6px}
+.bk{background:#fff;border:1px solid #F1DFAF;border-radius:12px;padding:6px 12px;font:400 15px Jua,sans-serif;display:inline-flex;flex-direction:column;line-height:1.25}.bk small{font:400 12px sans-serif;color:var(--soft)}
+.bk0{font-size:15px;color:#A8A59C}
+.tile.half{background:#FFFBEF;border-color:#E9C46A}.half-tag{font:400 14px Jua,sans-serif;color:#B07D00}
 .legend{font-size:14px;color:var(--soft);margin:10px 2px}
 .fl{overflow-x:auto;margin:4px -4px 0;padding:0 4px 24px}
 .flg{position:relative;min-width:880px;display:grid;grid-template-columns:118px minmax(0,1fr);row-gap:8px}
@@ -176,14 +181,14 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612090845"></script>
+<script src="core.js?v=2612090930"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j' };
 const SHORT = { dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
-const FALLBACK = { oo: '학습기', tc: '1강', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게' };
+const FALLBACK = { oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게' };
 const FAR = '2027-12-31';
 let flSel = null;
 let page = 0, rvItem = 'dg42', rvCh = null, rvMax = {}, wkOff = 0, rate = {};
@@ -236,11 +241,12 @@ function pToday(s, comp, rw, T) {
   h += `<div class="cheer">${introNeed ? '<div class="intro">💌 엄마가 시험 준비로 미리 쌓아 둔 응원 메시지를 보내 드립니다. 매일 하나씩 열어 봐!</div>' : ''}<b>💌 엄마의 응원</b><p>${esc(ch.text)}</p>${ch.mom ? '<small>✍️ 오늘 엄마가 직접 쓴 응원이야</small>' : ''}${introNeed ? '<button id="cheerok">알겠어!</button>' : ''}</div>`;
   if (ex) h += `<div class="rest">🌈 오늘은 쉬는 날이야. 푹 쉬고 와!</div>`;
   if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); bindCheer(); return; }
+  const half = id => !!((((s.days[T] || {}).part) || {})[id]);
   h += hkGuide(s, T, comp);
-  h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''}" data-t="${t.id}" data-a="${t.amt}">
+  h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''} ${!t.checked && half(t.id) ? 'half' : ''}" data-t="${t.id}" data-a="${t.amt}">
     ${r.time ? `<span class="tm">${r.time}</span>` : ''}<span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
     <span class="nm">${esc(SHORT[t.id] || t.name)}</span>
-    <span class="amt">${esc(t.what || FALLBACK[t.id] || '오늘 할 일')}</span>${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
+    <span class="amt">${esc(t.what || (FALLBACK[t.id] ?? '오늘 할 일'))}</span>${!t.checked && half(t.id) ? '<span class="half-tag">△ 일부만 했어 · 남은 거 이어서 하자 ▶</span>' : ''}${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
     ${timer(T, t)}
     ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
   h += `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
@@ -255,6 +261,8 @@ function pToday(s, comp, rw, T) {
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
+    if (id === 'oo' && !on && !b._ok) { ooAsk(T, () => { b._ok = true; b.click(); }); return; }
+    if (id === 'oo') Sync.set(`days/${T}/part/oo`, null);
     const tx = (((Sync.state.days[T] || {}).t) || {})[id];
     if (!on && tx && tx.s && !tx.e) Sync.set(`days/${T}/t/${id}/e`, Date.now());
     if (on && tx && tx.e) Sync.set(`days/${T}/t/${id}/e`, null);
@@ -281,6 +289,15 @@ function hkGuide(s, T, comp) {
   if (n <= 9) return `<div class="guide one">📘 한능검: 영상 → 강의 → 10분 쉬기 → 풀기 → 채점 → 해설 <b>❶❷❸</b></div>`;
   return '';
 }
+/* 온리원: 과목이 2~4개라 '일부만 / 전체 다' 물어봄 — 일부만이면 △ 표시로 남겨서 저녁에 이어 하기 */
+function ooAsk(T, all) {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><div class="gface">📚</div><p class="gtalk" style="margin:10px 0 16px">온리원 오늘 과목, 전부 다 했어?</p><button class="btn" id="ooa">전체 다 했어! ⭕</button> <button class="btn" id="oop" style="background:#FFF4D6;color:#8A6A00;border:1px solid #E9C46A">일부만 했어 △</button></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#ooa').onclick = () => { o.remove(); all(); };
+  o.querySelector('#oop').onclick = () => { o.remove(); Sync.set(`days/${T}/part/oo`, Date.now()); toast('△ 표시해 뒀어. 남은 과목 하고 다시 눌러 줘!'); };
+}
+
 function hkAsk(T, yes) {
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface">📘</div><p class="gtalk" style="margin:10px 0 16px">틀린 문제, 해설 <b>❶❷❸</b>까지 봤어?<br><span style="font-size:16px;color:var(--soft)">다 맞았으면 응!</span></p><button class="btn" id="hky">응, 다 했어!</button> <button class="btn" id="hkn" style="background:#fff;color:var(--soft);border:1px solid var(--line)">앗, 아직</button></div>`;
@@ -353,12 +370,16 @@ function pWeek(s, comp, rw, T) {
 function pMap(s, comp, rw, T, proj) {
   const nDone = Object.keys(comp.done).filter(id => comp.done[id] !== '시작 전').length;
   let h = `<div class="ttl"><h2>완결 지도</h2><span>완결 증서 ${nDone}장</span></div>`;
+  /* 📚 완결북: 끝낸 책은 진행 줄에서 빠져 여기로 */
+  const fin = Object.keys(comp.done).filter(id => comp.done[id] !== '시작 전').sort((a, b) => comp.done[a] < comp.done[b] ? -1 : 1);
+  h += `<div class="shelf"><b>📚 완결북 ${fin.length}권</b>${fin.length ? fin.map(id => `<span class="bk">📜 ${esc(ITEMS[id].name)}<small>${fmtMD(comp.done[id])} 완결</small></span>`).join('') : '<span class="bk0">첫 완결 책이 여기에 꽂혀요!</span>'}</div>`;
   openLines(T).forEach(line => {
+    if (line.items.every(id => comp.done[id])) return;
     h += `<div class="ln">${line.name}</div>`;
     const cur = line.items.find(id => !comp.done[id]);
     const pr = rate[line.id] ? compute(s, FAR, { assumeAfter: addD(T, -1), rate: { [line.id]: rate[line.id] } }) : null;
     const sp0 = spans(proj);
-    line.items.filter(id => T >= VAC_START || !sp0[id] || sp0[id].s < VAC_START).forEach(id => {
+    line.items.filter(id => !comp.done[id] && (T >= VAC_START || !sp0[id] || sp0[id].s < VAC_START)).forEach(id => {
       const it = ITEMS[id], p = comp.prog[id], dn = comp.done[id] && comp.done[id] !== '시작 전' ? comp.done[id] : null;
       const pct = it.total ? Math.min(100, Math.round(p / it.total * 100)) : 0;
       const st = dn ? '' : id === cur ? '<span class="pill now">진행 중</span>' : '<span class="pill">대기</span>';

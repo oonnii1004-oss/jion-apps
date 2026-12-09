@@ -60,11 +60,11 @@ const LINES = [
     amt: k => k < START ? 0 : (isVac(k) || isWE(k)) ? 4 : 0 },
   { id: 'dj', name: '독해 · 독해력자신감3', tag: '독해', items: ['dj3'],
     amt: k => k < START ? 0 : isVac(k) ? (isWE(k) ? (dow(k) === 6 ? 1 : 0) : 2) : (dow(k) !== 0 ? 1 : 0) },   /* 학기: 월~토 아침 (단꿈독해 쉬는 동안 수요일도 — 3월에 다시 정함) */
-  { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'], open: VAC_START,
+  { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'], open: VAC_START, win: k => k >= HK_START,
     amt: k => k >= HK_START && isWD(k) ? 1 : 0 },
   { id: 'hanja', name: '한자 · 한자 어휘', tag: '한자', items: ['hj4b'], open: VAC_START,
     amt: k => isVac(k) && isWD(k) ? 1 : 0 },
-  { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: VAC_START,
+  { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: VAC_START, win: k => k >= CHUBI_START && k <= CHUBI_END, only: 'vac',
     amt: k => k >= CHUBI_START && k <= CHUBI_END && [3, 6].includes(dow(k)) ? 1 : 0 },
   /* 단꿈독서: 토요일 1차시 — 진도만 따라가고 완결 지도·흐름엔 아직 안 넣음(지오와 상의 후 정함) */
   { id: 'dsr', name: '단꿈독서', tag: '독해', items: ['ds2'], hide: true,
@@ -74,14 +74,48 @@ const LINES = [
 const openLines = k => LINES.filter(l => !l.hide && (!l.open || k >= l.open));
 const openItemIds = k => openLines(k).flatMap(l => l.items);
 
-/* 추비독 숙제: 강의 직전 이틀에 나눠서 — 월·목 앞부분, 화·금 뒷부분 (강의는 수·토) */
-const chubiPart = k => k >= CHUBI_START && k <= CHUBI_END ? ({ 1: 'A', 4: 'A', 2: 'B', 5: 'B' })[dow(k)] || null : null;
+/* 추비독 숙제: 강의 직전 이틀에 나눠서 — 이틀 전 앞부분(A), 하루 전 뒷부분(B) · 강의 요일을 바꾸면 따라감 (기본 강의 수·토 → 월·목 A, 화·금 B) */
+function chubiPart(s, k) {
+  const L = LINES.find(l => l.id === 'chubi'), it = ITEMS.ch2, on = d => lineAmt(s, L, d, it) > 0;
+  if (on(k)) return null;
+  if (on(addD(k, 1))) return 'B';
+  if (on(addD(k, 2))) return 'A';
+  return null;
+}
+
+/* ---------- 엄마 리모컨 '요일 설정' ----------
+   cfg.wd[과목][바꾼 날] = { sem: '1111100', vac: '…' } (월화수목금토일 7자리, 1=함)
+   바꾼 날부터 앞으로만 적용 — 지난 날 계획·기록은 그대로 */
+const modeOf = k => isVac(k) ? 'vac' : 'sem';
+const wdIdx = k => (dow(k) + 6) % 7;
+function wdOverride(s, key, k) {
+  const v = ((s.cfg || {}).wd || {})[key]; if (!v) return null;
+  const m = modeOf(k); let best = null;
+  Object.keys(v).sort().forEach(f => { if (f <= k && v[f] && v[f][m]) best = v[f][m]; });
+  return best;
+}
+function lineAmt(s, line, k, it) {
+  const a = line.amt(k, it), o = wdOverride(s, line.id, k);
+  if (!o || k < START || (line.open && k < line.open) || (line.win && !line.win(k)) || (line.only && modeOf(k) !== line.only)) return a;
+  if (o[wdIdx(k)] !== '1') return 0;
+  if (a > 0) return a;
+  /* 새로 넣은 요일: 같은 학기/방학의 가까운 날 양을 그대로 */
+  for (let i = 1; i <= 14; i++) for (const d of [addD(k, -i), addD(k, i)]) if (modeOf(d) === modeOf(k)) { const b = line.amt(d, it); if (b > 0) return b; }
+  return it.unit === '쪽' ? (it.step || 3) : 1;
+}
+const WD_FIXED = ['oo', 'tc', 'ani', 'hjd', 'dkr'];   /* 단꿈노트·추비독 숙제는 강의를 따라가서 직접 안 고름 */
+function fixedOn(s, f, k, ctx) {
+  if (!WD_FIXED.includes(f.id)) return f.on(k, ctx);
+  const o = wdOverride(s, f.id, k);
+  if (!o || k < (f.start || START)) return f.on(k, ctx);
+  return o[wdIdx(k)] === '1';
+}
 const FIXED = [
   { id: 'note', name: '단꿈노트', tag: '수학', on: (k, ctx) => !!ctx.note },
   { id: 'chA', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwA },
   { id: 'chB', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwB },
   { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) },
-  { id: 'tc', name: '팀샬롯', tag: '영어', on: k => k >= '2026-12-09' },   /* 매일 (2026-12-09부터) */
+  { id: 'tc', name: '팀샬롯', tag: '영어', start: '2026-12-09', on: k => k >= '2026-12-09' },   /* 매일 (2026-12-09부터) */
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => false },   /* 2026-12 학기부터 쉼 (프리패스, 단꿈노트 습관이 먼저) — 3월에 다시 정함 */
   { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && (isWE(k) || (dow(k) === 3 && k <= '2027-01-06')) },   /* 토·일 (한자 문제집 없는 날) + 1/6까지 수요일 */
   { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && (isWD(k) || dow(k) === 6) },   /* 월~금 저녁 + 토요일 보스데이 (주6일) */
@@ -159,14 +193,14 @@ function compute(s, upto, opt) {
      2회독: 1회독을 실제로 한 다음 날 · 3회독: 1회독을 실제로 한 날 + 7일 · 못 하면 다음 노트 날로 넘어감
      노트 날: 학기 = 목·일 빼고(목은 하교 후 바로 운동, 일요일은 쉼) / 방학 = 평일 */
   const noteDay = k => isVac(k) ? isWD(k) : ![0, 4].includes(dow(k));
-  const firstN1 = L => { let d = addD(L, 1); while (!(isVac(d) ? isWD(d) : [2, 6].includes(dow(d)))) d = addD(d, 1); return d; };
+  const firstN1 = L => { let d = addD(L, 1); while (!noteDay(d)) d = addD(d, 1); return d; };   /* 강의 다음 노트 날 (기본: 월→화, 금→토) — 강의 요일을 바꾸면 따라감 */
   const Q = [], P2 = [], P3 = [];
   for (let k = START; k <= upto; k = addD(k, 1)) {
     const day = s.days[k] || {}, c = day.c || {};
     const p = { line: {}, fixed: [] };
     LINES.forEach(line => {
       const id = curOf(line); if (!id) return;
-      const it = ITEMS[id]; let a = line.amt(k, it);
+      const it = ITEMS[id]; let a = lineAmt(s, line, k, it);
       const future = opt.assumeAfter && k > opt.assumeAfter;
       if (future && opt.rate && opt.rate[line.id] && a > 0) a = opt.rate[line.id] * (it.unit === '쪽' ? (it.step || 3) : 1);
       if (it.total) a = Math.min(a, it.total - prog[id]);
@@ -184,10 +218,10 @@ function compute(s, upto, opt) {
       n3 = P3.find(x => x.due <= k) || null;
     }
     if (n1 || n2 || n3) p.note = { n1, n2, n3 };
-    const part = chubiPart(k), chId = curOf(LINES.find(l => l.id === 'chubi'));
+    const part = chubiPart(s, k), chId = curOf(LINES.find(l => l.id === 'chubi'));
     if (part && chId) p.hw = { id: chId, n: prog[chId] + 1, part };
     const ctx = { note: p.note, hwA: p.hw && part === 'A', hwB: p.hw && part === 'B' };
-    p.fixed = FIXED.filter(f => f.on(k, ctx)).map(f => f.id);
+    p.fixed = FIXED.filter(f => fixedOn(s, f, k, ctx)).map(f => f.id);
     plan[k] = p;
     const future = opt.assumeAfter && k > opt.assumeAfter;
     if (p.note && (future || c.note != null)) {

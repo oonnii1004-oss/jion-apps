@@ -24,6 +24,7 @@ h1{font:400 22px Jua,sans-serif;margin:2px 0}.sub{font-size:13px;color:var(--sof
 .note{font-size:13px;color:var(--soft)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
+.wdr{display:flex;align-items:center;gap:4px;margin-top:8px}.wdm{width:38px;font:400 14px Jua,sans-serif;color:var(--soft)}.wdb{flex:1;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font:400 15px Jua,sans-serif;color:#B5B2A8}.wdb.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .tks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tk{font:400 14px Jua,sans-serif;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px dashed var(--line);background:#fff;color:var(--soft);cursor:pointer}.tk.on{border:1.5px solid #3B8B5A;background:#EAF6EE;color:#2E6B45}
 .b{font:400 15px Jua,sans-serif;min-height:42px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;cursor:pointer}
 .b.red{border-color:var(--red);color:var(--red)}.b.ink{background:var(--ink);color:#fff;border-color:var(--ink)}.b.rain{border-color:var(--rain);color:var(--rain)}.b.on{background:var(--rainbg)}
@@ -50,10 +51,10 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612090845"></script>
+<script src="core.js?v=2612090930"></script>
 <script>
 const $ = s => document.querySelector(s);
-const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '연결·백업'];
+const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '연결·백업'];
 let page = 0;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2400); }
 Sync.outKey = 'dojang_r_outbox'; Sync.cacheKey = 'dojang_r_cache'; Sync.init();
@@ -64,12 +65,12 @@ const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate
 function render() {
   $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
   $('#prev').disabled = page === 0; $('#next').disabled = page === PAGES.length - 1;
-  if (!Sync.code) { page = 4; }
+  if (!Sync.code) { page = 5; }
   const s = Sync.state;
   $('#sync').className = 'sub' + (Sync.ok === false ? ' bad' : '');
   $('#sync').textContent = !Sync.code ? '아직 연결 안 됨' : Sync.ok === false ? '● 연결 확인 필요 (보낼 내용은 보관 중)' : Sync.last ? `● 최신 기록 (${hm(Sync.last)})` : '● 불러오는 중…';
   const T = today(), comp = compute(s, T);
-  [pDays, pWish, pStar, pProg, pLink][page](s, comp, T);
+  [pDays, pWish, pStar, pProg, pWd, pLink][page](s, comp, T);
   /* 단꿈노트 1회독이 2개 이상 밀리면 엄마에게만 한 줄 (지오 화면엔 안 뜸) */
   if (Sync.code && comp.noteLate >= 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">📒 단꿈노트 1회독이 <b>${comp.noteLate}개</b> 밀려 있어요. 지오 화면엔 하루 1개씩 순서대로 떠요.</div>`);
 }
@@ -82,7 +83,7 @@ function pDays(s, comp, T) {
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
-      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : '○'} ${esc(t.name)}${t.what ? ' ' + esc(t.what) : ''}</button>`).join('')}</div></div>
+      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.what ? ' ' + esc(t.what) : ''}</button>`).join('')}</div></div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
@@ -174,6 +175,45 @@ function pProg(s, comp, T) {
 }
 
 /* 5. 연결 · 백업 */
+/* 5. 요일 설정 — 과목마다 학기/방학 요일을 빼고 넣기 (오늘부터 앞으로만, 지난 기록은 그대로) */
+const WDN = ['월', '화', '수', '목', '금', '토', '일'];
+function wdRepWeek(mode, T) {   /* 보여 줄 대표 주: 다음 주 월요일부터 (오늘부터 바뀌는 내용이 온전히 보이게) */
+  let w = addD(T, (7 - wdIdx(T)) % 7 || 7);
+  if (w < START) w = addD(START, (7 - wdIdx(START)) % 7);
+  const allIn = m => [0, 1, 2, 3, 4, 5, 6].every(i => modeOf(addD(w, i)) === m);
+  if (mode === 'vac') return allIn('vac') && w >= '2027-01-18' ? w : '2027-01-18';
+  return allIn('sem') ? w : '2027-03-01';
+}
+const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)', geo: '빨강도형', dj: '독해력자신감3', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서' };
+function wdRows(s) {
+  const comp = compute(s, today()), rows = [];
+  LINES.forEach(l => { if (l.items.every(id => comp.done[id])) return; rows.push({ key: l.id, name: WD_NAME[l.id] || l.name, modes: l.only ? [l.only] : ['sem', 'vac'], line: l }); });
+  WD_FIXED.forEach(id => { const f = FIXED.find(x => x.id === id); rows.push({ key: id, name: f.name, modes: ['sem', 'vac'], fixed: f }); });
+  return rows;
+}
+function wdCur(s, r, mode, T, done) {
+  const w = wdRepWeek(mode, T);
+  return WDN.map((_, i) => { const k = addD(w, i);
+    if (r.line) { const it = ITEMS[r.line.items.find(id => !done[id]) || r.line.items[0]]; return lineAmt(s, r.line, k, it) > 0 ? '1' : '0'; }
+    return fixedOn(s, r.fixed, k, {}) ? '1' : '0'; }).join('');
+}
+function pWd(s, comp, T) {
+  let h = `<div class="card"><div class="h2">요일 설정</div><div class="note">과목마다 학기·방학에 하는 요일을 눌러서 빼거나 넣어요. <b>오늘부터 앞으로만</b> 바뀌고, 지난 날 기록은 그대로예요. 완결 예상일·이번 주 표·전체 흐름이 바로 다시 계산돼요. 지오 화면에는 알림이 가지 않아요.<br>단꿈노트 회독과 추비독 숙제는 강의 요일을 따라 자동으로 맞춰져요.</div></div>`;
+  wdRows(s).forEach(r => {
+    h += `<div class="card"><b>${esc(r.name)}</b>`;
+    r.modes.forEach(m => { const cur = wdCur(s, r, m, T, comp.done);
+      h += `<div class="wdr"><span class="wdm">${m === 'sem' ? '학기' : '방학'}</span>${WDN.map((d, i) => `<button class="wdb ${cur[i] === '1' ? 'on' : ''}" data-wd="${r.key}|${m}|${i}">${d}</button>`).join('')}</div>`; });
+    h += `</div>`;
+  });
+  $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-wd]').forEach(b => b.onclick = () => {
+    const [key, m, i] = b.dataset.wd.split('|'), r = wdRows(Sync.state).find(x => x.key === key);
+    const cur = wdCur(Sync.state, r, m, today(), compute(Sync.state, today()).done).split(''); cur[i] = cur[i] === '1' ? '0' : '1';
+    Sync.set(`cfg/wd/${key}/${today()}/${m}`, cur.join(''));
+    toast(`${r.name} ${m === 'sem' ? '학기' : '방학'} ${WDN[i]}요일 ${cur[i] === '1' ? '넣었어요' : '뺐어요'} (오늘부터)`);
+  });
+}
+
 function pLink(s, comp, T) {
   let h = '';
   if (!Sync.code) {
