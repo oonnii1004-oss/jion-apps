@@ -73,6 +73,7 @@ button:focus-visible{outline:4px solid var(--violet);outline-offset:3px}
 .slot,.lt{width:clamp(44px,7vw,60px);height:clamp(54px,8vw,66px);border-radius:16px;display:grid;place-items:center;font:400 clamp(26px,4vw,34px) Jua,sans-serif}
 .slot{background:var(--bg);border:3px dashed var(--line)}
 .slot.f{background:var(--sun);border:0;color:#3A2E2A}
+.slot.fx{background:light-dark(#E9F7F5,#24403D);border:0;color:var(--ink)}.slot.bl{border-color:var(--violet);background:light-dark(#F1EDFF,#2E2850)}
 .lt{background:var(--violet);color:#fff;box-shadow:0 5px 0 #5639D9}
 .lt[disabled]{opacity:.18;box-shadow:none}
 .shake{animation:shake .4s}
@@ -156,16 +157,16 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const KEY='vocab800_v1';
-const fresh=()=>({cleared:{},wrong:{},days:[],best:0,maxStreak:0,sound:true,updated:0,boss:{},bossLog:[],daily:{},medals:{},tickets:[],clearedAt:{}});
+const fresh=()=>({cleared:{},wrong:{},days:[],best:0,maxStreak:0,sound:true,updated:0,boss:{},bossLog:[],daily:{},medals:{},tickets:[],clearedAt:{},lv:{},lvc:{},srs:{},mchk:{},moon:[]});
 let S=fresh();try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(fresh(),JSON.parse(r))}catch(e){}
 const FB='https://jio-world-4f01a-default-rtdb.asia-southeast1.firebasedatabase.app/animal/',CK='animal_code';
 let code='',pushing=false,again=false,tmr=null,syncNote='이 기기에 저장 중',seed=null,cloudOk=false;
 try{const h=(location.hash||'').slice(1);if(h.length>=20){const [c,sd]=h.split('~');localStorage.setItem(CK,c);if(sd){const b=atob(sd.replace(/-/g,'+').replace(/_/g,'/'));seed=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,x=>x.charCodeAt(0))))}history.replaceState(null,'',location.pathname)}code=localStorage.getItem(CK)||''}catch(e){}
 const furl=p=>FB+code+'/'+p+'.json';
-function norm(r){r=Object.assign(fresh(),r||{});['cleared','wrong','boss','daily','medals','clearedAt'].forEach(k=>{const v=r[k];if(Array.isArray(v)){const o={};v.forEach((x,i)=>{if(x!=null)o[i]=x});r[k]=o}else if(!v||typeof v!=='object')r[k]={}});['days','bossLog','tickets'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=r[k]&&typeof r[k]==='object'?Object.values(r[k]):[];r[k]=r[k].filter(x=>x!=null)});if(r.studyDays&&!Array.isArray(r.studyDays))r.studyDays=Object.values(r.studyDays);r.tickets=r.tickets.map(t=>Object.assign({wish:'',ws:'none',reason:'',tries:0,res:null,rv:[],rvDone:false,done:false,gift:false},t,{rv:Array.isArray(t.rv)?t.rv:(t.rv?Object.values(t.rv):[])}));return r}
+function norm(r){r=Object.assign(fresh(),r||{});['cleared','wrong','boss','daily','medals','clearedAt','lv','lvc','srs','mchk'].forEach(k=>{const v=r[k];if(Array.isArray(v)){const o={};v.forEach((x,i)=>{if(x!=null)o[i]=x});r[k]=o}else if(!v||typeof v!=='object')r[k]={}});['days','bossLog','tickets','moon'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=r[k]&&typeof r[k]==='object'?Object.values(r[k]):[];r[k]=r[k].filter(x=>x!=null)});if(r.studyDays&&!Array.isArray(r.studyDays))r.studyDays=Object.values(r.studyDays);if(r.bfix&&r.bfix.ws&&!Array.isArray(r.bfix.ws))r.bfix.ws=Object.values(r.bfix.ws);if(r.bfix&&!r.bfix.ws)r.bfix=null;r.tickets=r.tickets.map(t=>Object.assign({wish:'',ws:'none',reason:'',tries:0,res:null,rv:[],rvDone:false,done:false,gift:false},t,{rv:Array.isArray(t.rv)?t.rv:(t.rv?Object.values(t.rv):[])}));return r}
 async function push(){if(!code)return;if(pushing){again=true;return}pushing=true;try{const r=await fetch(furl('state'),{method:'PUT',body:JSON.stringify(S)});if(!r.ok)throw 0;cloudOk=true;syncNote='☁️ 기록 자동 저장됨';const d=today();let bk='';try{bk=localStorage.getItem('animal_bk')||''}catch(e){}if(bk!==d){const b=await fetch(furl('backup/'+d),{method:'PUT',body:JSON.stringify(S)});if(b.ok)try{localStorage.setItem('animal_bk',d)}catch(e){}}}catch(e){syncNote='⚠️ 인터넷이 끊겨 이 기기에만 저장 중 (연결되면 자동 저장)'}pushing=false;if(again){again=false;push()}}
 function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(tmr);tmr=setTimeout(push,1200)}
-function adopt(r){S=norm(r);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function adopt(r){S=norm(r);try{migrate()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 async function pull(){if(!code)return;try{const g=await fetch(furl('state'));if(!g.ok)throw 0;const r=await g.json();cloudOk=true;
 if(seed){const sd=norm(seed);seed=null;const best=[sd,S,r].filter(x=>x&&x.updated).sort((a,b)=>b.updated-a.updated)[0];if(best&&best!==r){adopt(best);await push();if(view==='home')home();syncNote='☁️ 기록 자동 저장됨';return}}
 if(r&&r.updated>S.updated){adopt(r);if(view==='home')home()}else if(S.updated&&(!r||S.updated>r.updated))push();syncNote='☁️ 기록 자동 저장됨'}catch(e){syncNote='⚠️ 인터넷이 끊겨 이 기기에만 저장 중 (연결되면 자동 저장)'}}
@@ -227,10 +228,10 @@ const medalsIn=ym=>Object.values(S.medals||{}).filter(d=>ymOf(d)===ym).length;
 const todayLocked=()=>isSun(today())||mDone(today());
 const stN=()=>G&&G.s===-2?'복습 미션':'스테이지 '+(G.s+1);
 let CELE=[];
-function migrate(){S.daily=S.daily||{};S.medals=S.medals||{};S.tickets=S.tickets||[];S.clearedAt=S.clearedAt||{};(S.days||[]).forEach(d=>{if(!S.daily[d])S.daily[d]={m:'old',a:'⭐'}})}
+function migrate(){S.daily=S.daily||{};S.medals=S.medals||{};S.tickets=S.tickets||[];S.clearedAt=S.clearedAt||{};(S.days||[]).forEach(d=>{if(!S.daily[d])S.daily[d]={m:'old',a:'⭐'}});seedSRS()}
 migrate();
 function markMission(info){const k=today();if(isSun(k)||mDone(k))return;S.daily[k]=Object.assign({},S.daily[k]||{},info);if(!S.days.includes(k))S.days.push(k);S.days=S.days.slice(-400);S.maxStreak=Math.max(S.maxStreak||0,streak());checkMedal();save()}
-function checkMedal(){const k=today(),mon=monOf(k);if(!S.medals[mon]&&weekGold(mon)>=needG()){S.medals[mon]=k;CELE.push('medal');checkTicket()}}
+function checkMedal(){return;const k=today(),mon=monOf(k);if(!S.medals[mon]&&weekGold(mon)>=needG()){S.medals[mon]=k;CELE.push('medal');checkTicket()}}
 const tkExp=tk=>{const[y,m]=tk.ym.split('-').map(Number);return dkey(new Date(y,m+1,0))};
 const tkOpen=tk=>tk&&tk.res!=='pass'&&tk.res!=='fail'&&today()<=tkExp(tk);
 const activeTk=()=>(S.tickets||[]).find(tkOpen)||null;
@@ -247,17 +248,18 @@ document.body.appendChild(o);const i=o.querySelector('input');i.focus();o.queryS
 o.querySelector('form').onsubmit=e=>{e.preventDefault();if(!S.pin){o.remove();toast('부모님 화면에서 비밀번호를 먼저 정해 주세요');return}if(i.value===S.pin){o.remove();ok()}else{i.value='';toast('비밀번호가 달라요')}}}
 function plannerDone(k){S.daily[k]=Object.assign({},S.daily[k]||{},{p:true});checkMedal();save()}
 /* week strip + calendar */
-function stickerOf(k){const d=dayOf(k),tk=today();const st0=Object.keys(S.daily||{}).sort()[0];if(!d.m&&(!st0||k<st0))return k===tk&&d.p?'<span class="stk pl">📒</span>':'';if(d.m)return `<span class="stk ${d.p?'gold':''}">${d.a||'⭐'}</span>`;if(isSun(k)){const mon=monOf(k);return (kdate(k).getDay()===0&&S.medals[mon])?'<span class="stk">🏅</span>':'<span class="stk sun">🌈</span>'}if(k<tk)return '<span class="stk miss">·</span>';if(k===tk&&d.p)return '<span class="stk pl">📒</span>';return '<span class="stk none"></span>'}
+function stickerOf(k){const d=dayOf(k),tk=today();const st0=Object.keys(S.daily||{}).sort()[0];if(!d.m&&(!st0||k<st0))return '';if(d.m)return `<span class="stk">${d.a||'⭐'}</span>`;if(isSun(k))return '<span class="stk sun">🌈</span>';if(k<tk)return '<span class="stk miss">·</span>';return '<span class="stk none"></span>'}
 function weekStrip(){const mon=monOf(today()),g=weekGold(mon),ym=ymOf(today()),md=medalsIn(ym);const DN=['월','화','수','목','금','토','일'];
 return `<div class="week"><div class="wk">${DN.map((n,i)=>{const k=addD(mon,i);return `<div class="wd ${k===today()?'today':''}"><small>${n}</small>${stickerOf(k)}</div>`}).join('')}</div>
-<div class="wkinfo"><span>이번 주 🌟 <b>${g}</b>/${needG()} ${S.medals[mon]?'→ 🏅 받았어요!':'→ 🏅 성실 메달'}</span><span>이번 달 🏅 <b>${md}</b>/3 → 🎫 보상 테스트권</span></div></div>`}
+<div class="wkinfo"><span>이번 주 미션 <b>${wkDone(mon)}</b>/${SD().length}</span>${repMax()?`<span>🔁 오늘 반복 <b>${repN()}</b>/${repMax()}</span>`:''}</div></div>`}
+const wkDone=mon=>{let n=0;for(let i=0;i<7;i++){const k=addD(mon,i);if(!isSun(k)&&mDone(k))n++}return n};
 function calHTML(ym,pm){const[y,m]=ym.split('-').map(Number);const first=new Date(y,m-1,1),last=new Date(y,m,0).getDate();const lead=(first.getDay()+6)%7;let cells='';
 for(let i=0;i<lead;i++)cells+='<div class="cd empty"></div>';
 for(let d=1;d<=last;d++){const k=dkey(new Date(y,m-1,d));cells+=`<button class="cd ${k===today()?'today':''} ${isSun(k)?'sunc':''}" ${pm?`data-day="${k}"`:''}><small>${d}</small>${k<=today()?stickerOf(k):''}</button>`}
 let gold=0,mis=0;for(let d=1;d<=last;d++){const k=dkey(new Date(y,m-1,d));if(isGold(k))gold++;if(mDone(k))mis++}
 return `<div class="calhd"><button class="btn alt" data-cm="-1">◀ 이전 달</button><b>${y}년 ${m}월</b><button class="btn alt" data-cm="1">다음 달 ▶</button></div>
 <div class="cal">${['월','화','수','목','금','토','일'].map(x=>`<div class="ch2">${x}</div>`).join('')}${cells}</div>
-<p class="note">미션 ${mis}일 · 🌟 황금 ${gold}일 · 🏅 메달 ${medalsIn(ym)}개 &nbsp;|&nbsp; 🐶 영어만 · 🌟 영어+플래너 · 🌈 쉬는 날 · 🏅 메달 받은 주</p>`}
+<p class="note">미션 ${mis}일 &nbsp;|&nbsp; 🐶 미션한 날(그날 만난 동물) · 🏰 보스 · 🌙 월말 점검 · 🌈 쉬는 날</p>`}
 let calYM=null;
 function cal(){view='cal';calYM=calYM||ymOf(today());app.innerHTML=topBar('📅 출석 달력')+calHTML(calYM,false);bindCal(cal)}
 function bindCal(re){app.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const[y,m]=calYM.split('-').map(Number);const d=new Date(y,m-1+(+b.dataset.cm),1);calYM=dkey(d).slice(0,7);re()})}
@@ -309,12 +311,14 @@ G={s:-2,words:shuf(ws),ph:'cards',i:0,miss:0,rv:[],replay:false,single:false,q:[
 
 /* guide for child */
 const GP=[
-['📅','공부하는 날 할 일',`<p>1. <b>오늘의 미션</b>을 해요. 단어 10개 + 게임 4판, 10분이면 끝!</p><p>2. 끝나면 달력에 <b>동물 스티커</b>가 붙어요 🐱</p><p>3. 종이 플래너도 다 하면 <b>📒 플래너 다 했어요</b>를 누르고 엄마한테 확인받아요</p><p>4. 그럼 스티커가 <b>🌟 황금 스티커</b>로 바뀌어요!</p>`],
-['🌙','미션은 하루에 1개',`<p>새 미션은 <b>하루에 1개만</b> 열려요. 다 하면 다음 미션은 <b>내일 아침</b>에 열려요 🌙</p><p>더 하고 싶으면 👉 <b>📕 오답 복습</b>, <b>⏱️ 스피드 퀴즈</b>, <b>🗺️ 지도에서 다시 하기</b>!</p><p><b>토요일</b>은 보통 🏰 <b>보스 스테이지</b> 날이에요. 80점을 넘으면 다음 길이 열려요.</p>`],
+['📅','공부하는 날 할 일',`<p>1. <b>하교 후</b> 🔁 <b>반복 한 판</b> (3분)</p><p>2. <b>저녁</b>엔 <b>오늘의 미션</b>! 단어 10개 + 게임 4판</p><p>3. 미션 끝나면 🔁 <b>반복 한 판</b> 더!</p><p>4. 다 하면 달력에 <b>동물 스티커</b>가 붙어요 🐱</p>`],
+['🌙','미션은 하루에 1개',`<p>새 미션은 <b>하루에 1개만</b> 열려요. 다 하면 다음 미션은 <b>내일</b> 열려요 🌙</p><p>더 하고 싶으면 👉 <b>📕 오답 복습</b>, <b>⏱️ 스피드 퀴즈</b>, <b>🗺️ 지도에서 다시 하기</b>!</p><p><b>토요일</b>은 🏰 <b>보스 스테이지</b> 날이에요. 80점을 넘으면 다음 길이 열려요.</p>`],
+['🔁','반복 한 판',`<p>배운 단어는 <b>다음 날 → 3일 뒤 → 7일 뒤 → 14일 뒤 → 30일 뒤</b>에 다시 나와요.</p><p>맞히면 다음 칸으로 가고, 틀리면 <b>다음 날</b> 또 만나요.</p><p>여러 번 만날수록 머리에 <b>쏙</b> 남아요! 🧠</p><p>하루 <b>2판</b> (토요일은 1판)</p>`],
+['🏰','보스에서 떨어지면',`<p>80점이 안 되면 바로 다시 하는 게 아니라 <b>🔁 오답 훈련</b>부터!</p><p>틀린 단어를 다시 보고, 단어마다 <b>2번 연속</b> 맞히면 훈련 끝 💪</p><p>그다음 <b>새 문제</b>로 재도전! 재도전은 <b>하루 1번</b>이에요.</p>`],
+['✍️','쓰기 4단계',`<p>① 빈칸 <b>1칸</b> 채우기</p><p>② 빈칸 <b>절반</b> 채우기</p><p>③ 섞인 <b>글자 퍼즐</b></p><p>④ 키보드로 <b>직접 쓰기</b></p><p>단어마다 <b>2번 연속</b> 맞히면 한 단계 올라가요 ⬆️</p>`],
+['🌙','월말 도감 점검',()=>`<p>새 달의 <b>첫 공부 날</b>엔 지난달 단어로 <b>도감 점검</b>을 해요 (20문제)</p><p><b>${mPass()}점</b>을 넘으면 <b>🌙 달의 친구</b>가 도감에 와요!</p><p>틀린 단어는 반복 한 판에서 다시 만나요.</p>`],
 ['🌈','쉬는 날',()=>`<p>쉬는 날: <b>${restTxt()}</b></p><p>쉬는 날엔 새 미션이 없어요. 푹 쉬어요 🌈</p><p>하고 싶으면 복습이나 스피드 퀴즈는 할 수 있어요.</p><p>쉬는 날에 쉬어도 <b>🔥 연속 출석은 안 끊겨요!</b></p>`],
-['🏅','성실 메달 받는 법',()=>`<p>한 주에 <b>🌟 황금 스티커를 ${needG()}개</b> 모으면 <b>🏅 성실 메달</b>!</p><p>${needG()<SD().length?'하루쯤 못 해도 괜찮아요. '+needG()+'개만 모으면 돼요.':'공부하는 날을 모두 채우면 돼요.'}</p><p>첫 화면 맨 위에서 <b>이번 주 🌟 몇 개</b>인지 볼 수 있어요.</p>`],
-['🎫','보상 테스트권과 소원',`<p>한 달에 <b>🏅 메달 3개</b>를 모으면 <b>🎫 보상 테스트권</b>이 와요!</p><p>1. <b>🌟 소원 빌기</b>에 받고 싶은 걸 적어요</p><p>2. 🧙 <b>별사탕 마법사</b>가 소원을 살펴보고 알려줘요</p><p>3. 준비되면 <b>보상 테스트</b>에 도전! 기회는 <b>2번</b></p><p>4. 통과하면 <b>📜 소원 성취 증서</b>를 받고 소원이 이루어져요 ✨</p>`],
-['💪','미션 성공 비법',`<p>🔊 단어는 <b>소리 내서</b> 따라 읽기</p><p>🎤 말하기는 <b>“지금 말해요”가 나온 뒤</b>에 또박또박</p><p>📕 틀린 단어는 <b>오답 복습</b>에서 다시! 테스트에 꼭 나와요</p><p>⏰ <b>매일 같은 시간</b>에 하면 습관이 쉽게 생겨요</p><p>🐶 인절미가 매일 기다리고 있어요!</p>`]];
+['💪','미션 성공 비법',`<p>🔊 단어는 <b>소리 내서</b> 따라 읽기</p><p>🎤 말하기는 <b>“지금 말해요”가 나온 뒤</b>에 또박또박</p><p>🔁 <b>반복 한 판</b>을 빼먹지 않기!</p><p>⏰ <b>매일 같은 시간</b>에 하면 습관이 쉽게 생겨요</p><p>🐶 인절미가 매일 기다리고 있어요!</p>`]];
 let gpi=0;
 function guide(){view='guide';const [e,h,b0]=GP[gpi];const b=typeof b0==='function'?b0():b0;
 app.innerHTML=topBar('📖 미션 안내')+`<div class="step"><span>${gpi+1} / ${GP.length}</span></div><div class="bar"><i style="width:${(gpi+1)/GP.length*100}%"></i></div><div class="card guide"><div class="emo">${e}</div><div class="word" style="font-size:clamp(30px,5vw,44px)">${h}</div><div class="gtxt">${b}</div></div>
@@ -323,10 +327,11 @@ const pv=$('#gpv');if(pv)pv.onclick=()=>{if(gpi){gpi--;guide()}};const nx=$('#gn
 /* pet talk */
 const NM=()=>S.name||'지오';const jo=(w,a,b)=>{const c=w.charCodeAt(w.length-1);return w+((c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28)?a:b)};
 function talk(){const n=NM(),k=streak(),L=learned().length,d=today(),done=mDone(d),seed=[...d].reduce((x,c)=>x+c.charCodeAt(0),0);
-{const tk=activeTk();if(tk&&!tk.seen&&(tk.ws==='approved'||tk.ws==='redo'))return `🧙 별사탕 마법사가 편지를 보냈어! 아래 🎫 보상 테스트를 눌러 봐 ✨`;if(tk&&tk.ws==='none')return `🎫 보상 테스트권이 있어! 받고 싶은 소원을 빌어 봐 🌟`}
 if(isSun(d))return [`오늘은 쉬는 날! 푹 쉬어 🌈 복습은 하고 싶을 때만 해도 돼`,`오늘은 새 미션이 없어. 다음 공부 날에 또 만나자 ${n}! 🌈`][seed%2];
-if(done&&dayOf(d).p)return `오늘 황금 스티커! 🌟 ${n} 정말 멋져. 내일 또 만나자!`;
-if(done)return `영어 미션 끝! 👏 플래너도 다 하면 황금 스티커야 🌟`;
+if(done){const rs=repState();return rs.k==='go'?`미션 끝! 👏 이제 🔁 반복 한 판만 하면 오늘 완벽해!`:`오늘 미션 끝! 👏 ${n} 정말 멋져. 내일 또 만나자!`}
+if(monthDue())return `새 달이 왔어! 🌙 지난달 단어로 도감 점검하자. 통과하면 달의 친구가 와!`;
+if(S.bfix&&!bossOk(S.bfix.b)&&!S.bfix.done)return `보스 다시 이기려면 🔁 오답 훈련부터! 틀린 단어랑 친해지자 💪`;
+{const rs=repState();if(rs.k==='go'&&rs.r===0&&seed%2===0)return `학교 다녀왔어? 🔁 반복 한 판 3분이면 끝나 🐶`}
 {let miss=0;for(let i=1;i<=3;i++){const kk=addD(d,-i);if(isSun(kk))continue;if(!mDone(kk)&&S.days.length)miss++}if(miss>=2)return `${n}, 보고 싶었어! 오늘 하나만 하자 💪`}
 if(S.days.length&&seed%3===0)return `오늘 스티커 아직 없어! 10분이면 돼 🐶`;
 if(!clearedN()&&!done)return `안녕 ${n}! 나는 너의 첫 번째 친구야. 오늘부터 같이 영어 모험 떠나자! 🐾`;
@@ -345,20 +350,20 @@ const petH=`<div class="pet"><div class="bub" id="bub">${esc(talk())}</div><div 
 const nextTxt=ni&&ni.boss!=null?`🏰 보스 스테이지 ${ni.boss+1}`:n>=0?`스테이지 ${n+1}`:'복습 미션';
 let hero;
 if(sun)hero=`<div><h2>오늘은 쉬는 날 🌈</h2><p>오늘은 쉬는 날이라 새 미션이 없어요.<br>하고 싶으면 복습·스피드 퀴즈·지도에서 다시 하기!</p><button class="go" data-go="cal">📅 이번 달 달력 보기</button></div>${petH}`;
-else if(done){const bossRetry=ni&&ni.boss!=null&&(dayOf(td).m||'').startsWith('b')&&!bossOk(ni.boss);hero=`<div><h2>오늘 미션 완료! ${dayOf(td).p?'🌟':'✅'}</h2><p>${dayOf(td).p?'오늘은 황금 스티커예요!':'플래너도 다 하면 🌟 황금 스티커!'}<br>내일 미션: ${nextTxt} 🌙</p>${bossRetry?`<button class="go" data-boss="${ni.boss}">🏰 다시 도전</button>`:`<button class="go" data-go="cal">📅 달력 보기</button>`}</div>${petH}`}
+else if(done){const f=ni&&ni.boss!=null?fixOf(ni.boss):null;hero=`<div><h2>오늘 미션 완료! ✅</h2><p>${f?(f.done?(f.last===today()?'재도전은 다음 공부 날에 열려요 🌙':'오답 훈련 끝! 보스에 다시 도전할 수 있어요'):'보스 재도전 전에 🔁 오답 훈련부터 해요'):'잘했어요!'}<br>내일 미션: ${nextTxt} 🌙</p>${f&&!f.done?`<button class="go" data-act="fix">🔁 오답 훈련 (${f.ws.length}개)</button>`:f&&f.last!==today()?`<button class="go" data-boss="${ni.boss}">🏰 재도전</button>`:`<button class="go" data-go="cal">📅 달력 보기</button>`}</div>${petH}`}
+else if(monthDue()){const m=monthDue();hero=`<div><h2>오늘 ${esc(NM())}의 미션</h2><p>🌙 ${+m.ym.slice(5)}월 도감 점검 · 20문제<br>${mPass()}점을 넘으면 달의 친구가 와요!</p><button class="go" data-act="month">도전하기 ▶</button></div>${petH}`}
+else if(ni&&ni.boss!=null&&fixOf(ni.boss)){const f=fixOf(ni.boss);hero=`<div><h2>오늘 ${esc(NM())}의 미션</h2><p>🏰 보스 스테이지 ${ni.boss+1} 재도전<br>${f.done?'오답 훈련 끝! 새 문제로 도전해요':`먼저 틀린 단어 ${f.ws.length}개 오답 훈련부터!`}</p>${f.done?`<button class="go" data-boss="${ni.boss}">🏰 재도전 ▶</button>`:`<button class="go" data-act="fix">🔁 오답 훈련 ▶</button>`}</div>${petH}`}
 else if(ni&&ni.boss!=null)hero=`<div><h2>오늘 ${esc(NM())}의 미션</h2><p>🏰 보스 스테이지 ${ni.boss+1} · 스테이지 ${ni.boss*5+1}~${Math.min(ni.boss*5+5,ST.length)} 실력 확인<br>80점을 넘으면 다음 길이 열려요!</p><button class="go" data-boss="${ni.boss}">도전하기 ▶</button></div>${petH}`;
 else if(!ni)hero=`<div><h2>오늘 ${esc(NM())}의 복습 미션</h2><p>800단어 완주! 🏆<br>배운 단어 10개로 실력을 지켜요</p><button class="go" id="drv">시작하기 ▶</button></div>${petH}`;
 else hero=`<div><h2>오늘 ${esc(NM())}의 미션</h2><p>스테이지 ${n+1} · ${TOPIC[stTopic(n)][0]} · 새 단어 10개<br>깨면 ${Z(n)[0]} ${Z(n)[2]} ‘${Z(n)[1]}’${jo(Z(n)[1],'을','를').slice(-1)} 만나요!</p><button class="go" data-stage="${n}">시작하기 ▶</button></div>${petH}`;
-const pd=dayOf(td);const planBtn=sun?'':(pd.m&&pd.p)?`<div class="plan done">🌟 오늘 황금 스티커!</div>`:pd.p?`<div class="plan done">📒 플래너 확인 완료 · 영어 미션만 하면 🌟</div>`:`<button class="plan" id="pln">📒 플래너 다 했어요</button>`;
-const tk=activeTk();const tkTxt=tk?(tk.ws==='none'?'소원 빌기 🌟':tk.ws==='pending'?'마법사가 보는 중':tk.ws==='redo'?'마법사 편지 도착!':tk.res==='fail1'&&!tk.rvDone?'2차 도전 준비':'도전 가능!'):`메달 ${medalsIn(ymOf(td))}/3`;
-app.innerHTML=`<div class="top"><h1>초등 영단어 800</h1><span class="pill">🔥 ${k}일</span><span class="pill">⭐ ${totalStars()}</span><button class="pill" id="snd">${S.sound?'🔊':'🔇'}</button></div>
+const planBtn=repBar();
+app.innerHTML=`<div class="top"><h1>동물도감</h1><span class="pill">🔥 ${k}일</span><span class="pill">⭐ ${totalStars()}</span><button class="pill" id="snd">${S.sound?'🔊':'🔇'}</button></div>
 ${weekStrip()}${planBtn}
 <div class="hero" style="margin-top:16px">${hero}</div>
 <div class="bar" style="margin-top:20px"><i style="width:${Math.round(clearedN()/ST.length*100)}%"></i></div>
 <p class="note">진도 ${clearedN()} / ${ST.length} 스테이지 · 배운 단어 ${learned().length}개</p>
 <div class="grid">
-<button class="tile" data-go="cal"><b>📅</b><span>출석 달력</span><small>🌟 황금 스티커 모으기</small></button>
-<button class="tile ${tk&&(!tk.seen||tk.ws==='none')?'hot':''}" data-go="ticket"><b>🎫</b><span>보상 테스트</span><small>${tkTxt}</small></button>
+<button class="tile" data-go="cal"><b>📅</b><span>출석 달력</span><small>동물 스티커 모으기</small></button>
 <button class="tile" data-go="guide"><b>📖</b><span>미션 안내</span><small>성공 비법 보기</small></button>
 <button class="tile" data-go="map"><b>🗺️</b><span>스테이지 지도</span><small>깬 곳 다시 하기</small></button>
 <button class="tile" data-go="zoo"><b>🐾</b><span>동물 도감</span><small>${clearedN()+SPECIAL.filter(s=>S.maxStreak>=s[0]).length}마리 모음</small></button>
@@ -367,7 +372,7 @@ ${weekStrip()}${planBtn}
 <button class="tile" data-go="parent"><b>👨‍👩‍👧</b><span>부모님</span><small>${needBk()?'<span style="color:var(--coral)">💾 백업할 때예요</span>':'진도·단어 목록'}</small></button>
 </div>`;
 $('#snd').onclick=()=>{S.sound=!S.sound;save();home()};
-const pl=$('#pln');if(pl)pl.onclick=()=>pinAsk('📒 플래너를 다 했나요?<br><small>엄마 비밀번호로 확인해 주세요</small>',()=>{plannerDone(td);sOk();burst(16,['📒','🌟','✨']);home();celebrate()});
+const rp=$('#rep');if(rp)rp.onclick=()=>startRep();
 const dr=$('#drv');if(dr)dr.onclick=()=>startDailyReview();
 if(CELE.length)celebrate()}
 /* map */
@@ -379,8 +384,7 @@ app.innerHTML=topBar('🗺️ 스테이지 지도')+(LK?`<p class="note">${isSun
 function zoo(){view='zoo';
 app.innerHTML=topBar('🐾 동물 도감')+`<p class="note">스테이지를 깰 때마다 친구가 한 마리씩 와요. 연속 출석하면 특별한 친구도!</p>
 <div class="sec">🐶 늘 함께하는 친구</div><div class="zoo"><div class="nm">🐶<small>인절미</small></div><button class="nm msong" data-go="song">💌<small>엄마의 노래</small></button></div><div class="sec">✨ 특별 친구</div><div class="zoo">${SPECIAL.map(([d,e,nm])=>S.maxStreak>=d?`<div class="nm">${e}<small>${nm}</small></div>`:`<div class="q">${d}일</div>`).join('')}</div>
-<div class="sec">🏅 성실 메달 ${Object.keys(S.medals||{}).length}개</div><div class="zoo">${Object.keys(S.medals||{}).sort().map(m=>`<div class="nm">🏅<small>${m.slice(5).replace('-','/')}주</small></div>`).join('')}</div>${Object.keys(S.medals||{}).length?'':'<p class="note">🌟 황금 스티커를 주 '+needG()+'일 모으면 메달이 생겨요</p>'}
-${(S.tickets||[]).some(x=>x.res==='pass')?`<div class="sec">📜 소원 성취 증서</div><div class="certs">${S.tickets.filter(x=>x.res==='pass').map(certHTML).join('')}</div>`:''}
+<div class="sec">🌙 달의 친구 ${(S.moon||[]).length}마리</div><div class="zoo">${(S.moon||[]).map((ym,i)=>`<div class="nm">${MOON[i%MOON.length][0]}<small>${MOON[i%MOON.length][1]}</small></div>`).join('')}<div class="q">🌙</div></div><p class="note">월말 도감 점검을 통과하면 달의 친구가 와요</p>
 <div class="sec">스테이지 친구 ${clearedN()} / ${ST.length}</div><div class="zoo">${ST.map((_,s)=>S.cleared[s]?`<div class="nm">${Z(s)[0]}<small>${Z(s)[1]}</small></div>`:`<div class="q">${s+1}</div>`).join('')}</div>`}
 /* mom song */
 let MS=null;const msA=()=>MS||(MS=new Audio('song/mom.mp3'));
@@ -400,7 +404,7 @@ function gift(){view='gift';app.innerHTML=`<div class="card song" style="margin-
 <div class="row"><button class="btn v" id="g1">▶ 들어볼래요</button><button class="btn alt" id="g2">나중에 들을래요</button></div><p class="note">노래는 동물 도감에서 언제든 다시 들을 수 있어요</p></div>`;
 $('#g1').onclick=()=>{S.songIntro=true;save();song()};$('#g2').onclick=()=>{S.songIntro=true;save();home()}}
 /* stage flow */
-function startStage(s){if(!S.cleared[s]&&todayLocked()){toast(isSun(today())?'오늘은 쉬는 날이에요 🌈':'새 스테이지는 내일 열려요 🌙');return}const rv=shuf(wrongList().filter(o=>!ST[s].includes(o))).slice(0,3);
+function startStage(s){if(!S.cleared[s]&&!todayLocked()&&monthDue()){toast('오늘은 🌙 도감 점검 날이에요!');return startMonth()}if(!S.cleared[s]&&todayLocked()){toast(isSun(today())?'오늘은 쉬는 날이에요 🌈':'새 스테이지는 내일 열려요 🌙');return}const rv=shuf(wrongList().filter(o=>!ST[s].includes(o))).slice(0,3);
 G={s,words:shuf(ST[s]),ph:'cards',i:0,miss:0,rv,replay:!!S.cleared[s],single:false,q:[],qi:0,t0:Date.now()};load(s).catch(()=>{});rv.forEach(o=>load(o.i/10|0).catch(()=>{}));cards()}
 function cards(){view='play';const o=G.words[G.i],last=G.i===G.words.length-1;
 app.innerHTML=topBar(`${stN()} · 단어 카드`)+TABS()+`<div class="step"><span>📖 ${G.i+1} / ${G.words.length}</span><span>다음: 🎮 게임 4판</span></div><div class="bar"><i style="width:${(G.i+1)/G.words.length*100}%"></i></div>
@@ -427,21 +431,9 @@ let done=false;app.querySelectorAll('.ch').forEach(b=>b.onclick=()=>{if(done)ret
 if(ok){b.classList.add('ok');sOk();say(o);hit(o)}else{b.classList.add('no');app.querySelector(`.ch[data-k="${o.i}"]`).classList.add('ok');sNo();miss(o);setTimeout(()=>say(o),300)}
 setTimeout(()=>{G.qi++;ask()},ok?900:1700)})}
 function hit(o){if(S.wrong[o.w]&&G.rv.includes(o)){S.wrong[o.w]--;if(!S.wrong[o.w])delete S.wrong[o.w]}}
-function miss(o){G.miss++;S.wrong[o.w]=(S.wrong[o.w]||0)+1}
-function intro(n){app.innerHTML=topBar(`${stN()}`)+`<div class="card"><div class="emo">${NAMES[n][0]}</div><div class="word" style="font-size:clamp(34px,6vw,56px)">게임 ${n}</div><div class="mean">${NAMES[n][1]}</div><p class="ex">${n===2?'소리를 잘 듣고 뜻을 골라요 👂':n===3?'글자를 순서대로 눌러 단어를 완성해요 🧩':'원어민 문장을 듣고 큰 소리로 따라 말해요 🎤'}</p><div class="row"><button class="btn v" id="gg">시작! ▶</button></div></div>`;$('#gg').onclick=()=>game(n)}
-function spell(o){let ans=[],tries=0,busy=false;const letters=shuf(o.w.split('').map((c,k)=>({c,k})));
-const draw=()=>{app.innerHTML=head()+`<div class="card"><div class="emo" style="font-size:clamp(72px,12vw,110px)">${o.e}</div><div class="mean">${esc(o.m)}</div><button class="spk" id="rp">🔊 듣기</button>
-<div class="slots" id="sl">${o.w.split('').map((_,k)=>`<button class="slot ${ans[k]?'f':''}" data-r="${k}">${ans[k]?esc(ans[k].c):''}</button>`).join('')}</div>
-<div class="slots">${letters.map((l,k)=>`<button class="lt" data-t="${k}" ${ans.includes(l)?'disabled':''}>${esc(l.c)}</button>`).join('')}</div>
-<div class="row"><button class="btn alt" id="hn">💡 힌트</button></div></div>`;
-$('#rp').onclick=()=>say(o);
-app.querySelectorAll('.lt').forEach(b=>b.onclick=()=>{if(busy)return;const l=letters[+b.dataset.t];if(ans.includes(l))return;ans.push(l);tone([520+ans.length*40],.06);check()});
-app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{if(busy)return;const k=+b.dataset.r;if(ans[k]){ans=ans.slice(0,k);draw()}});
-$('#hn').onclick=()=>{if(busy)return;let k=0;while(k<ans.length&&ans[k].c===o.w[k])k++;ans=ans.slice(0,k);const l=letters.find(x=>x.c===o.w[k]&&!ans.includes(x));if(l){ans.push(l);check()}}};
-const check=()=>{draw();if(ans.length<o.w.length)return;const got=ans.map(l=>l.c).join('');busy=true;
-if(got===o.w){sOk();say(o);burst(8);setTimeout(()=>{G.qi++;ask()},1000)}
-else{tries++;sNo();$('#sl').classList.add('shake');if(tries===1)miss(o);setTimeout(()=>{ans=[];busy=false;draw();if(tries>=2)toast('💡 힌트를 눌러 봐!')},600)}};
-draw();say(o)}
+function miss(o){G.miss++;S.wrong[o.w]=(S.wrong[o.w]||0)+1;if(G.rv&&G.rv.includes(o))srsWrong(o)}
+function intro(n){app.innerHTML=topBar(`${stN()}`)+`<div class="card"><div class="emo">${NAMES[n][0]}</div><div class="word" style="font-size:clamp(34px,6vw,56px)">게임 ${n}</div><div class="mean">${NAMES[n][1]}</div><p class="ex">${n===2?'소리를 잘 듣고 뜻을 골라요 👂':n===3?'빈칸에 알맞은 글자를 채워요 ✍️ (단어마다 쓰기 단계가 올라가요)':'원어민 문장을 듣고 큰 소리로 따라 말해요 🎤'}</p><div class="row"><button class="btn v" id="gg">시작! ▶</button></div></div>`;$('#gg').onclick=()=>game(n)}
+function spell(o){spellUI(o,{top:head(),test:false,first:r=>{if(r.wrong)miss(o)},done:()=>{G.qi++;ask()}})}
 /* speaking */
 let DICT=null,DL={language:'en'},cur=null;
 const attach=d=>{DICT=d;d.onPartial(e=>cur&&cur.p(e.text));d.onFinal(e=>cur&&cur.f(e.text));d.onState(e=>cur&&cur.s(e))};
@@ -493,36 +485,36 @@ const me=$('#me');if(me)me.onclick=()=>mine(said);
 $('#nx2').onclick=()=>{G.qi++;ask()}};
 view0();sayX(o)}
 /* boss */
-function startBoss(b){if(S.boss[b]==null&&!bossOk(b)&&todayLocked()){toast(isSun(today())?'오늘은 쉬는 날이에요 🌈':'보스는 내일 도전할 수 있어요 🌙');return}const range=W.slice(50*b,50*b+50),prev=b>0?shuf(W.slice(0,50*b)).slice(0,4):[];
-const q=shuf(shuf(range).slice(0,20-prev.length).concat(prev)).map(o=>({o,t:['pick','listen','type'][Math.random()*3|0]}));
-q.forEach(x=>load(x.o.i/10|0).catch(()=>{}));G={boss:b,words:range,q,qi:0,res:[],t0:Date.now()};view='boss';bask()}
+function startBoss(b){const f=fixOf(b);let must=[];if(f){if(!f.done){toast('먼저 🔁 오답 훈련부터 해요!');return startFix()}if(f.last===today()){toast('재도전은 다음 공부 날에 열려요 🌙');return home()}if(isSun(today())){toast('오늘은 쉬는 날이에요 🌈');return}must=f.ws.map(wObj).filter(Boolean).slice(0,12)}else if(S.boss[b]==null&&!bossOk(b)&&todayLocked()){toast(isSun(today())?'오늘은 쉬는 날이에요 🌈':'보스는 내일 도전할 수 있어요 🌙');return}const range=W.slice(50*b,50*b+50),prev=b>0?shuf(W.slice(0,50*b).filter(o=>!must.includes(o))).slice(0,4):[];
+const q=shuf(must.concat(shuf(range.filter(o=>!must.includes(o))).slice(0,Math.max(0,20-prev.length-must.length))).concat(prev)).map(o=>({o,t:['pick','listen','type'][Math.random()*3|0]}));
+q.forEach(x=>load(x.o.i/10|0).catch(()=>{}));G={boss:b,words:range,q,qi:0,res:[],t0:Date.now(),retry:!!f};view='boss';bask()}
 function bask(){const b=G.boss;if(G.qi>=G.q.length)return (G.onEnd||bossEnd)();const {o,t}=G.q[G.qi];
-const top=topBar(G.title||`🏰 보스 스테이지 ${b+1}`)+`<div class="step"><span>${t==='pick'?'🎯 알맞은 단어':t==='listen'?'👂 듣고 뜻 고르기':'✍️ 철자 쓰기'}</span><span>${G.qi+1} / ${G.q.length}</span></div><div class="bar"><i style="width:${G.qi/G.q.length*100}%"></i></div>`;
+const top=topBar(G.title||`🏰 보스 스테이지 ${b+1}`)+`<div class="step"><span>${t==='pick'?'🎯 알맞은 단어':t==='listen'?'👂 듣고 뜻 고르기':'✍️ 철자'}</span><span>${G.qi+1} / ${G.q.length}</span></div><div class="bar"><i style="width:${G.qi/G.q.length*100}%"></i></div>`;
 const rec=ok=>{G.res.push({o,ok});if(ok)tone([1047,831],.22);else tone([300],.06,'triangle');setTimeout(()=>{G.qi++;bask()},ok?650:300)};
-if(t==='type'){app.innerHTML=top+`<div class="card"><div class="emo">${o.e}</div><div class="mean">${esc(o.m)}</div><button class="spk" id="rp">🔊 듣기</button><form id="tf" style="max-width:420px;margin:16px auto 0"><input id="ti" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="영어로 쓰기" placeholder="영어로 써요" style="font:400 28px Jua,sans-serif;text-align:center;padding:12px;border-radius:16px;border:3px solid var(--line);background:var(--bg);color:var(--ink);width:100%"><div class="row"><button class="btn">확인</button></div></form></div>`;
-$('#rp').onclick=()=>say(o);const i=$('#ti');i.focus();say(o);$('#tf').onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v)return;rec(v.toLowerCase()===o.w.toLowerCase())};return}
+if(t==='type'){let rv=false;return spellUI(o,{top,test:true,first:r=>{rv=r.ok},done:()=>rec(rv)})}
 const o4=opts(o,t==='pick'?'w':'m');
 app.innerHTML=top+(t==='pick'?`<div class="card"><div class="emo">${o.e}</div><div class="mean">${esc(o.m)}</div></div>`:`<div class="card"><div class="emo">🎧</div><button class="spk" id="rp">🔊 다시 듣기</button></div>`)+`<div class="chs">${o4.map(x=>`<button class="ch" data-k="${x.i}">${t==='pick'?esc(x.w):`<small>${x.e}</small>${esc(x.m)}`}</button>`).join('')}</div>`;
 if(t==='listen'){say(o);$('#rp').onclick=()=>say(o)}
 let dn=false;app.querySelectorAll('.ch').forEach(x=>x.onclick=()=>{if(dn)return;dn=true;x.style.outline='4px solid var(--violet)';rec(+x.dataset.k===o.i)})}
 function bossEnd(){const b=G.boss,c=G.res.filter(r=>r.ok).length,pct=Math.round(c/G.res.length*100),pass=pct>=80,first=pass&&!bossOk(b);
 S.boss[b]=Math.max(S.boss[b]||0,pct);S.bossLog=(S.bossLog||[]).concat([{b,pct,d:today()}]).slice(-60);
-G.res.filter(r=>!r.ok).forEach(r=>S.wrong[r.o.w]=(S.wrong[r.o.w]||0)+1);
+G.res.filter(r=>!r.ok).forEach(r=>{S.wrong[r.o.w]=(S.wrong[r.o.w]||0)+1;srsWrong(r.o)});
+if(pass)S.bfix=null;else S.bfix={b,ws:Array.from(new Set(G.res.filter(r=>!r.ok).map(r=>r.o.w))),done:false,last:G.retry?today():''};
 markMission({m:'b'+b,a:pass?'🏆':'🏰',st:pct,mi:G.res.length-c,min:Math.max(1,Math.round((Date.now()-(G.t0||Date.now()))/60000))});save();
 const wr=G.res.filter(r=>!r.ok);if(pass){fanfare();burst(40,['🏆','⭐','🎉','👑','🎊']);setTimeout(()=>burst(30,['🎉','✨','👑']),1800);setTimeout(()=>burst(30,['🏆','⭐','🎊']),3200)}else tone([392,330],.15);
-app.innerHTML=topBar(`🏰 보스 스테이지 ${b+1} 결과`)+`<div class="card">${pass?`<div class="dance"><span>👑</span><span class="d1">🐶</span><span class="d2">🏆</span></div><div class="word">보스 클리어!</div><div class="mean" style="font-size:clamp(30px,5vw,44px);color:var(--violet)">${pct}점</div>`:`<div class="emo">💪</div><div class="word">${pct}점</div>`}<div class="mean">${pass?(first?`통과! 다음 길이 열렸어요 🎉`:'통과! 역시 최고야'):`80점까지 조금만 더! 틀린 단어를 복습하고 다시 도전해요`}</div>
+app.innerHTML=topBar(`🏰 보스 스테이지 ${b+1} 결과`)+`<div class="card">${pass?`<div class="dance"><span>👑</span><span class="d1">🐶</span><span class="d2">🏆</span></div><div class="word">보스 클리어!</div><div class="mean" style="font-size:clamp(30px,5vw,44px);color:var(--violet)">${pct}점</div>`:`<div class="emo">💪</div><div class="word">${pct}점</div>`}<div class="mean">${pass?(first?`통과! 다음 길이 열렸어요 🎉`:'통과! 역시 최고야'):`80점까지 조금만 더! 🔁 오답 훈련을 하면 재도전이 열려요`}</div>
 ${wr.length?`<div class="sec" style="text-align:left">틀린 단어 ${wr.length}개</div><div class="scroll"><table><tbody>${wr.map(r=>`<tr><td>${r.o.e}</td><td><b>${esc(r.o.w)}</b></td><td>${esc(r.o.m)}</td></tr>`).join('')}</tbody></table></div>`:''}
-<div class="row">${pass?'<button class="btn" data-go="home">🏠 홈으로</button>':`<button class="btn v" data-go="song">💌 엄마 노래 듣고 힘내기</button><button class="btn v" data-boss="${b}">🔁 다시 도전</button><button class="btn alt" data-go="review">📕 오답 복습</button><button class="btn" data-go="home">🏠 홈으로</button>`}</div></div>`;celebrate()}
+<div class="row">${pass?'<button class="btn" data-go="home">🏠 홈으로</button>':`<button class="btn v" data-go="song">💌 엄마 노래 듣고 힘내기</button><button class="btn v" data-act="fix">🔁 오답 훈련 하러 가기</button><button class="btn" data-go="home">🏠 홈으로</button>`}</div></div>`;celebrate()}
 function result(){const st=G.miss<=2?3:G.miss<=6?2:1,mins=Math.max(1,Math.round((Date.now()-(G.t0||Date.now()))/60000));
 if(G.s===-2){markMission({m:'r',a:'📕',st,mi:G.miss,min:mins});save();sWin();app.innerHTML=topBar('복습 미션 완료!')+`<div class="card"><div class="stars">${'⭐'.repeat(st)}<span class="dim">${'⭐'.repeat(3-st)}</span></div><div class="word">오늘 미션 끝!</div><p class="ex">틀린 문제 ${G.miss}개 · 🔥 ${streak()}일 연속</p><div class="row"><button class="btn" data-go="home">🏠 홈으로</button></div></div>`;burst(30);celebrate();return}
-const first=!S.cleared[G.s];S.cleared[G.s]=Math.max(S.cleared[G.s]||0,st);if(first){S.clearedAt[G.s]=today();markMission({m:'s'+G.s,a:Z(G.s)[0],st,mi:G.miss,min:mins})}save();sWin();
+const first=!S.cleared[G.s];S.cleared[G.s]=Math.max(S.cleared[G.s]||0,st);if(first){S.clearedAt[G.s]=today();ST[G.s].forEach(srsNew);markMission({m:'s'+G.s,a:Z(G.s)[0],st,mi:G.miss,min:mins})}save();sWin();
 const sp=SPECIAL.filter(([n])=>streak()===n&&first);
 app.innerHTML=topBar(`${stN()} 완료!`)+`<div class="card"><div class="stars">${'⭐'.repeat(st)}<span class="dim">${'⭐'.repeat(3-st)}</span></div>
 <div class="word">${st===3?'완벽해요!':st===2?'잘했어요!':'끝까지 해냈어요!'}</div><p class="ex">틀린 문제 ${G.miss}개 · 🔥 ${streak()}일 연속</p>
 ${(G.s%5===4||G.s===ST.length-1)&&bossOpen(Math.floor(G.s/5))&&!bossOk(Math.floor(G.s/5))?`<div class="mean" style="color:var(--violet)">🏰 보스 스테이지가 열렸어요!</div>`:''}
 ${first?`<div class="emo" style="animation:bob 1.5s infinite">${Z(G.s)[0]}</div><div class="mean">${Z(G.s)[2]} ‘${Z(G.s)[1]}’${jo(Z(G.s)[1],'이','가').slice(-1)} 도감에 들어왔어요!</div>`:''}
 ${sp.map(([n,e,nm,k])=>`<div class="emo">${e}</div><div class="mean">${n}일 연속 특별 친구, ${k} ‘${nm}’!</div>`).join('')}
-<div class="row"><button class="btn alt" data-stage="${G.s}">🔁 다시 하기</button><button class="btn" data-go="home">🏠 홈으로</button></div></div>`;burst(30);celebrate()}
+<div class="row">${first&&repState().k==='go'?'<button class="btn v" data-act="rep">🔁 반복 한 판 하기</button>':''}<button class="btn alt" data-stage="${G.s}">🔁 다시 하기</button><button class="btn" data-go="home">🏠 홈으로</button></div></div>`;burst(30);celebrate()}
 /* review */
 function review(){view='review';const L=wrongList().slice(0,10);
 if(!L.length){app.innerHTML=topBar('📕 오답 복습')+`<div class="card"><div class="emo">👏</div><div class="mean">틀린 단어가 하나도 없어요!</div></div>`;return}
@@ -544,6 +536,113 @@ app.innerHTML=topBar('⏱️ 스피드 퀴즈')+`<div class="step"><span class="
 let done=false;app.querySelectorAll('.ch').forEach(b=>b.onclick=()=>{if(done)return;done=true;if(+b.dataset.k===o.i){sc++;sOk();b.classList.add('ok')}else{sNo();b.classList.add('no')}setTimeout(()=>{if(Date.now()<end)q()},350)})};
 clearInterval(tk);tk=setInterval(()=>{t=Math.max(0,Math.ceil((end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=t;if(t<=0){clearInterval(tk);if(view!=='speed')return;const nb=sc>S.best;if(nb){S.best=sc;save()}sWin();
 app.innerHTML=topBar('⏱️ 스피드 퀴즈')+`<div class="card"><div class="emo">${nb?'🏆':'🎉'}</div><div class="word">${sc}점</div><div class="mean">${nb?'새 최고 기록!':'최고 기록 '+S.best+'점'}</div><div class="row"><button class="btn v" data-go="speed">🔁 또 하기</button><button class="btn" data-go="home">🏠 홈으로</button></div></div>`;burst(nb?30:12)}},250);q()}}
+/* ===== spelling ladder (①빈칸1 ②빈칸절반 ③퍼즐 ④직접쓰기) ===== */
+const LVN=['① 빈칸 1칸','② 빈칸 절반','③ 글자 퍼즐','④ 직접 쓰기'];
+const lvOf=o=>Math.min(3,Math.max(0,(S.lv||{})[o.w]||0));
+function lvStep(o,ok){S.lv=S.lv||{};S.lvc=S.lvc||{};let l=lvOf(o),c=S.lvc[o.w]||0;if(ok){c++;if(c>=2&&l<3){l++;c=0}}else{if(l>0)l--;c=0}S.lv[o.w]=l;S.lvc[o.w]=c}
+/* spellUI: top=html above card, test=true → one chance, no hint. first({ok,wrong,hint}) once; done() when finished */
+function spellUI(o,{top,test,first,done}){const L=lvOf(o),w=o.w,pos=[...w].map((c,k)=>/[a-z]/i.test(c)?k:-1).filter(k=>k>=0);
+let judged=false,hint=false,tries=0,busy=false;const once=(ok,wrong)=>{if(judged)return;judged=true;lvStep(o,ok&&!hint);save();first&&first({ok:ok&&!hint,wrong,hint})};
+const card=inner=>top+`<div class="card"><div class="emo" style="font-size:clamp(72px,12vw,110px)">${o.e}</div><div class="mean">${esc(o.m)}</div><button class="spk" id="rp">🔊 듣기</button><p class="note" style="margin:6px 0 0">✍️ ${LVN[L]}</p>${inner}</div>`;
+if(L===3||!pos.length){const draw=()=>{app.innerHTML=card(`<form id="tf" style="max-width:420px;margin:12px auto 0"><input id="ti" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="영어로 쓰기" placeholder="영어로 써요" style="font:400 28px Jua,sans-serif;text-align:center;padding:12px;border-radius:16px;border:3px solid var(--line);background:var(--bg);color:var(--ink);width:100%"><div class="row"><button class="btn">확인</button>${test?'':'<button type="button" class="btn alt" id="hn">💡 힌트</button>'}</div></form>`);
+$('#rp').onclick=()=>say(o);const i=$('#ti');i.focus();
+const hn=$('#hn');if(hn)hn.onclick=()=>{hint=true;const v=i.value;let k=0;while(k<v.length&&k<w.length&&v[k].toLowerCase()===w[k].toLowerCase())k++;i.value=w.slice(0,k+1);i.focus()};
+$('#tf').onsubmit=e=>{e.preventDefault();if(busy)return;const v=i.value.trim();if(!v)return;const ok=v.toLowerCase()===w.toLowerCase();
+if(test){busy=true;once(ok,!ok);return done()}
+if(ok){busy=true;once(true,false);sOk();say(o);burst(8);setTimeout(done,1000)}else{tries++;sNo();once(false,true);i.value='';i.classList.add('shake');setTimeout(()=>i.classList.remove('shake'),500);if(tries>=2)toast('💡 힌트를 눌러 봐!')}}};draw();say(o);return}
+/* tile modes */
+let B;if(L===2)B=pos.slice();else{const n=L===0?1:Math.max(1,Math.ceil(pos.length/2));B=shuf(pos).slice(0,n).sort((a,b)=>a-b)}
+const need=B.map(k=>w[k]);const AZ='abcdefghijklmnopqrstuvwxyz';const extra=[];const nx=L===0?3:L===1?1:0;
+for(let g=0;extra.length<nx&&g<200;g++){const c=AZ[Math.random()*26|0];if(!need.includes(c)&&!extra.includes(c))extra.push(c)}
+const tiles=shuf(need.concat(extra).map((c,k)=>({c,k})));let ans=[];
+const draw=()=>{let bi=0;const slots=[...w].map((c,k)=>{if(!B.includes(k))return `<span class="slot fx">${esc(c)}</span>`;const a=ans[bi],j=bi++;return `<button class="slot ${a?'f':'bl'}" data-r="${j}">${a?esc(a.c):''}</button>`}).join('');
+app.innerHTML=card(`<div class="slots" id="sl">${slots}</div><div class="slots">${tiles.map((l,k)=>`<button class="lt" data-t="${k}" ${ans.includes(l)?'disabled':''}>${esc(l.c)}</button>`).join('')}</div>${test?'':'<div class="row"><button class="btn alt" id="hn">💡 힌트</button></div>'}`);
+$('#rp').onclick=()=>say(o);
+app.querySelectorAll('.lt').forEach(b=>b.onclick=()=>{if(busy)return;const l=tiles[+b.dataset.t];if(ans.includes(l)||ans.length>=B.length)return;ans.push(l);tone([520+ans.length*40],.06);check()});
+app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{if(busy)return;const k=+b.dataset.r;if(ans[k]){ans=ans.slice(0,k);draw()}});
+const hn=$('#hn');if(hn)hn.onclick=()=>{if(busy)return;hint=true;let k=0;while(k<ans.length&&ans[k].c===need[k])k++;ans=ans.slice(0,k);const l=tiles.find(x=>x.c===need[k]&&!ans.includes(x));if(l){ans.push(l);check()}}};
+const check=()=>{draw();if(ans.length<B.length)return;const ok=ans.map(l=>l.c).join('')===need.join('');busy=true;
+if(test){once(ok,!ok);return setTimeout(done,150)}
+if(ok){once(true,false);sOk();say(o);burst(8);setTimeout(done,1000)}
+else{tries++;once(false,true);sNo();$('#sl').classList.add('shake');setTimeout(()=>{ans=[];busy=false;draw();if(tries>=2)toast('💡 힌트를 눌러 봐!')},600)}};
+draw();say(o)}
+
+/* ===== spaced repetition (반복 한 판) ===== */
+const IV=[0,1,3,7,14,30];
+const wObj=w=>W.find(o=>o.w===w);
+function srsNew(o){S.srs=S.srs||{};if(!S.srs[o.w])S.srs[o.w]={b:0,due:today()}}
+function srsWrong(o){S.srs=S.srs||{};S.srs[o.w]={b:1,due:addD(today(),1)}}
+function srsOk(o){const c=(S.srs||{})[o.w];if(!c)return;if(c.b>=IV.length-1){c.b=IV.length;c.due='9999-12-31'}else{c.b++;c.due=addD(today(),IV[c.b])}}
+const repDue=()=>Object.entries(S.srs||{}).filter(([w,c])=>c&&c.b<IV.length&&c.due<=today()).map(([w,c])=>({o:wObj(w),c})).filter(x=>x.o).sort((a,b)=>((S.wrong[b.o.w]||0)-(S.wrong[a.o.w]||0))||(a.c.due<b.c.due?-1:a.c.due>b.c.due?1:0)).map(x=>x.o);
+const repMax=()=>isSun(today())?0:kdate(today()).getDay()===6?1:2;
+const repN=()=>dayOf(today()).r||0;
+function repState(){const due=repDue(),r=repN(),mx=repMax();if(!mx)return{k:'off'};if(r>=mx)return{k:'end',r,mx};if(r>=1&&!mDone(today()))return{k:'wait',r,mx,n:due.length};if(!due.length)return{k:r?'end':'none',r,mx};return{k:'go',r,mx,n:Math.min(due.length,due.length>24?20:12)}}
+function repBar(){const s=repState();if(s.k==='off')return '';
+if(s.k==='go')return `<button class="plan" id="rep">🔁 반복 한 판 · 단어 ${s.n}개 · 오늘 ${s.r}/${s.mx}</button>`;
+if(s.k==='wait')return `<div class="plan done">🔁 반복 2판은 오늘 미션 끝나고 열려요 · 오늘 ${s.r}/${s.mx}</div>`;
+if(s.k==='none')return `<div class="plan done">🔁 지금은 반복할 단어가 없어요 · 미션 하고 만나요!</div>`;
+return `<div class="plan done">🔁 오늘 반복 끝! 👏</div>`}
+/* generic practice/test question: kinds pick/listen/spell. test=true → no reveal of right answer */
+function qItem(o,t,{top,test,pool,first,done}){if(!G)G={rv:[],q:[],qi:0};G.words=pool;
+if(t==='spell')return spellUI(o,{top,test,first,done});
+const o4=opts(o,t==='pick'?'w':'m');
+app.innerHTML=top+(t==='pick'?`<div class="card"><div class="emo">${o.e}</div><div class="mean">${esc(o.m)}</div><p class="note">알맞은 영어 단어를 골라요</p></div>`:`<div class="card"><div class="emo">🎧</div><button class="spk" id="rp">🔊 다시 듣기</button><p class="note">들리는 단어의 뜻을 골라요</p></div>`)+`<div class="chs">${o4.map(x=>`<button class="ch" data-k="${x.i}">${t==='pick'?esc(x.w):`<small>${x.e}</small>${esc(x.m)}`}</button>`).join('')}</div>`;
+if(t==='listen'){say(o);$('#rp').onclick=()=>say(o)}
+let dn=false;app.querySelectorAll('.ch').forEach(b=>b.onclick=()=>{if(dn)return;dn=true;const ok=+b.dataset.k===o.i;
+if(test){b.style.outline='4px solid var(--violet)';first&&first({ok,wrong:!ok});return done()}
+if(ok){b.classList.add('ok');sOk();say(o)}else{b.classList.add('no');app.querySelector(`.ch[data-k="${o.i}"]`).classList.add('ok');sNo();setTimeout(()=>say(o),300)}
+first&&first({ok,wrong:!ok});setTimeout(done,ok?900:1700)})}
+const pickT=()=>{const r=Math.random();return r<.4?'pick':r<.7?'listen':'spell'};
+function startRep(){const s=repState();if(s.k!=='go')return home();const list=repDue().slice(0,s.n);const q=shuf(list).map(o=>({o,t:pickT()}));q.forEach(x=>load(x.o.i/10|0).catch(()=>{}));
+const pool=learned().length>=8?learned():W.slice(0,40);let qi=0,ok=0;view='rep';G={words:pool,rv:[],q:[],qi:0};
+const step=()=>{if(qi>=q.length)return fin();const {o,t}=q[qi];
+const top=topBar(`🔁 반복 한 판 ${s.r+1}`)+`<div class="step"><span>${t==='pick'?'🎯 알맞은 단어':t==='listen'?'👂 듣고 뜻 고르기':'✍️ 철자'}</span><span>${qi+1} / ${q.length}</span></div><div class="bar"><i style="width:${qi/q.length*100}%"></i></div>`;
+qItem(o,t,{top,test:false,pool,first:r=>{if(r.ok){ok++;srsOk(o);if(S.wrong[o.w]){S.wrong[o.w]--;if(!S.wrong[o.w])delete S.wrong[o.w]}}else{srsWrong(o);if(r.wrong)S.wrong[o.w]=(S.wrong[o.w]||0)+1}save()},done:()=>{qi++;step()}})};
+const fin=()=>{const k=today();S.daily[k]=Object.assign({},S.daily[k]||{},{r:repN()+1});save();sWin();burst(20,['🔁','⭐','✨']);const ns=repState();
+app.innerHTML=topBar('🔁 반복 한 판')+`<div class="card"><div class="emo">🔁</div><div class="word">한 판 끝!</div><div class="mean">${ok} / ${q.length} 맞혔어요</div><p class="ex">${ns.k==='wait'?'저녁에 오늘의 미션 하고 한 판 더 해요 🌙':ns.k==='go'?'한 판 더 할 수 있어요!':'오늘 반복 끝! 맞힌 단어는 며칠 뒤에 다시 만나요 👋'}</p><div class="row">${ns.k==='go'?'<button class="btn v" data-act="rep">🔁 한 판 더</button>':''}<button class="btn" data-go="home">🏠 홈으로</button></div></div>`};
+step()}
+function seedSRS(){if(S.srsInit)return;S.srs=S.srs||{};const L=Object.keys(S.cleared).flatMap(s=>ST[s]||[]);let j=0,q=0;L.forEach(o=>{if(S.srs[o.w])return;if((S.wrong[o.w]||0)>0)S.srs[o.w]={b:1,due:addD(today(),q++%5)};else{S.srs[o.w]={b:3,due:addD(today(),1+(j++%14))}}});S.srsInit=true}
+
+/* ===== boss 오답 훈련 ===== */
+const fixOf=b=>S.bfix&&S.bfix.b===b&&!bossOk(b)?S.bfix:null;
+function startFix(){const f=S.bfix;if(!f)return home();const ws=f.ws.map(wObj).filter(Boolean);if(!ws.length){f.done=true;save();return home()}ws.forEach(o=>load(o.i/10|0).catch(()=>{}));view='fix';let i=0;
+const card=()=>{const o=ws[i],last=i===ws.length-1;
+app.innerHTML=topBar('🔁 오답 훈련')+`<div class="step"><span>📖 틀린 단어 다시 보기 ${i+1} / ${ws.length}</span><span>다음: 연습 문제</span></div><div class="bar"><i style="width:${(i+1)/ws.length*100}%"></i></div>
+<div class="card"><div class="emo">${o.e}</div><div class="word">${esc(o.w)}</div><div class="mean">${esc(o.m)}</div><p class="ex">${hl(o.x,o.w)}</p><div class="row"><button class="spk" id="sw">🔊 단어 듣기</button><button class="spk" id="sx">💬 문장 듣기</button></div></div>
+<div class="row"><button class="btn alt" id="pv" ${i?'':'disabled style="opacity:.4"'}>◀ 이전</button><button class="btn" id="nx">${last?'연습 시작 ▶':'다음 ▶'}</button></div>`;
+$('#sw').onclick=()=>say(o);$('#sx').onclick=()=>sayX(o);say(o);$('#pv').onclick=()=>{if(i){i--;card()}};$('#nx').onclick=()=>{if(last)quiz();else{i++;card()}}};
+const quiz=()=>{const st={},cnt={};let q=shuf(ws.slice());const pool=Array.from(new Set(ws.concat(learned())));
+const step=()=>{if(!q.length)return fin();const o=q.shift();const t=['pick','listen','spell'][(cnt[o.w]=(cnt[o.w]||0)+1)%3];const left=ws.filter(x=>(st[x.w]||0)<2).length;
+const top=topBar('🔁 오답 훈련')+`<div class="step"><span>단어마다 2번 연속 맞히기</span><span>남은 단어 ${left}개</span></div><div class="bar"><i style="width:${(ws.length-left)/ws.length*100}%"></i></div>`;
+qItem(o,t,{top,test:false,pool,first:r=>{if(r.ok)st[o.w]=(st[o.w]||0)+1;else st[o.w]=0},done:()=>{if((st[o.w]||0)<2)q.splice(Math.min(q.length,r2()),0,o);step()}})};
+const r2=()=>1+(Math.random()*2|0);step()};
+const fin=()=>{f.done=true;save();sWin();burst(30,['💪','⭐','🔁']);const can=f.last!==today();
+app.innerHTML=topBar('🔁 오답 훈련')+`<div class="card"><div class="emo">💪</div><div class="word">훈련 완료!</div><div class="mean">${can?'이제 보스에 다시 도전할 수 있어요!':'재도전은 다음 공부 날에 열려요 🌙'}</div><p class="ex">새 문제로 나오고, 오늘 연습한 단어도 꼭 나와요</p><div class="row">${can?`<button class="btn v" data-boss="${f.b}">🏰 재도전</button>`:''}<button class="btn" data-go="home">🏠 홈으로</button></div></div>`};
+card()}
+
+/* ===== 월말 점검 ===== */
+const MOON=[['🦊','달빛 여우'],['🦉','별빛 부엉이'],['🐇','달토끼'],['🦌','은하 사슴'],['🐺','달 늑대'],['🦢','달빛 백조'],['🐋','별고래'],['🦚','별 공작'],['🐈‍⬛','밤하늘 고양이'],['🦋','달빛 나비'],['🐢','별 거북'],['🦭','달 물범']];
+const prevYM=()=>{const d=kdate(today().slice(0,7)+'-01');d.setDate(0);return dkey(d).slice(0,7)};
+const monthWords=ym=>Object.entries(S.clearedAt||{}).filter(([,d])=>d&&d.slice(0,7)===ym).flatMap(([s])=>ST[s]||[]);
+function monthDue(){const ym=prevYM();if(ym<'2026-12'||isSun(today()))return null;if((S.mchk||{})[ym])return null;const ws=monthWords(ym);return ws.length?{ym,ws}:null}
+const mPass=()=>S.mPass||80;
+function startMonth(){const m=monthDue();if(!m)return home();const weak=shuf(m.ws.filter(o=>(S.wrong[o.w]||0)>0||((S.srs||{})[o.w]||{b:9}).b<=1)),rest=shuf(m.ws.filter(o=>!weak.includes(o)));
+const q=shuf(weak.concat(rest).slice(0,20)).map(o=>({o,t:['pick','listen','type'][Math.random()*3|0]}));q.forEach(x=>load(x.o.i/10|0).catch(()=>{}));
+G={boss:-1,words:m.ws,q,qi:0,res:[],t0:Date.now(),title:`🌙 ${+m.ym.slice(5)}월 도감 점검`,onEnd:()=>monthEnd(m)};view='boss';bask()}
+function monthEnd(m){const c=G.res.filter(r=>r.ok).length,pct=Math.round(c/G.res.length*100),pass=pct>=mPass();S.mchk=S.mchk||{};S.mchk[m.ym]={pct,d:today(),pass,need:mPass()};
+const wr=G.res.filter(r=>!r.ok);wr.forEach(r=>{S.wrong[r.o.w]=(S.wrong[r.o.w]||0)+1;srsWrong(r.o)});
+let fr=null;if(pass){S.moon=(S.moon||[]).concat([m.ym]);fr=MOON[(S.moon.length-1)%MOON.length]}
+markMission({m:'mc',a:'🌙',st:pct,mi:G.res.length-c,min:Math.max(1,Math.round((Date.now()-(G.t0||Date.now()))/60000))});save();
+if(pass){fanfare();burst(40,['🌙','⭐','✨'])}else tone([392,330],.15);
+app.innerHTML=topBar(`🌙 ${+m.ym.slice(5)}월 도감 점검 결과`)+`<div class="card"><div class="emo">${pass?fr[0]:'💪'}</div><div class="word">${pct}점</div><div class="mean">${pass?`통과! 달의 친구 ‘${fr[1]}’${jo(fr[1],'이','가').slice(-1)} 도감에 왔어요 🌙`:`이번엔 ${mPass()}점에 못 미쳤어요. 틀린 단어는 반복 한 판에서 다시 만나요!`}</div>
+${wr.length?`<div class="sec" style="text-align:left">틀린 단어 ${wr.length}개</div><div class="scroll"><table><tbody>${wr.map(r=>`<tr><td>${r.o.e}</td><td><b>${esc(r.o.w)}</b></td><td>${esc(r.o.m)}</td></tr>`).join('')}</tbody></table></div>`:''}
+<div class="row"><button class="btn" data-go="home">🏠 홈으로</button></div></div>`}
+
+function learnStat(){const L=learned(),c=[0,0,0,0];L.forEach(o=>c[lvOf(o)]++);const sr=Object.entries(S.srs||{});const due=repDue().length,od=sr.filter(([,x])=>x&&x.b<IV.length&&x.due<today()).length,gr=sr.filter(([,x])=>x&&x.b>=IV.length).length;const f=S.bfix&&!bossOk(S.bfix.b)?S.bfix:null;const mh=Object.entries(S.mchk||{}).sort().reverse();
+return `<div class="stats"><div><b>${due}개</b>오늘 반복할 단어</div><div><b>${od}개</b>밀린 단어(어제 이전)</div><div><b>${gr}개</b>반복 졸업</div></div>
+<p class="note">✍️ 쓰기 단계 (배운 단어 ${L.length}개): ① ${c[0]} · ② ${c[1]} · ③ ${c[2]} · ④ ${c[3]}</p>
+<p class="note">🏰 보스 오답 훈련: ${f?`보스 ${f.b+1} · 틀린 단어 ${f.ws.length}개 · ${f.done?(f.last===today()?'훈련 끝 · 재도전은 다음 공부 날':'훈련 끝 · 재도전 가능'):'훈련 전'}`:'없음'}</p>
+<p class="note">🌙 월말 점검: ${mh.length?mh.map(([ym,x])=>`${ym} ${x.pct}점 ${x.pass?'✅':'·'}`).join(' / '):'아직 없음 (2027년 1월부터)'}</p>`}
 /* parent */
 function tkAdmin(){const tk=activeTk(),ym=ymOf(today());const hist=(S.tickets||[]).slice(-4).reverse();
 let h=`<div class="sec">🎫 보상 테스트권 <small style="font-size:16px;color:var(--soft)">이번 달 메달 ${medalsIn(ym)}/3</small></div><div class="card" style="text-align:left;padding:16px">`;
@@ -572,17 +671,18 @@ if(setup){if(!first){first=v;pad('한 번 더 입력해 주세요')}else if(v===
 else if(v===S.pin){gateOk=true;parent()}else{i.value='';toast('비밀번호가 달라요')}}};
 pad(setup?'부모님 비밀번호 4자리를 정해 주세요':'부모님 비밀번호를 입력해 주세요');return}
 const wl=wrongList(),days=[];for(let k=13;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days.push([d.getDate(),S.days.includes(key)])}
-app.innerHTML=topBar('👨‍👩‍👧 부모님 화면')+`<div class="sec" style="margin-top:0">📅 출석·플래너 달력</div>${calHTML(calYM||(calYM=ymOf(today())),true)}<div id="dayd" class="card" style="text-align:left;padding:16px"><p class="note">날짜를 누르면 그날 기록이 보여요. 이번 주 날짜는 플래너 완료를 나중에 표시할 수 있어요.</p></div>
-${tkAdmin()}
-<div class="stats" style="margin-top:16px"><div><b>${clearedN()}/${ST.length}</b>스테이지</div><div><b>${learned().length}</b>배운 단어</div><div><b>${streak()}일</b>연속 출석</div><div><b>${wl.length}</b>복습할 단어</div><div><b>${S.best}점</b>스피드 최고</div><div><b>${Object.keys(S.medals||{}).length}개</b>성실 메달</div><div><b>${Object.keys(S.boss||{}).filter(b=>bossOk(+b)).length}/${NB}</b>보스 통과</div></div>
+app.innerHTML=topBar('👨‍👩‍👧 부모님 화면')+`<div class="sec" style="margin-top:0">📅 출석 달력</div>${calHTML(calYM||(calYM=ymOf(today())),true)}<div id="dayd" class="card" style="text-align:left;padding:16px"><p class="note">날짜를 누르면 그날 기록이 보여요.</p></div>
+<div class="stats" style="margin-top:16px"><div><b>${clearedN()}/${ST.length}</b>스테이지</div><div><b>${learned().length}</b>배운 단어</div><div><b>${streak()}일</b>연속 출석</div><div><b>${wl.length}</b>복습할 단어</div><div><b>${S.best}점</b>스피드 최고</div><div><b>${(S.moon||[]).length}마리</b>달의 친구</div><div><b>${Object.keys(S.boss||{}).filter(b=>bossOk(+b)).length}/${NB}</b>보스 통과</div></div>
 <p class="note">${syncNote}${code?' · 하루 한 번 자동 백업':''}</p>
 <div class="sec">보스 테스트 기록</div>${(S.bossLog||[]).length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>보스</th><th>점수</th><th>결과</th></tr></thead><tbody>${S.bossLog.slice(-12).reverse().map(x=>`<tr><td>${x.d}</td><td>보스 ${x.b+1}</td><td class="n">${x.pct}점</td><td>${x.pct>=80?'✅ 통과':'다시 도전'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">아직 없어요.</p>'}
 <div class="sec">최근 2주 출석</div><div class="days">${days.map(([n,y])=>`<span class="${y?'y':''}">${n}</span>`).join('')}</div>
 <div class="sec">자주 틀리는 단어</div>${wl.length?`<div class="scroll"><table class="stack"><thead><tr><th>단어</th><th>뜻</th><th>발음</th><th>틀린 횟수</th></tr></thead><tbody>${wl.slice(0,20).map(o=>`<tr><td><b>${esc(o.w)}</b></td><td>${esc(o.m)}</td><td>${esc(o.p)}</td><td class="n">${S.wrong[o.w]}회</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">아직 없어요.</p>'}
+<div class="sec">📈 반복·쓰기 현황</div>${learnStat()}
 <div class="sec">⚙️ 설정</div>
+<div class="sec">🌙 월말 도감 점검 통과 점수</div><div class="row" style="justify-content:flex-start;margin-top:0"><select id="mps" style="font:inherit;font-size:18px;padding:8px;border-radius:10px">${[60,65,70,75,80,85,90,95].map(v=>`<option ${v===mPass()?'selected':''}>${v}</option>`).join('')}</select><span>점</span></div><p class="note">새 달 첫 공부 날, 지난달 단어 20문제. 통과하면 🌙 달의 친구.</p>
 <div class="sec">📆 공부하는 요일</div><p class="note">고른 요일에만 새 미션이 열려요. 나머지는 쉬는 날(🌈)이고, 연속 출석도 끊기지 않아요.</p>
 <div class="row" style="justify-content:flex-start;margin-top:0" id="sdw">${[1,2,3,4,5,6,0].map(d=>`<button class="sdb ${SD().includes(d)?'on':''}" data-sd="${d}">${DNM[d]}</button>`).join('')}</div>
-<p class="note">지금: 공부 ${SD().length}일 · 쉬는 날 ${restTxt()} · 🏅 메달은 황금 스티커 주 ${needG()}개</p>
+<p class="note">지금: 공부 ${SD().length}일 · 쉬는 날 ${restTxt()}</p>
 <div class="sec">아이 이름</div><form id="nf" class="row" style="justify-content:flex-start;margin-top:0"><input type="text" id="nm" maxlength="8" value="${esc(NM())}" aria-label="아이 이름" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);max-width:200px;min-height:48px"><button class="btn">저장</button></form>
 <div class="sec">💾 백업</div><p class="note" style="font-size:17px;${needBk()?'color:var(--coral)':''}">${S.lastBackup?`마지막 백업: ${bkDays()===0?'오늘':bkDays()+'일 전'}`:'아직 백업한 적이 없어요'}${needBk()?' — 지금 백업해 주세요!':' ✅'}</p>
 <div class="row" style="justify-content:flex-start;margin-top:0"><button class="btn v" id="bk1">📤 백업 보내기</button><button class="btn" id="bk2">💾 백업 파일 저장</button></div>
@@ -606,10 +706,9 @@ const fill=()=>{const k=$('#q').value.trim().toLowerCase();$('#tb').innerHTML=W.
 $('#q').oninput=fill;let wlF=false;$('#wlT').onclick=()=>{const o=$('#wlB').style.display==='none';$('#wlB').style.display=o?'':'none';$('#wlT').textContent=o?'▲ 접기':'▼ 펼쳐 보기';if(o&&!wlF){wlF=true;fill()}};
 bindCal(()=>{gateOk=true;parent()});
 app.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{app.querySelectorAll('.cd.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');const k=b.dataset.day,d=dayOf(k),thisWeek=monOf(k)===monOf(today())&&k<=today()&&!isSun(k);
-const what=!d.m?'영어 미션 안 함':d.m==='old'?'영어 미션 함':d.m==='r'?'복습 미션':d.m[0]==='b'?`보스 ${(+d.m.slice(1))+1} (${d.st}점)`:`스테이지 ${(+d.m.slice(1))+1} · 별 ${d.st||'-'}개 · 틀린 ${d.mi??'-'}개 · 약 ${d.min||'-'}분`;
-$('#dayd').innerHTML=`<b style="font:400 22px Jua,sans-serif">${k} (${'일월화수목금토'[kdate(k).getDay()]})</b><p>📖 ${what}<br>📒 플래너: ${d.p?'완료 ✅':'안 함'}<br>${isGold(k)?'🌟 황금 스티커':''}</p>${thisWeek?`<button class="btn ${d.p?'alt':'v'}" id="tgp">${d.p?'📒 플래너 완료 취소':'📒 플래너 완료로 표시'}</button>`:`<p class="note">${isSun(k)?'쉬는 날이에요.':'지난 주 기록은 바꿀 수 없어요.'}</p>`}`;
-const tg=$('#tgp');if(tg)tg.onclick=()=>{if(d.p){const x=Object.assign({},d);delete x.p;S.daily[k]=x;const mon=monOf(k);if(S.medals[mon]&&weekGold(mon)<5){}save()}else plannerDone(k);gateOk=true;parent();if(CELE.length)celebrate()}});
-bindTkAdmin();
+const what=!d.m?'영어 미션 안 함':d.m==='old'?'영어 미션 함':d.m==='r'?'복습 미션':d.m==='mc'?`🌙 월말 점검 (${d.st}점)`:d.m[0]==='b'?`보스 ${(+d.m.slice(1))+1} (${d.st}점)`:`스테이지 ${(+d.m.slice(1))+1} · 별 ${d.st||'-'}개 · 틀린 ${d.mi??'-'}개 · 약 ${d.min||'-'}분`;
+$('#dayd').innerHTML=`<b style="font:400 22px Jua,sans-serif">${k} (${'일월화수목금토'[kdate(k).getDay()]})</b><p>📖 ${what}<br>🔁 반복 한 판: ${d.r||0}번</p>${isSun(k)?'<p class="note">쉬는 날이에요.</p>':''}`});
+const mps=$('#mps');if(mps)mps.onchange=()=>{S.mPass=+mps.value;save();toast('통과 점수 '+S.mPass+'점')};
 app.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sd;let a=SD().slice();a=a.includes(d)?a.filter(x=>x!==d):a.concat(d);if(!a.length)return toast('최소 하루는 골라 주세요');S.studyDays=a.sort();save();toast('공부 요일을 바꿨어요');gateOk=true;parent()});
 $('#nf').onsubmit=e=>{e.preventDefault();const v=$('#nm').value.trim();if(v){S.name=v;save();toast('이름을 저장했어요')}};
 $('#gr').onclick=()=>{S.songIntro=false;save();gateOk=false;toast('다음에 앱을 열면 선물 화면이 나와요');setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},0);app.innerHTML=`<div class="card" style="margin-top:10vh"><div class="emo">💌</div><div class="mean">준비 완료! 이제 이 창을 닫고<br>지오가 앱을 열면 선물 화면이 나와요</div></div>`};
@@ -633,7 +732,7 @@ $('#rs').onclick=()=>{$('#rc').innerHTML=` <button class="btn" style="background
 /* routing */
 const R={home,map,zoo,review,speed,parent,cal,ticket,guide:()=>{gpi=0;guide()},song:()=>song()};
 app.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb&&G){const k=tb.dataset.tab;G.single=true;try{speechSynthesis.cancel()}catch(x){}if(k==='cards'){G.ph='cards';G.i=0;cards()}else game(+k);scrollTo(0,0);return}
-const g=e.target.closest('[data-go]'),s=e.target.closest('[data-stage]');if(g){clearInterval(tk);if(g.dataset.go!=='song')songStop();try{speechSynthesis.cancel()}catch(x){}if(g.dataset.go!=='parent')gateOk=false;R[g.dataset.go]();scrollTo(0,0)}else if(s){clearInterval(tk);songStop();startStage(+s.dataset.stage);scrollTo(0,0)}else{const bo=e.target.closest('[data-boss]');if(bo){clearInterval(tk);startBoss(+bo.dataset.boss);scrollTo(0,0)}}});
+const g=e.target.closest('[data-go]'),s=e.target.closest('[data-stage]');if(g){clearInterval(tk);if(g.dataset.go!=='song')songStop();try{speechSynthesis.cancel()}catch(x){}if(g.dataset.go!=='parent')gateOk=false;R[g.dataset.go]();scrollTo(0,0)}else if(s){clearInterval(tk);songStop();startStage(+s.dataset.stage);scrollTo(0,0)}else{const bo=e.target.closest('[data-boss]');if(bo){clearInterval(tk);startBoss(+bo.dataset.boss);scrollTo(0,0)}else{const ac=e.target.closest('[data-act]');if(ac){clearInterval(tk);songStop();const a=ac.dataset.act;if(a==='rep')startRep();else if(a==='fix')startFix();else if(a==='month')startMonth();scrollTo(0,0)}}}});
 (()=>{let r=null;try{r=JSON.parse(sessionStorage.getItem('v8resume')||'null');sessionStorage.removeItem('v8resume')}catch(e){}if(r&&r.s>=0&&r.s<ST.length&&(S.cleared[r.s]||r.s===nextStage())){window.__resumedAt=Date.now();startStage(r.s);G.single=!!S.cleared[r.s];G.ph=4;G.q=shuf(G.words);G.qi=Math.min(r.qi||0,G.q.length-1);ask();toast('🎤 다시 눌러서 말해 보세요')}else home()})();
 }
 </script>
