@@ -43,7 +43,7 @@ const ITEMS = {
   ch2: { id: 'ch2', name: '추비독 2권', unit: '회차', total: 13, base: 5, target: null, sub: '6회차부터 · 강의 전 이틀에 숙제 나눠 풀기' },
   hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-02-09', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
   ds2: { id: 'ds2', name: '단꿈독서 고전명작 2', unit: '차시', total: 48, base: 21, target: null, sub: '24단원 × 2차시 · 토요일 1차시씩' },
-  urk: { id: 'urk', name: '으랏차차 한국사', unit: '권', total: 67, base: 2, target: '2027-03-27', sub: '하루 1권 · 본책 59권은 2월까지, 60~67권(사전·연표·박물관)은 3월' },
+  urk: { id: 'urk', name: '으랏차차 한국사', unit: '권', total: 67, base: 2, target: null, sub: '하루 1권 · 12월·3월 금·토, 1~2월 일요일 빼고 매일 · 남으면 5/28부터 이어서' },
   urw: { id: 'urw', name: '으랏차차 세계사', unit: '권', total: 50, base: 0, target: null, sub: '5/28부터 금·토 하루 1권' },
   ch3: { id: 'ch3', name: '추비독 3권', unit: '회차', total: null, base: 0, target: null, sub: '방학 동안 갈 수 있는 만큼 (무리하지 않기)' },
 };
@@ -71,7 +71,7 @@ const LINES = [
   /* 으랏차차 하루 1권: 12월 금·토 → 1~2월 일요일 빼고 매일 → 3월 금·토 → 4~5월 쉼(한능검) → 5/28부터 세계사 금·토
      밀린 날은 그 주 일요일에 채움 (catchup) */
   { id: 'urr', name: '독서 · 으랏차차', tag: '독서', items: ['urk', 'urw'], catchup: '2026-12-14',   /* 도장깨자에 넣은 12/13 이전 날은 일요일 채우기에서 뺌 */
-    amt: (k, it) => { if (k < START || (it && it.id === 'urw' && k < '2027-05-28') || (it && it.id === 'urk' && k > '2027-03-31')) return 0; const m = k.slice(0, 7), fs = [5, 6].includes(dow(k));
+    amt: (k, it) => { if (k < START || (it && it.id === 'urw' && k < '2027-05-28') || (k > '2027-03-31' && k < '2027-05-28')) return 0; const m = k.slice(0, 7), fs = [5, 6].includes(dow(k));
       if (m === '2026-12' || m === '2027-03') return fs ? 1 : 0;
       if (m === '2027-01' || m === '2027-02') return dow(k) !== 0 ? 1 : 0;
       if (k >= '2027-05-28') return fs ? 1 : 0;
