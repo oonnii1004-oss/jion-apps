@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612132210"></script>
+<script src="core.js?v=2612132230"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '연결·백업'];
@@ -145,8 +145,13 @@ function pStar(s, comp, T) {
 /* 4. 진도 보정 · 멘트 */
 function pProg(s, comp, T) {
   const adj = s.cfg.adj || {};
+  /* 예상 vs 실제 (수학 문제집) */
+  const est = {}; Object.values(s.days || {}).forEach(d => Object.entries((d && d.t) || {}).forEach(([id, x]) => { if (!x || !x.est || !x.s || !x.e) return; const m = Math.round((x.e - x.s) / 60000); if (m < 1 || m > 240) return; (est[id] = est[id] || []).push([x.est, m]); }));
+  const estH = Object.keys(est).length ? Object.entries(est).map(([id, a]) => { const ae = Math.round(a.reduce((p, q) => p + q[0], 0) / a.length), am = Math.round(a.reduce((p, q) => p + q[1], 0) / a.length), hit = a.filter(q => Math.abs(q[1] - q[0]) <= 3).length;
+    return `<div class="row"><div><b>${esc(((ITEMS[id] || {}).name) || (id === 'note' ? '단꿈노트' : id))}</b><div class="note">예상 평균 ${ae}분 · 실제 평균 ${am}분 · ${a.length}번 중 ${hit}번 거의 맞힘(±3분)</div></div></div>`; }).join('') : '<div class="note">아직 기록이 없어요. 지오가 수학 문제집 칸에서 ▶ 시작을 누르면 쌓여요.</div>';
   const ts = timeStats(s), NM = id => (ITEMS[id] && ITEMS[id].name) || ((FIXED.find(f => f.id === id) || {}).name) || id;
   let h = `<div class="card"><div class="h2">걸린 시간 (지오가 ▶ 시작을 누른 칸만)</div><div class="note">시행착오 기간 기록이에요. 방학 하루 분량을 정할 때 써요.</div>${Object.keys(ts).length ? Object.entries(ts).map(([id, a]) => { const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length); return `<div class="row"><div><b>${esc(NM(id))}</b><div class="note">${a.length}번 잰 기록: ${a.slice(-6).join('분, ')}분</div></div><b>평균 ${avg}분</b></div>`; }).join('') : '<div class="note" style="margin-top:6px">아직 잰 기록이 없어요.</div>'}</div>`;
+  h += `<div class="card"><div class="h2">⏱ 예상 vs 실제 (수학 문제집)</div><div class="note">지오가 시작 전에 고른 예상 시간과 실제로 걸린 시간이에요. 6월 '한 주 계획 짜기'의 기초 기록이에요.</div>${estH}</div>`;
   const cheers = Object.entries((s.cfg || {}).cheer || {}).filter(([k]) => k >= T).sort();
   h += `<div class="card"><div class="h2">💌 오늘의 엄마 응원</div><div class="note">평소엔 미리 쌓아 둔 응원이 하루 하나씩 떠요. 직접 쓰고 싶은 날은 학습 전에 여기 남기면 그날은 이 글이 대신 떠요. 지오에게 알림은 가지 않아요.</div>
   <div class="note" style="margin-top:6px">오늘 지오 화면: “${esc(cheerOf(s, T).text)}”</div>

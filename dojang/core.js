@@ -34,7 +34,7 @@ const ITEMS = {
   dg42: { id: 'dg42', name: '단꿈e 4-2', unit: '차시', total: 20, base: 3, target: '2027-01-20', note: true },
   dg51: { id: 'dg51', name: '단꿈e 5-1', unit: '차시', total: null, base: 0, target: null, note: true, sub: '단원별 3단계 · 1단원은 정주연부터' },
   /* 원리셈 4-1 큰 수의 곱셈: 6주차 × 5일 = 30일 · 4주차 4일까지 함(12/13) → 12/10·12/12 기록 2일 + 그 전 17일 */
-  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 17, target: null, from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
+  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 17, target: '2026-12-24', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
   w42: { id: 'w42', name: '원리셈 4-2 나눗셈', unit: 'Day', total: 28, base: 0, target: '2027-01-03' },
   c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', unit: '쪽', total: 88, base: 0, target: '2027-01-22' },
   w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-11' },

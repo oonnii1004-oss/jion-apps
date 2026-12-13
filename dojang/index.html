@@ -181,7 +181,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612132210"></script>
+<script src="core.js?v=2612132230"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -256,6 +256,7 @@ function pToday(s, comp, rw, T) {
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
+    else if (EST_IDS.includes(id)) estAsk(id, m => { Sync.set(`days/${T}/t/${id}`, { s: Date.now(), est: m }); toast(`${m}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱`); });
     else { Sync.set(`days/${T}/t/${id}`, { s: Date.now() }); toast('시작! 다 하면 칸을 눌러 동그라미 ⏱'); }
   });
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
@@ -306,10 +307,27 @@ function hkAsk(T, yes) {
   o.querySelector('#hkn').onclick = () => { o.remove(); Sync.set(`days/${T}/hkbox`, 1); toast('하는 법을 다시 띄워 놨어. 해설 보고 와서 눌러 줘!'); };
 }
 
+/* 예상 시간 맞히기 (수학 문제집만): ▶ 시작 누르면 '몇 분 걸릴 것 같아?' — 내 속도 알기 = 계획 짜기의 기초 */
+const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'note'];
+function estAsk(id, go) {
+  const past = timeStats(Sync.state)[id] || [], avg = past.length >= 3 ? Math.round(past.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, past.length)) : (DUR[id] || 20);
+  const opts = [10, 15, 20, 25, 30, 40], near = opts.reduce((a, b) => Math.abs(b - avg) < Math.abs(a - avg) ? b : a);
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><div class="gface">⏱️</div><p class="gtalk" style="margin:10px 0 4px">몇 분 걸릴 것 같아?</p><p style="font-size:15px;color:var(--soft);margin:0 0 14px">${past.length >= 3 ? `지난번엔 보통 ${avg}분 걸렸어` : '짐작해서 골라 봐!'}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${opts.map(m => `<button class="btn" data-m="${m}" style="min-width:76px;${m === near ? '' : 'background:#fff;color:var(--ink);border:1px solid var(--line)'}">${m}분</button>`).join('')}</div>
+    <button class="btn" id="estx" style="margin-top:12px;background:none;color:var(--soft)">취소</button></div>`;
+  document.body.appendChild(o);
+  o.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { o.remove(); go(Number(b.dataset.m)); });
+  o.querySelector('#estx').onclick = () => o.remove();
+}
+
 /* 칸 아래 시간 재기: ▶ 시작 → (진행 중 ⏱ n분째) → 동그라미 치면 '걸린 시간 n분' */
 function timer(T, t) {
   const x = (((Sync.state.days[T] || {}).t) || {})[t.id];
-  if (x && x.s && x.e) return `<span class="took">⏱ ${Math.max(1, Math.round((x.e - x.s) / 60000))}분 걸렸어</span>`;
+  if (x && x.s && x.e) { const m = Math.max(1, Math.round((x.e - x.s) / 60000));
+    if (!x.est) return `<span class="took">⏱ ${m}분 걸렸어</span>`;
+    const d = m - x.est, msg = Math.abs(d) <= 3 ? '거의 맞혔어! 🎯' : d < 0 ? `예상보다 ${-d}분 빨라!` : `예상보다 ${d}분 더 걸렸어`;
+    return `<span class="took">⏱ 예상 ${x.est}분 → 실제 ${m}분 · ${msg}</span>`; }
   if (t.checked) return '';
   if (x && x.s) return `<span class="go run" data-go="${t.id}" role="button">⏱ ${Math.max(0, Math.floor((Date.now() - x.s) / 60000))}분째 · 누르면 취소</span>`;
   return `<span class="go" data-go="${t.id}" role="button">▶ 시작</span>`;
