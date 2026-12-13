@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612090930"></script>
+<script src="core.js?v=2612131630"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '연결·백업'];
@@ -184,7 +184,7 @@ function wdRepWeek(mode, T) {   /* 보여 줄 대표 주: 다음 주 월요일�
   if (mode === 'vac') return allIn('vac') && w >= '2027-01-18' ? w : '2027-01-18';
   return allIn('sem') ? w : '2027-03-01';
 }
-const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)', geo: '빨강도형', dj: '독해력자신감3', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서' };
+const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)', geo: '빨강도형', dj: '독해력자신감3', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서', urr: '으랏차차 (한국사·세계사)' };
 function wdRows(s) {
   const comp = compute(s, today()), rows = [];
   LINES.forEach(l => { if (l.items.every(id => comp.done[id])) return; rows.push({ key: l.id, name: WD_NAME[l.id] || l.name, modes: l.only ? [l.only] : ['sem', 'vac'], line: l }); });

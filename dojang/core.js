@@ -43,6 +43,8 @@ const ITEMS = {
   ch2: { id: 'ch2', name: '추비독 2권', unit: '회차', total: 13, base: 5, target: null, sub: '6회차부터 · 강의 전 이틀에 숙제 나눠 풀기' },
   hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-02-09', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
   ds2: { id: 'ds2', name: '단꿈독서 고전명작 2', unit: '차시', total: 48, base: 21, target: null, sub: '24단원 × 2차시 · 토요일 1차시씩' },
+  urk: { id: 'urk', name: '으랏차차 한국사', unit: '권', total: 67, base: 6, target: '2027-03-27', sub: '하루 1권 · 본책 59권은 2월까지, 60~67권(사전·연표·박물관)은 3월' },
+  urw: { id: 'urw', name: '으랏차차 세계사', unit: '권', total: 50, base: 0, target: null, sub: '5/28부터 금·토 하루 1권' },
   ch3: { id: 'ch3', name: '추비독 3권', unit: '회차', total: null, base: 0, target: null, sub: '방학 동안 갈 수 있는 만큼 (무리하지 않기)' },
 };
 /* 단꿈독서 고전명작 2: 단원마다 1차시 설쌤의 강독(강의 2개) · 2차시 설쌤의 메시지(강의 1개+문제) */
@@ -66,6 +68,14 @@ const LINES = [
     amt: k => isVac(k) && isWD(k) ? 1 : 0 },
   { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: VAC_START, win: k => k >= CHUBI_START && k <= CHUBI_END, only: 'vac',
     amt: k => k >= CHUBI_START && k <= CHUBI_END && [3, 6].includes(dow(k)) ? 1 : 0 },
+  /* 으랏차차 하루 1권: 12월 금·토 → 1~2월 일요일 빼고 매일 → 3월 금·토 → 4~5월 쉼(한능검) → 5/28부터 세계사 금·토
+     밀린 날은 그 주 일요일에 채움 (catchup) */
+  { id: 'urr', name: '독서 · 으랏차차', tag: '독서', items: ['urk', 'urw'], catchup: true,
+    amt: (k, it) => { if (k < START || (it && it.id === 'urw' && k < '2027-05-28') || (it && it.id === 'urk' && k > '2027-03-31')) return 0; const m = k.slice(0, 7), fs = [5, 6].includes(dow(k));
+      if (m === '2026-12' || m === '2027-03') return fs ? 1 : 0;
+      if (m === '2027-01' || m === '2027-02') return dow(k) !== 0 ? 1 : 0;
+      if (k >= '2027-05-28') return fs ? 1 : 0;
+      return 0; } },
   /* 단꿈독서: 토요일 1차시 — 진도만 따라가고 완결 지도·흐름엔 아직 안 넣음(지오와 상의 후 정함) */
   { id: 'dsr', name: '단꿈독서', tag: '독해', items: ['ds2'], hide: true,
     amt: k => k >= START && dow(k) === 6 ? 1 : 0 },
@@ -201,6 +211,9 @@ function compute(s, upto, opt) {
     LINES.forEach(line => {
       const id = curOf(line); if (!id) return;
       const it = ITEMS[id]; let a = lineAmt(s, line, k, it);
+      if (line.catchup && dow(k) === 0 && !(opt.assumeAfter && k > opt.assumeAfter)) {   /* 그 주 밀린 날만큼 일요일에 */
+        for (let i = 1; i <= 6; i++) { const d = addD(k, -i); if (d >= START && lineAmt(s, line, d, it) > 0 && !line.items.some(x => (((s.days[d] || {}).c) || {})[x] != null)) a += 1; }
+      }
       const future = opt.assumeAfter && k > opt.assumeAfter;
       if (future && opt.rate && opt.rate[line.id] && a > 0) a = opt.rate[line.id] * (it.unit === '쪽' ? (it.step || 3) : 1);
       if (it.total) a = Math.min(a, it.total - prog[id]);
@@ -240,7 +253,7 @@ function compute(s, upto, opt) {
   return { prog, done, plan, noteLate: Q.filter(x => x.from < upto).length };
 }
 
-const SHORT_ITEM = { dg42: '4-2', dg51: '5-1', ch2: '2권', ch3: '3권' };
+const SHORT_ITEM = { dg42: '4-2', dg51: '5-1', ch2: '2권', ch3: '3권', urk: '한국사', urw: '세계사' };
 function tasksFor(s, k, comp) {
   const p = comp.plan[k]; if (!p) return [];
   const c = ((s.days[k] || {}).c) || {}, out = [];
@@ -279,9 +292,9 @@ function tasksFor(s, k, comp) {
 }
 
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
-const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, dj3: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, ds2: 30, dkr: 40 };
-const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, dj3: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, ds2: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2 };
-const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
+const DUR = { note: 20, dg42: 70, dg51: 70, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, dj3: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, ds2: 30, dkr: 40, urk: 30, urw: 30 };
+const SLOT = { note: 0, dg42: 0, dg51: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, dj3: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, ds2: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2, urk: 2, urw: 2 };
+const ORDER = ['note', 'dg42', 'dg51', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'hj4b', 'hjd', 'ani'];
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
