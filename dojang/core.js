@@ -415,8 +415,9 @@ function rewards(s, comp) {
   const W = weeks(s);
   const M = W.filter(w => w.medal).length;
   const C = Object.keys(comp.done).filter(id => comp.done[id] !== '시작 전').length;
-  const reg = Math.floor(M / 3), bonus = Math.floor(C / bonusEvery(s));
-  const used = Object.keys(s.wish).length;
+  /* 2026-12-15부터 성실 메달 소원권 대신 '🎯 큰 소원 목표' — 소원권은 완결 보너스만 */
+  const reg = 0, bonus = Math.floor(C / bonusEvery(s));
+  const used = Object.values(s.wish).filter(w => !w.kind || w.kind === 'bonus').length;
   const avail = Math.max(0, reg + bonus - used);
   return { M, C, reg, bonus, used, avail, medalNow: M % 3, weeks: W };
 }
@@ -539,6 +540,28 @@ function cheerOf(s, k) {
   if (own) return { text: own, mom: true };
   const n = Math.max(0, diffD(START, k));
   return { text: CHEER[CHEER_ORDER[n % CHEER.length]].replace('{n}', n + 1), mom: false };
+}
+
+/* ---------- 🎯 큰 소원 목표 ----------
+   지오가 큰 소원 하나를 먼저 정함 → 황금 도장 15칸(성실 메달 3개만큼)을 채우면 이룸
+   가는 길 5칸·10칸에 깜짝 선물(부스터): 지니가 예시 3개를 보여 주고 지오가 고름 → 엄마 승인
+   작은 소원을 따로 빌 수는 없음 · 칸은 줄지 않음(빠진 날은 용돈 지갑이 맡음) */
+const GOAL_N = 15, GOAL_STOPS = { 5: 'mini', 10: 'date' };
+const GIFTS0 = {   /* 조건은 하나만 — '친구랑 ○○'처럼 두 가지가 걸리지 않게 (누구랑 쓰든 그 권리가 생기는 것) */
+  mini: ['🎮 게임 15분 더', '🍽️ 저녁 메뉴 고르기', '🍬 편의점 간식 1개', '🎲 보드게임 한 판', '🛌 토요일 30분 늦잠'],
+  date: ['🎬 영화관', '🍔 햄버거 세트', '🍢 떡볶이', '📸 인생네컷', '🎤 코인노래방', '🧁 베이킹'],
+  big: ['🍲 마라탕', '🧸 키즈카페', '🎢 놀이동산', '🐶 애견카페', '🤸 트램폴린 파크', '🎳 볼링'],
+};
+const giftList = (s, kind) => { const g = ((s.cfg || {}).gifts || {})[kind]; return Array.isArray(g) && g.length ? g : GIFTS0[kind]; };
+const giftPick = (s, kind, seed) => { const a = giftList(s, kind).slice(); let x = 0; for (const ch of String(seed)) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+  for (let i = a.length - 1; i > 0; i--) { x = (x * 1103515245 + 12345) >>> 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 3); };
+function goalNow(s) {   /* 지금 달려가는 큰 소원 (이룬 것 빼고 가장 최근) */
+  const gs = Object.entries(s.wish || {}).filter(([, w]) => w.kind === 'goal').map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const g = gs[gs.length - 1]; return g && !g.reachedAt ? g : null;
+}
+function goalProg(s, g, upto) {
+  let n = 0; for (let k = g.from; k <= (upto || today()); k = addD(k, 1)) if (gold(s, k)) n++;
+  return Math.min(GOAL_N, n);
 }
 
 /* ---------- 소원 ---------- */

@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612142150"></script>
+<script src="core.js?v=2612150755"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -72,6 +72,8 @@ function render() {
   const T = today(), comp = compute(s, T);
   [pDays, pWish, pStar, pProg, pWd, pWallet, pLink][page](s, comp, T);
   /* 단꿈노트 1회독이 2개 이상 밀리면 엄마에게만 한 줄 (지오 화면엔 안 뜸) */
+  const oweN = Object.values(s.wish || {}).filter(w => (w.st === 'ok' && w.kind && w.kind !== 'goal' && !w.given) || (w.kind === 'goal' && w.reachedAt && !w.given)).length;
+  if (Sync.code && oweN && page !== 1) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">🎁 지오에게 아직 안 준 선물이 <b>${oweN}개</b> 있어요 · '소원 승인'에서 확인</div>`);
   if (Sync.code && comp.noteLate >= 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">📒 단꿈노트 1회독이 <b>${comp.noteLate}개</b> 밀려 있어요. 지오 화면엔 하루 1개씩 순서대로 떠요.</div>`);
 }
 
@@ -100,21 +102,32 @@ function pDays(s, comp, T) {
 }
 
 /* 2. 소원 승인 */
+const KIND_L = { goal: '🎯 큰 소원 목표', mini: '🍬 5칸 깜짝 선물', date: '🎁 10칸 깜짝 선물', bonus: '🎫 완결 보너스' };
 function pWish(s, comp, T) {
   const rw = rewards(s, comp);
   const list = Object.entries(s.wish).map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (b.at || 0) - (a.at || 0));
   const pend = list.filter(w => w.st === 'pending');
   let h = `<div class="card"><div class="h2">소원 승인</div><div class="note">승인이나 '다시 써 줘'를 누르면, 지오가 다음에 앱을 열 때 마법 지니가 나타나 알려줘요. 엄마가 정한 건 지오가 몰라요.</div>
-  <div class="note" style="margin-top:6px">지금 소원권 ${rw.avail}장 · 성실 메달 ${rw.M}개(→ ${rw.reg}장) · 완결 증서 ${rw.C}장(→ 보너스 ${rw.bonus}장) · 쓴 소원권 ${rw.used}장</div>
+  <div class="note" style="margin-top:6px">완결 보너스 소원권 ${rw.avail}장 남음 · 완결 증서 ${rw.C}장(→ 보너스 ${rw.bonus}장) · 쓴 보너스 ${rw.used}장</div>
   <div class="row"><div><b>완결 보너스 기준</b><div class="note">완결 증서 ${bonusEvery(s)}장마다 깜짝 소원권 1장 (지오에겐 기준이 안 보여요)</div></div><div class="bs"><button class="b" data-bn="-1">−</button><button class="b" data-bn="1">+</button></div></div></div>`;
-  h += pend.length ? pend.map(w => `<div class="card"><div class="h2">“${esc(w.text)}”</div><div class="note">${hm(w.at2 || w.at)} 빈 소원</div>
+  const g = goalNow(s);
+  h += `<div class="card"><div class="h2">🎯 지금 큰 소원</div>${g ? `<div class="row"><div><b>“${esc(g.text)}”</b><div class="note">${fmtMD(g.from)}부터 · 황금 도장 ${goalProg(s, g)} / ${GOAL_N} · 🍬5칸 ${g.s5 ? '지남' : ''} · 🎁10칸 ${g.s10 ? '지남' : ''}</div></div></div>` : '<div class="note">지오가 아직 큰 소원을 정하지 않았어요. 지오 소원 화면에서 정해요.</div>'}
+    ${list.filter(w => w.kind === 'goal' && w.reachedAt).map(w => `<div class="row"><div>🌟 “${esc(w.text)}” 이룸 ${fmtMD(w.reachedDay || today())}<div class="note">${w.given ? '✅ 들어줬어요' : '아직 안 들어줌'}</div></div>${w.given ? '' : `<button class="b ink" data-given="${w.id}">들어줬어요</button>`}</div>`).join('')}</div>`;
+  h += pend.length ? pend.map(w => `<div class="card"><div class="h2">“${esc(w.text)}”</div><div class="note">${KIND_L[w.kind] || '소원'} · ${hm(w.at2 || w.at)}</div>
     <div class="bs" style="justify-content:flex-start;margin-top:8px"><button class="b ink" data-ok="${w.id}">✨ 승인</button>
     <select id="rs_${w.id}" class="b">${Object.entries(REDO_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
     <button class="b red" data-redo="${w.id}">다시 써 줘</button></div></div>`).join('') : `<div class="card note">기다리는 소원이 없어요.</div>`;
+  h += `<div class="card"><div class="h2">🎁 선물 목록 (지오에겐 예시 3개만 보여요)</div><div class="note">한 줄에 하나씩. 저장하면 다음 정거장부터 바뀌어요.</div>
+    ${[['mini', '🍬 5칸 미니 선물'], ['date', '🎁 10칸 엄마랑 데이트'], ['big', '🌟 15칸 큰 소원 예시']].map(([k, l]) => `<div style="margin-top:10px"><b>${l}</b><textarea id="gf_${k}" style="min-height:96px;margin-top:4px">${esc(giftList(s, k).join('\n'))}</textarea><button class="b ink" data-gf="${k}" style="width:100%">저장</button></div>`).join('')}</div>`;
+  const owe = list.filter(w => w.st === 'ok' && w.kind && w.kind !== 'goal' && !w.given);
+  if (owe.length) h = `<div class="card" style="border-color:#E0A03F;background:#FFF7E8"><div class="h2">🎁 아직 안 준 선물 ${owe.length}개</div>${owe.map(w => `<div class="row"><div>“${esc(w.text)}”<div class="note">${KIND_L[w.kind] || ''} · 승인 ${hm(w.okAt)}</div></div><button class="b ink" data-gv="${w.id}">줬어요</button></div>`).join('')}</div>` + h;
   const past = list.filter(w => w.st !== 'pending');
   if (past.length) h += `<div class="card"><div class="h2">지난 소원</div>${past.map(w => `<div class="row"><div>“${esc(w.text)}”<div class="note">${w.st === 'ok' ? '✨ 승인 ' + hm(w.okAt) : '다시 써 줘 (' + (REDO_LABEL[w.reason] || '') + ')'}${w.seen ? ' · 지오 확인함' : ' · 지오 아직 못 봄'}</div></div></div>`).join('')}</div>`;
   $('#page').innerHTML = h;
   $('#page').querySelectorAll('[data-bn]').forEach(b => b.onclick = () => { const v = Math.max(1, bonusEvery(Sync.state) + Number(b.dataset.bn)); Sync.set('cfg/bonusEvery', v); toast(`완결 증서 ${v}장마다 보너스`); });
+  $('#page').querySelectorAll('[data-gf]').forEach(b => b.onclick = () => { const k = b.dataset.gf, a = $('#gf_' + k).value.split('\n').map(x => x.trim()).filter(Boolean); if (!a.length) { toast('한 개 이상 적어 주세요'); return; } Sync.set(`cfg/gifts/${k}`, a); toast('선물 목록을 저장했어요'); });
+  $('#page').querySelectorAll('[data-gv]').forEach(b => b.onclick = () => { Sync.set(`wish/${b.dataset.gv}/given`, Date.now()); toast('줬어요로 표시했어요'); });
+  $('#page').querySelectorAll('[data-given]').forEach(b => b.onclick = () => { Sync.set(`wish/${b.dataset.given}/given`, Date.now()); toast('큰 소원 들어줌으로 표시했어요'); });
   $('#page').querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'ok', okAt: Date.now(), seen: false })); toast('승인했어요. 지니가 알려줄 거예요'); });
   $('#page').querySelectorAll('[data-redo]').forEach(b => b.onclick = () => { const id = b.dataset.redo; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'redo', reason: $('#rs_' + id).value, seen: false })); toast('다시 써 달라고 전할게요'); });
 }
