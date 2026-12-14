@@ -24,7 +24,10 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .bn{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
 .who{font:400 15px Jua,sans-serif;color:var(--soft);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ment{font:700 clamp(20px,2.6vw,27px)/1.35 "Gowun Batang",serif;margin:4px 0 0;word-break:keep-all}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(140px,1fr));gap:10px}
+.st .fine{display:inline-block;background:#FCEBEB;color:#C0392B;border-radius:8px;padding:0 8px;font:400 17px Jua,sans-serif}
+.wfine{display:inline-block;margin-top:3px;background:#FCEBEB;color:#C0392B;border-radius:6px;padding:1px 6px;font:400 13px Jua,sans-serif}.wback{display:inline-block;margin-top:3px;background:#EAF3DE;color:#3B6D11;border-radius:6px;padding:1px 6px;font:400 13px Jua,sans-serif}
+
 .st{background:var(--bg);border-radius:12px;padding:8px 12px;min-width:0}
 .st small{display:block;font-size:13px;color:var(--soft)}.st b{font:400 18px Jua,sans-serif;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sync{font-size:12px;color:var(--soft)}.sync.bad{color:var(--red)}
@@ -181,12 +184,12 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612140555"></script>
+<script src="core.js?v=2612142150"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h' };
-const SHORT = { w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
@@ -214,11 +217,14 @@ function render() {
 }
 
 function banner(s, comp, rw, T) {
+  const wcomp = compute(s, T), wl = wallet(s, T, wcomp);
+  wl.yday = walletDay(s, addD(T, -1), wcomp) === 'fine' && !(Number((((s.cfg || {}).refund) || {})[addD(T, -1)]) || 0);   /* 빠진 다음 날에만 '어제 −500' */
   const vis = openItemIds(T), next = Object.values(ITEMS).filter(it => vis.includes(it.id) && it.total && it.target && !comp.done[it.id]).sort((a, b) => a.target < b.target ? -1 : 1)[0];
   const dd = next ? diffD(T, next.target) : null;
   /* 저장 상태는 지오 화면에 표시하지 않음 (끊겨도 기록은 기기에 보관됐다가 다시 보내짐 · 확인은 엄마 리모컨에서) */
   $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
   <div class="stats"><div class="st"><small>다음 완결 목표</small><b>${next ? esc(SHORT[next.id]) + ' · ' + fmtMD(next.target) + (dd > 0 ? ' (D-' + dd + ')' : dd === 0 ? ' (D-DAY)' : '') : '모두 완결!'}</b></div>
+  <div class="st wl"><small>${wl.payday}에 받을 용돈</small><b>👛 ${wl.total.toLocaleString()}원${wl.yday ? ' <span class="fine">어제 −500</span>' : wl.lost ? ` <span class="fine">−${wl.lost.toLocaleString()}</span>` : ''}</b></div>
   <div class="st"><small>소원권까지</small><b>${rw.avail > 0 ? '🎫 소원권 ' + rw.avail + '장!' : `🏅 성실 메달 ${rw.medalNow}/3`}</b></div></div></div>`;
 }
 
@@ -349,9 +355,9 @@ function pWeek(s, comp, rw, T) {
   /* 앞으로의 칸은 '오늘 할 일은 다 한다'고 치고 계산 (오늘 칸 자체는 실제 동그라미 그대로) */
   const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: addD(T, -1) });
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
-  const rowOf = id => ({ chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
+  const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
-  const order = ['note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
+  const order = ['anr', 'note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
@@ -360,13 +366,13 @@ function pWeek(s, comp, rw, T) {
   let h = `<div class="ttl"><h2>${wkOff === 0 ? '이번 주' : wkOff < 0 ? '지난주' : '다음 주'} 플래너</h2><div class="wnav"><button id="wp">◀</button><span style="font:400 16px Jua">${fmtMD(days[0])} ~ ${fmtMD(days[6])}</span><button id="wn">▶</button>${wkOff ? '<button id="w0">이번 주</button>' : ''}</div></div>`;
   if (!rows.length) h += `<div class="empty">이 주에는 할 일이 없어요</div>`;
   else {
-    h += `<div class="tblw"><table class="wk"><colgroup><col style="width:190px"></colgroup><tr><th></th>${days.map(k => `<th class="${k === T ? 'now' : ''}">${WD[dow(k)]}${k >= START && gold(s, k) ? ' <span class="st">★</span>' : ''}<br><span style="font-size:13px">${k === T ? '오늘' : fmtMD(k)}</span></th>`).join('')}</tr>`;
+    h += `<div class="tblw"><table class="wk"><colgroup><col style="width:190px"></colgroup><tr><th></th>${days.map(k => `<th class="${k === T ? 'now' : ''}">${WD[dow(k)]}${k >= START && gold(s, k) ? ' <span class="st">★</span>' : ''}${(() => { if (k >= T) return ''; const w = walletDay(s, k, comp); if (w !== 'fine') return ''; const b = Number((((s.cfg || {}).refund) || {})[k]) || 0; return '<br><span class="wfine">−500</span>' + (b ? ` <span class="wback">+${b}</span>` : ''); })()}<br><span style="font-size:13px">${k === T ? '오늘' : fmtMD(k)}</span></th>`).join('')}</tr>`;
     rows.forEach(r => {
       h += `<tr><td class="n"><span class="tag ${TAGC[r.tag] || 't-f'}">${r.tag}</span>${esc(RNAME[r.id] || SHORT[r.id] || r.id)}</td>`;
       days.forEach(k => {
         const t = k < START ? null : tasksFor(s, k, big).find(x => rowOf(x.id) === r.id);
         if (!t) { h += `<td></td>`; return; }
-        let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2') : (FALLBACK[t.id] || '');
+        let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
         if (r.id === 'note' && t.what) short = t.what.startsWith('1회독') ? (t.what.split(' ')[2] || t.what) : t.what.split(' ')[0];
         if (t.checked && k <= T) h += `<td><span class="okv">${esc(short)}</span></td>`;

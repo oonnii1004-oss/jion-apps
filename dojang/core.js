@@ -141,6 +141,25 @@ function migrate(S) {
   ['2026-12-10', '2026-12-12'].forEach(k => { const c = ((st.days[k] || {}).c) || {}; if (c.w42 != null) { S.set(`days/${k}/c/w41`, c.w42); S.set(`days/${k}/c/w42`, null); } });
   S.set('cfg/mig41', Date.now());
 }
+/* ---------- 👛 용돈 지갑 ----------
+   한 달 30,000원(저축 15,000 + 쓰는 돈 15,000) · 할 일 있는 날 동그라미가 다 안 차면 −500원(쓰는 돈에서)
+   🌈 사정 있는 날은 빼지 않음 · 엄마가 리모컨에서 재량껏 돌려줌(cfg.refund[날짜]) · 매달 1일 다시 꽉 참 */
+const WALLET = { start: '2026-12-15', base: 30000, save: 15000, fine: 500 };
+function walletDay(s, k, comp) {   /* 'kept' | 'fine' | 'ex' | null(할 일 없음·시작 전·아직 오늘) */
+  if (k < WALLET.start) return null;
+  const ts = tasksFor(s, k, comp); if (!ts.length) return null;
+  if (excused(s, k)) return 'ex';
+  return ts.every(t => t.checked) ? 'kept' : 'fine';
+}
+function wallet(s, T, comp) {
+  const m = T.slice(0, 7), first = m + '-01', rf = (s.cfg || {}).refund || {}, rows = [];
+  for (let k = first < WALLET.start ? WALLET.start : first; k < T; k = addD(k, 1)) {
+    const st = walletDay(s, k, comp); if (st === 'fine') rows.push({ k, back: Number(rf[k]) || 0 });
+  }
+  const lost = rows.reduce((a, r) => a + WALLET.fine - Math.min(WALLET.fine, r.back), 0);
+  const nm = new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 1);
+  return { rows, lost, total: WALLET.base - lost, spend: WALLET.base - WALLET.save - lost, payday: `${nm.getMonth() + 1}월 1일` };
+}
 const freshState = () => ({ days: {}, rv: {}, rvn: {}, rvq: {}, wish: {}, cfg: {} });
 function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
 
