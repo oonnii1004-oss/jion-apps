@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612151140"></script>
+<script src="core.js?v=2612151230"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -84,8 +84,8 @@ function pDays(s, comp, T) {
     k = addD(k, -1); if (k < START) break;
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
-      <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
-      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.what ? ' ' + esc(t.what) : ''}</button>`).join('')}</div></div>
+      <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s - (x.pm || 0)) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
+      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.what ? ' ' + esc(t.what) : ''}</button>`).join('')}</div></div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
@@ -159,11 +159,21 @@ function pStar(s, comp, T) {
 function pProg(s, comp, T) {
   const adj = s.cfg.adj || {};
   /* 예상 vs 실제 (수학 문제집) */
-  const est = {}; Object.values(s.days || {}).forEach(d => Object.entries((d && d.t) || {}).forEach(([id, x]) => { if (!x || !x.est || !x.s || !x.e) return; const m = Math.round((x.e - x.s) / 60000); if (m < 1 || m > 240) return; (est[id] = est[id] || []).push([x.est, m]); }));
+  const est = {}; Object.values(s.days || {}).forEach(d => Object.entries((d && d.t) || {}).forEach(([id, x]) => { if (!x || !x.est || !x.s || !x.e) return; const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000); if (m < 1 || m > 240) return; (est[id] = est[id] || []).push([x.est, m]); }));
   const estH = Object.keys(est).length ? Object.entries(est).map(([id, a]) => { const ae = Math.round(a.reduce((p, q) => p + q[0], 0) / a.length), am = Math.round(a.reduce((p, q) => p + q[1], 0) / a.length), hit = a.filter(q => Math.abs(q[1] - q[0]) <= 3).length;
     return `<div class="row"><div><b>${esc(((ITEMS[id] || {}).name) || (id === 'note' ? '단꿈노트' : id))}</b><div class="note">예상 평균 ${ae}분 · 실제 평균 ${am}분 · ${a.length}번 중 ${hit}번 거의 맞힘(±3분)</div></div></div>`; }).join('') : '<div class="note">아직 기록이 없어요. 지오가 수학 문제집 칸에서 ▶ 시작을 누르면 쌓여요.</div>';
   const ts = timeStats(s), NM = id => (ITEMS[id] && ITEMS[id].name) || ((FIXED.find(f => f.id === id) || {}).name) || id;
   let h = `<div class="card"><div class="h2">걸린 시간 (지오가 ▶ 시작을 누른 칸만)</div><div class="note">시행착오 기간 기록이에요. 방학 하루 분량을 정할 때 써요.</div>${Object.keys(ts).length ? Object.entries(ts).map(([id, a]) => { const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length); return `<div class="row"><div><b>${esc(NM(id))}</b><div class="note">${a.length}번 잰 기록: ${a.slice(-6).join('분, ')}분</div></div><b>평균 ${avg}분</b></div>`; }).join('') : '<div class="note" style="margin-top:6px">아직 잰 기록이 없어요.</div>'}</div>`;
+  { let sl = '', sum = 0, n = 0;
+    for (let i = 1; i <= 7; i++) { const k = addD(T, -i), bd = (s.days[k] || {}).bed, nx = s.days[addD(k, 1)] || {}, up = nx.up;
+      const m = bd && up ? Math.round((up - bd) / 60000) : null, ok = m && m > 120 && m < 900; if (ok) { sum += m; n++; }
+      const late = bd && (new Date(bd).getHours() >= 21 && new Date(bd).getMinutes() >= 30 || new Date(bd).getHours() >= 22 || new Date(bd).getHours() < 4);
+      sl += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]}) 밤</b><div class="note">누움 ${bd ? hm(bd) : '기록 없음'}${late ? ' ⚠️ 늦음' : ''} → 기상 ${up ? hm(up) : '기록 없음'}${nx.sq ? ' · ' + ['', '😫 피곤해', '😐 그냥 그래', '😊 푹 잤어'][nx.sq] : ''}</div></div><b>${ok ? Math.floor(m / 60) + '시간 ' + m % 60 + '분' : '—'}</b></div>`; }
+    h += `<div class="card"><div class="h2">😴 잠 (최근 7일)${n ? ` · 평균 ${Math.floor(sum / n / 60)}시간 ${Math.round(sum / n) % 60}분` : ''}</div><div class="note">지오가 '🛏️ 잠자리에 누웠어'와 기상 칸을 누른 기록이에요. 누운 시각 기준이라 실제 잠든 시각은 조금 늦을 수 있어요. 21:30 넘어 누운 날은 ⚠️로 표시돼요.</div>${sl}</div>`; }
+  { const fast = [], st = timeStats(s);
+    for (let i = 0; i < 7; i++) { const k = addD(T, -i); Object.entries(((s.days[k] || {}).t) || {}).forEach(([id, x]) => { if (!x || !x.s || !x.e) return; const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000), a = st[id] || [];
+      if (a.length < 4) return; const avg = a.reduce((p, q) => p + q, 0) / a.length; if (m <= avg * 0.6 && avg - m >= 8) fast.push(`${fmtMD(k)} ${esc((ITEMS[id] || {}).name || id)} ${m}분 (평소 ${Math.round(avg)}분)`); }); }
+    h += `<div class="card"><div class="h2">⚡ 평소보다 눈에 띄게 빨리 끝난 칸</div><div class="note">빨리 끝내려고 대충 했는지, 이 칸만 가끔 확인해 주세요. (최근 7일 · 평소의 60% 이하)</div>${fast.length ? fast.map(x => `<div class="row"><div>${x}</div></div>`).join('') : '<div class="note">없어요 👍</div>'}</div>`; }
   h += `<div class="card"><div class="h2">⏱ 예상 vs 실제 (수학 문제집)</div><div class="note">지오가 시작 전에 고른 예상 시간과 실제로 걸린 시간이에요. 6월 '한 주 계획 짜기'의 기초 기록이에요.</div>${estH}</div>`;
   const cheers = Object.entries((s.cfg || {}).cheer || {}).filter(([k]) => k >= T).sort();
   h += `<div class="card"><div class="h2">💌 오늘의 엄마 응원</div><div class="note">평소엔 미리 쌓아 둔 응원이 하루 하나씩 떠요. 직접 쓰고 싶은 날은 학습 전에 여기 남기면 그날은 이 글이 대신 떠요. 지오에게 알림은 가지 않아요.</div>
@@ -242,7 +252,15 @@ function pWallet(s, comp, T) {
     return `<div class="row"><div><b>${fmtMD(r.k)} (${WD[dow(r.k)]}) ${r.back ? `<span style="color:#3B6D11">+${r.back} 돌려줌</span>` : '<span style="color:#C0392B">−500</span>'}</b><div class="note">${left}칸 남음</div></div>
       <div class="bs">${[100, 200, 300, 500].map(v => `<button class="b ${r.back === v ? 'ink' : ''}" data-rf="${r.k}|${v}">${v === 500 ? '전액' : '+' + v}</button>`).join('')}${r.back ? `<button class="b" data-rf="${r.k}|0">취소</button>` : ''}</div></div>`; }).join('') : '<div class="note">이번 달엔 아직 빠진 날이 없어요 👏</div>'}
     <div class="note" style="margin-top:6px">밀린 걸 주말에 해냈으면 노력만큼 재량껏 돌려주세요. 꾸준함이 아니라서 전액은 권하지 않아요.</div></div>`;
+  { const ex = (s.cfg || {}).pzEx || {}, rows = [];
+    for (let k = addD(monOf(T), -7); k < T; k = addD(k, 1)) { if (k < WALLET.start) continue; const ts = tasksFor(s, k, comp); if (ts.length && !ts.every(t => t.checked) && pzDay(s, k, ts)) rows.push(k); }
+    const wkN = pzWeek(s, T, comp).length;
+    h += `<div class="card"><div class="h2">▶ 여기까지만 쓴 날 · 이번 주 ${wkN}/${PZ_FREE}</div><div class="note">한 주에 2번까지는 −500 없이 넘어가고(황금 도장은 없음), 3번째 날부터 −500이에요. 숙제가 많았던 날처럼 사정이 있으면 '빼기'를 누르면 횟수에서 빠지고 −500도 없어요. 지오 화면엔 알림이 가지 않아요.</div>
+      ${rows.length ? rows.map(k => { const d = s.days[k] || {}, z = Object.entries(d.pz || {}).filter(([id]) => (d.c || {})[id] == null);
+        return `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${ex[k] ? ' <span class="tag">빼 줌</span>' : walletDay(s, k, comp) === 'fine' ? ' <span style="color:#C0392B">−500 (3번째)</span>' : ''}<div class="note">${z.map(([id, x]) => `${esc((ITEMS[id] || {}).name || (id === 'oo' ? '온리원' : id))} ${x.st === 'stop' ? '▶' : '⏸(안 이어서 함)'} ${esc(x.at)}`).join(' · ')}</div></div>
+        <div class="bs"><button class="b ${ex[k] ? 'ink' : ''}" data-pzx="${k}">${ex[k] ? '되돌리기' : '사정 있어 빼기'}</button></div></div>`; }).join('') : '<div class="note">지난주·이번 주에 ▶ 쓴 날이 없어요.</div>'}</div>`; }
   $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-pzx]').forEach(b => b.onclick = () => { const k = b.dataset.pzx, on = !!(((Sync.state.cfg || {}).pzEx || {})[k]); Sync.set(`cfg/pzEx/${k}`, on ? null : true); toast(on ? `${fmtMD(k)} 되돌렸어요` : `${fmtMD(k)} ▶ 횟수에서 뺐어요`); });
   $('#page').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.rf.split('|'); Sync.set(`cfg/refund/${k}`, Number(v) || null); toast(Number(v) ? `${fmtMD(k)} +${v}원 돌려줬어요` : `${fmtMD(k)} 돌려주기를 취소했어요`); });
 }
 

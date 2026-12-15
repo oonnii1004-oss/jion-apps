@@ -122,6 +122,24 @@ table.wk{width:100%;border-collapse:collapse;table-layout:fixed;min-width:640px}
 .shelf>b{font:400 18px Jua,sans-serif;color:#8A6A00;margin-right:6px}
 .bk{background:#fff;border:1px solid #F1DFAF;border-radius:12px;padding:6px 12px;font:400 15px Jua,sans-serif;display:inline-flex;flex-direction:column;line-height:1.25}.bk small{font:400 12px sans-serif;color:var(--soft)}
 .bk0{font-size:15px;color:#A8A59C}
+.blk{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.blk.cur{border:2.5px solid #378ADD}.blk.nx{border-style:dashed}
+.blk.done{display:flex;justify-content:space-between;gap:10px;font:400 16px Jua,sans-serif;color:var(--soft);padding:10px 14px}.blk.done span{color:#3B6D11}
+.blk .bh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:400 20px Jua,sans-serif}.blk .bh b{font-weight:400}
+.blk .bh i{font-style:normal;font-size:14px;background:#378ADD;color:#fff;border-radius:8px;padding:2px 8px}.blk .bh i.n{background:#EEE;color:var(--soft)}
+.blk .ddl{margin-left:auto;font-size:15px;background:#FFF4D6;color:#8A6A00;border-radius:8px;padding:3px 10px}
+.blk .ok{display:block;margin:6px 0 0;font:400 15px Jua,sans-serif;color:#3B6D11}.blk .ok.late{color:#B07D00}.blk .ok.fast{color:#185FA5}
+.seq{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.tile.row{flex-direction:row;min-height:0;gap:12px;align-items:flex-start;padding:12px 14px}
+.tile.row .when{font:400 17px Jua,sans-serif;color:var(--soft);min-width:72px;padding-top:2px}.tile.row .body{display:flex;flex-direction:column;gap:3px;flex:1}
+.tile.row .amt{font-size:22px}.tile.row.pt{border:2px solid #378ADD;background:#F4F9FE}.tile.row.pt .when{color:#185FA5}
+.tile.pz-p{border:2px solid #85B7EB;background:#F4F9FE}.tile.pz-s{border:2px solid #E9C46A;background:#FFFBEF}
+.pzt{font:400 15px Jua,sans-serif}.pzt.p{color:#185FA5}.pzt.s{color:#B07D00}.go.res{border-color:#378ADD;color:#185FA5;background:#E6F1FB}
+.rs{font:400 15px Jua,sans-serif;color:var(--soft);padding:4px 14px}.rs.on{background:#E6F1FB;color:#185FA5;border-radius:12px;padding:10px 14px;font-size:17px}.rs.end{background:#FFF4D6;color:#8A6A00;border-radius:12px;padding:10px 14px;font-size:18px}.rs.dn{color:#A8A59C}
+.dl{background:#FFF4D6;color:#8A6A00;border:1px solid #E9C46A;border-radius:14px;padding:10px 14px;margin-bottom:12px;font:400 18px Jua,sans-serif}
+.bed{display:block;width:100%;margin-top:14px;background:#26215C;color:#EEEDFE;border:0;border-radius:16px;padding:14px;font:400 20px Jua,sans-serif}.bed.on{background:#EEEDFE;color:#3C3489}.bed small{display:block;font-size:13px;opacity:.8}
+.stp{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0;font:400 17px Jua,sans-serif}.stp button{min-width:46px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#fff;font:400 16px Jua,sans-serif}.stp b{min-width:48px;font:400 28px Jua,sans-serif;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.chip{padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:#fff;font:400 18px Jua,sans-serif}.chip.on{background:#E6F1FB;border-color:#378ADD;color:#0C447C}
 .tile.half{background:#FFFBEF;border-color:#E9C46A}.half-tag{font:400 14px Jua,sans-serif;color:#B07D00}
 .gex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0}.chip{font:400 16px Jua,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid #CECBF6;background:#EEEDFE;color:#3C3489}
 .goal{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 14px}.gh small{color:var(--soft);font-size:14px}.gh b{display:block;font:400 26px Jua,sans-serif;color:#3C3489}
@@ -188,14 +206,14 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612151140"></script>
+<script src="core.js?v=2612151230"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
-const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h' };
-const SHORT = { anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const TAGC = { '수학': 't-m', '연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c' };
+const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
-const FALLBACK = { oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
+const FALLBACK = { hw: '스쿨리뷰 등', oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
 let flSel = null;
 let page = 0, rvItem = 'dg42', rvCh = null, rvMax = {}, wkOff = 0, rate = {};
@@ -239,7 +257,10 @@ function pToday(s, comp, rw, T) {
   let h = `<div class="ttl"><h2>오늘 할 일</h2><span>${n} / ${tasks.length} 동그라미</span></div>`;
   /* 기상 칸: 방학엔 6:30 기상이 하루 첫 도장 (황금 도장·메달과는 따로) */
   const up = (s.days[T] || {}).up;
-  if (isVac(T)) h += `<button class="wake ${up ? 'on' : ''}" id="wake"><b>6:30 기상</b><span>${up ? '일어났어요 ✓ ' + pad(new Date(up).getHours()) + ':' + pad(new Date(up).getMinutes()) : '일어났어요!'}</span></button>`;
+  const bedY = (s.days[addD(T, -1)] || {}).bed, slp = up && bedY ? Math.round((up - bedY) / 60000) : null;
+  h += `<button class="wake ${up ? 'on' : ''}" id="wake"><b>${isVac(T) ? '6:30 기상' : isWE(T) ? '☀️ 기상' : '7:00 기상'}</b><span>${up ? '일어났어요 ✓ ' + hmOf(up) + (slp && slp > 120 && slp < 900 ? ` · 어젯밤 ${hmOf(bedY)}에 누워서 ${Math.floor(slp / 60)}시간 ${slp % 60}분 잤어 😴` : '') : '일어났어요!'}</span></button>`;
+  const hr = new Date().getHours();
+  if (hr >= 20 && hr < 21 && tasks.some(t => !t.checked) && !isWE(T)) h += `<div class="dl">⏰ ${new Date().getMinutes() < 30 || hr > 20 ? '' : ''}${hr === 20 && new Date().getMinutes() < 30 ? `마감 30분 전! 남은 칸 ${tasks.filter(t => !t.checked).length}개` : `20:30 마감! 남은 칸은 ▶ 여기까지만으로 정리하자`}</div>`;
   /* 방학 첫날: 새로 열린 책 알려 주기 (한 번만) */
   if (T >= VAC_START && !(s.cfg || {}).vacOpenSeen) {
     const nb = LINES.filter(l => l.open === VAC_START).map(l => ITEMS[l.items[0]].name);
@@ -253,16 +274,21 @@ function pToday(s, comp, rw, T) {
   if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); bindCheer(); return; }
   const half = id => !!((((s.days[T] || {}).part) || {})[id]);
   h += hkGuide(s, T, comp);
-  h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''} ${!t.checked && half(t.id) ? 'half' : ''}" data-t="${t.id}" data-a="${t.amt}">
+  const plan = dayPlan(s, T, comp);
+  if (plan) h += planView(s, T, comp, plan);
+  else h += `<div class="tiles">` + dayLayout(s, T, comp).map(r => r.info ? `<div class="info">${esc(r.info)}</div>` : (t => `<button class="tile ${t.checked ? 'on' : ''} ${!t.checked && half(t.id) ? 'half' : ''}" data-t="${t.id}" data-a="${t.amt}">
     ${r.time ? `<span class="tm">${r.time}</span>` : ''}<span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span></span>
     <span class="nm">${esc(SHORT[t.id] || t.name)}</span>
     <span class="amt">${esc(t.what || (FALLBACK[t.id] ?? '오늘 할 일'))}</span>${!t.checked && half(t.id) ? '<span class="half-tag">△ 일부만 했어 · 남은 거 이어서 하자 ▶</span>' : ''}${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
     ${timer(T, t)}
     ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
-  h += `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장${goalNow(s) ? `<br><span style="font-size:17px;color:#534AB7">+ 🎯 ${esc(goalNow(s).text)} 1칸!</span>` : ''}<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
+  h += (plan ? `<div class="tiles" style="grid-template-columns:1fr">` : '') + `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' + ((s.days[T] || {}).done > 1e12 ? `<br><span style="font-size:17px">${hmOf((s.days[T] || {}).done)} 끝!</span>` : '') : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장${goalNow(s) ? `<br><span style="font-size:17px;color:#534AB7">+ 🎯 ${esc(goalNow(s).text)} 1칸!</span>` : ''}<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
+  { const nk = bedKey(), bd = (s.days[nk] || {}).bed, H = new Date().getHours();
+    if (bd || H >= 20 || H < 4) h += `<button class="bed ${bd ? 'on' : ''}" id="bed">${bd ? `🛏️ ${hmOf(bd)}에 누웠어 · 잘 자 🌙<small>잘못 눌렀으면 한 번 더</small>` : '🛏️ 잠자리에 누웠어'}</button>`; }
   $('#panel').innerHTML = h;
-  bindWake(T); bindCheer();
+  bindWake(T); bindCheer(); bindPlan(T);
+  { const b = $('#bed'); if (b) b.onclick = () => { const nk = bedKey(); if ((Sync.state.days[nk] || {}).bed) { Sync.set(`days/${nk}/bed`, null); toast('원래대로 돌려놨어요'); } else { Sync.set(`days/${nk}/bed`, Date.now()); toast('잘 자, 지오야 🌙 내일 아침에 일어나면 기상 칸 눌러 줘!'); } }; }
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
@@ -272,10 +298,14 @@ function pToday(s, comp, rw, T) {
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
-    if (id === 'oo' && !on && !b._ok) { ooAsk(T, () => { b._ok = true; b.click(); }); return; }
+    if (PZ_IDS.includes(id) && !on && !b._ok) { pzAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'oo') Sync.set(`days/${T}/part/oo`, null);
     const tx = (((Sync.state.days[T] || {}).t) || {})[id];
+    if (!on && tx && tx.ps) Sync.set(`days/${T}/t/${id}/pm`, (tx.pm || 0) + Date.now() - tx.ps), Sync.set(`days/${T}/t/${id}/ps`, null);
     if (!on && tx && tx.s && !tx.e) Sync.set(`days/${T}/t/${id}/e`, Date.now());
+    if (!on && (((Sync.state.days[T] || {}).pz) || {})[id]) Sync.set(`days/${T}/pz/${id}`, null);
+    Sync.set(`days/${T}/at/${id}`, on ? null : Date.now());
+    if (!on) restAfter(T, id);
     if (on && tx && tx.e) Sync.set(`days/${T}/t/${id}/e`, null);
     Sync.set(`days/${T}/c/${id}`, on ? null : Number(b.dataset.a));
     if (on && gold(Sync.state, T)) { Sync.set(`days/${T}/done`, null); toast('동그라미를 풀어서 황금 도장도 잠깐 내려놨어'); }
@@ -284,7 +314,149 @@ function pToday(s, comp, rw, T) {
     if (gold(Sync.state, T)) { Sync.set(`days/${T}/done`, null); toast('원래대로 돌려놨어요'); return; }
     const ok = tasksFor(Sync.state, T, compute(Sync.state, T)).every(t => t.checked);
     if (!ok) { toast('아직 동그라미 안 한 칸이 있어!'); return; }
-    Sync.set(`days/${T}/done`, Date.now()); toast('황금 도장 쾅! 🌟');
+    const now = Date.now(), y = (Sync.state.days[addD(T, -1)] || {}).done, tod = x => { const d = new Date(x); return d.getHours() * 60 + d.getMinutes(); };
+    const dif = y > 1e12 ? tod(y) - tod(now) : null;
+    Sync.set(`days/${T}/done`, now);
+    toast(`황금 도장 쾅! 🌟 오늘 ${hmOf(now)} 끝!${dif != null && Math.abs(dif) >= 3 && !isWE(T) ? (dif > 0 ? ` 어제보다 ${dif}분 빨라 ⚡` : '') : ''}`);
+  };
+}
+
+/* ---------- 학기 하루 시각표: 구간(알람과 같은 시각) → 순서 → 칸마다 시각 + 5분 쉬기 ---------- */
+const hmOf = x => { const d = new Date(x); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const hmM = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const bedKey = () => new Date().getHours() < 4 ? addD(today(), -1) : today();
+function atMin(T, id) { const a = (((Sync.state.days[T] || {}).at) || {})[id]; if (!a) return null; const d = new Date(a); return d.getHours() * 60 + d.getMinutes(); }
+function planView(s, T, comp, plan) {
+  const now = nowMin(), d = s.days[T] || {}, pz = d.pz || {}, rest = d.rest || {};
+  const left = b => b.rows.filter(r => r.t && !r.t.checked);
+  let cur = plan.find(b => left(b).length && b.start <= now + 15) || null;
+  const nxt = cur ? null : plan.find(b => left(b).length);
+  let h = '';
+  plan.forEach(b => {
+    const L = left(b);
+    if (!L.length) { h += `<div class="blk done">${BLOCK_ICON[b.label] || '📌'} ${hmM(b.start)} ${b.label} · ${b.rows.filter(r => r.t).map(r => esc(SHORT[r.t.id] || r.t.name)).join(' ⭕ ')} ⭕<span>끝!</span></div>`; return; }
+    const isCur = b === cur;
+    /* 진행 상황: 마지막으로 끝낸 시각 기준으로 남은 칸을 이어 붙여 '끝나는 시각' 예상 */
+    let st = '', shift = 0;
+    if (isCur && now >= b.start - 15 && b.label !== '아침') {
+      const done = b.rows.filter(r => r.t && r.t.checked).map(r => atMin(T, r.t.id)).filter(x => x != null);
+      let base = done.length ? Math.max(...done) : b.start;
+      const li = b.rows.findIndex(r => r.t && !r.t.checked), prev = b.rows[li - 1];
+      if (done.length && prev && prev.rest) base += REST_MIN;
+      const rem = b.rows.slice(li), curDur = rem[0].dur, after = rem.slice(1).reduce((a, r) => a + (r.gap ? 0 : r.rest || !r.t.checked ? r.dur : 0), 0);
+      const proj = Math.max(now, base + curDur) + after, diff = proj - b.end;
+      const restsLeft = rem.some(r => r.rest);
+      if (diff <= -3) { st = `<span class="ok fast">⚡ 예정보다 ${-diff}분 빨라! ${hmM(proj)}에 끝나겠다</span>`; shift = diff; }
+      else if (diff >= 3) st = `<span class="ok late">${diff}분 늦어 · ${restsLeft ? '다음 쉬는 시간 줄여서 따라잡자' : '조금만 속도 내자'}</span>`;
+      else st = `<span class="ok">예정대로 가는 중 · ${hmM(b.end)} 끝</span>`;
+    }
+    const ddl = b.label === '저녁' && !isWE(T) ? 20 * 60 + 30 : null;
+    h += `<div class="blk ${isCur ? 'cur' : ''} ${b === nxt ? 'nx' : ''}"><div class="bh"><b>${BLOCK_ICON[b.label] || '📌'} ${hmM(b.start)} ${b.label}${b.label === '하교 후' && dow(T) === 2 ? ' · 다 끝내면 자유!' : ''}</b>${isCur ? '<i>지금</i>' : b === nxt ? '<i class="n">다음</i>' : ''}${isCur && ddl && now < ddl ? `<span class="ddl">마감까지 ${Math.floor((ddl - now) / 60) ? Math.floor((ddl - now) / 60) + '시간 ' : ''}${(ddl - now) % 60}분</span>` : ''}</div>${st}<div class="seq">`;
+    let pointed = false;
+    b.rows.forEach((r, i) => {
+      if (r.gap) { h += `<div class="rs">${hmM(r.at)} ${r.gap}</div>`; return; }
+      if (r.rest) {
+        const pr = b.rows[i - 1], nt = b.rows.slice(i + 1).find(z => z.t && !z.t.checked);
+        if (!pr.t.checked && !rest[r.after]) { h += `<div class="rs">${hmM(r.at + (pr.t.checked ? 0 : shift))} ☕ 5분 쉬기</div>`; return; }
+        const rs = rest[r.after], endAt = rs ? rs + REST_MIN * 60000 : 0, msLeft = endAt - Date.now();
+        if (!nt) return;
+        if (rs && msLeft > 0 && !nt.t.checked && !atMin(T, nt.t.id)) h += `<div class="rs on" data-rest="${endAt}" data-nx="${esc(SHORT[nt.t.id] || nt.t.name)}">☕ 쉬는 중 · <b class="cd">${Math.floor(msLeft / 60000)}:${pad(Math.floor(msLeft / 1000) % 60)}</b> 남음 → 끝나면 ${esc(SHORT[nt.t.id] || nt.t.name)} 시작 👉</div>`;
+        else if (rs && msLeft <= 0 && !nt.t.checked && nt === b.rows.slice(i + 1).find(z => z.t)) h += `<div class="rs end">⏰ 쉬는 시간 끝! ${esc(SHORT[nt.t.id] || nt.t.name)} 시작 👉</div>`;
+        else h += `<div class="rs dn">☕ 5분 쉬기 ⭕</div>`;
+        return;
+      }
+      const t = r.t, z = pz[t.id], pv = !t.checked && !z ? pzPrev(s, T, t.id) : null, point = isCur && !t.checked && !pointed;
+      if (point) pointed = true;
+      const tm = t.checked ? (atMin(T, t.id) != null ? hmM(atMin(T, t.id)) : hmM(r.at)) : hmM(r.at + shift);
+      h += `<button class="tile row ${t.checked ? 'on' : ''} ${point ? 'pt' : ''} ${z ? (z.st === 'stop' ? 'pz-s' : 'pz-p') : ''}" data-t="${t.id}" data-a="${t.amt}">
+        <span class="when">${t.checked ? '⭕' : point ? '👉' : ''} ${tm}</span>
+        <span class="body"><span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span> <span class="nm">${esc(SHORT[t.id] || t.name)}</span></span>
+        <span class="amt">${esc(t.what || (FALLBACK[t.id] ?? '오늘 할 일'))}</span>${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
+        ${z ? (z.st === 'stop' ? `<span class="pzt s">▶ 여기까지만 · ${esc(z.at)} · 남은 건 내일 맨 앞으로</span>` : z.go ? `<span class="pzt p">이어서 하는 중 · ${esc(z.at)}부터</span>` : `<span class="pzt p">⏸ ${esc(z.at)} · 다녀와서 이어서 하자</span><span class="go res" data-res="${t.id}" role="button">▶ 이어서 하기</span>`) : ''}
+        ${pv ? `<span class="pzt s">어제 ${esc(pv.at)} 했어 · 거기서부터 ▶</span>` : ''}
+        ${z ? '' : timer(T, t)}</span>
+        ${t.checked ? '<span class="ring"></span>' : ''}</button>`;
+    });
+    h += `</div></div>`;
+  });
+  return h;
+}
+/* 큰 칸(20분 이상) 끝 → 5분 쉬기 타이머 자동 시작 */
+function restAfter(T, id) {
+  const plan = dayPlan(Sync.state, T, compute(Sync.state, T)); if (!plan) return;
+  for (const b of plan) { const i = b.rows.findIndex(r => r.t && r.t.id === id); if (i < 0) continue;
+    const nx = b.rows[i + 1]; if (nx && nx.rest) { Sync.set(`days/${T}/rest/${id}`, Date.now()); setTimeout(() => toast('잘했어! ☕ 5분 쉬자. 끝나면 알려 줄게'), 2500); } return; }
+}
+let restTick = null, beeped = {};
+function bindPlan(T) {
+  clearInterval(restTick);
+  $('#panel').querySelectorAll('[data-res]').forEach(g => g.onclick = e => {
+    e.stopPropagation(); const id = g.dataset.res, tx = (((Sync.state.days[T] || {}).t) || {})[id], z = (((Sync.state.days[T] || {}).pz) || {})[id];
+    if (tx && tx.ps) { Sync.set(`days/${T}/t/${id}/pm`, (tx.pm || 0) + Date.now() - tx.ps); Sync.set(`days/${T}/t/${id}/ps`, null); }
+    Sync.set(`days/${T}/pz/${id}`, Object.assign({}, z, { go: Date.now() })); toast('다시 시작! 끝나면 칸을 눌러 동그라미 ⭕');
+  });
+  const els = [...document.querySelectorAll('[data-rest]')]; if (!els.length) return;
+  restTick = setInterval(() => els.forEach(el => { const ms = Number(el.dataset.rest) - Date.now(), cd = el.querySelector('.cd');
+    if (ms > 0) { if (cd) cd.textContent = `${Math.floor(ms / 60000)}:${pad(Math.floor(ms / 1000) % 60)}`; return; }
+    if (!beeped[el.dataset.rest]) { beeped[el.dataset.rest] = 1; beep(); render(); } }), 1000);
+}
+function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.2, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .3); o.start(a.currentTime + t); o.stop(a.currentTime + t + .3); }); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
+
+/* ---------- ⏸ 잠깐 멈춤 · ▶ 여기까지만 (진도 있는 책) ---------- */
+const PZ_CUT = T => (isWE(T) ? 18 : 20) * 60;
+function pzAsk(T, id, doCheck) {
+  const s = Sync.state, comp = compute(s, T), t = tasksFor(s, T, comp).find(x => x.id === id), canStop = nowMin() >= PZ_CUT(T), seen = !!(s.cfg || {}).pzSeen;
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 6px">${esc(SHORT[id] || t.name)}${t.what ? ' · ' + esc(t.what) : ''}</p><p style="font-size:16px;color:var(--soft);margin:0 0 14px">어떻게 할까?</p>
+    ${seen ? '' : `<div class="guide" style="text-align:left;margin-bottom:12px"><b>⏸는 킥복싱처럼 꼭 가야 할 때 잠깐 멈추는 버튼이야.</b> 다녀와서 꼭 이어서 끝내자!${canStop ? '<br><b>▶는 정말 시간이 다 됐을 때만 쓰는 비상 버튼이야.</b> 황금 도장은 못 받아.' : ''}</div>`}
+    <div style="display:grid;gap:10px"><button class="btn" id="pzo">⭕ 다 했어</button>
+    <button class="btn" id="pzp" style="background:#E6F1FB;color:#0C447C;border:1px solid #85B7EB">⏸ 잠깐 멈춤 · 이따 이어서 할게</button>
+    ${canStop ? '<button class="btn" id="pzs" style="background:#FFF4D6;color:#8A6A00;border:1px solid #E9C46A">▶ 오늘은 여기까지만</button>' : ''}
+    <button class="btn" id="pzx" style="background:none;color:var(--soft)">닫기</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#pzo').onclick = () => { o.remove(); doCheck(); };
+  o.querySelector('#pzx').onclick = () => o.remove();
+  o.querySelector('#pzp').onclick = () => { o.remove(); pickAt(T, t, at => {
+    const tx = (((Sync.state.days[T] || {}).t) || {})[id]; if (tx && tx.s && !tx.e && !tx.ps) Sync.set(`days/${T}/t/${id}/ps`, Date.now());
+    Sync.set(`days/${T}/pz/${id}`, { st: 'pause', at, t: Date.now() }); Sync.set('cfg/pzSeen', Date.now()); toast('⏸ 적어 뒀어! 다녀와서 꼭 이어서 하자'); }); };
+  const sb = o.querySelector('#pzs'); if (sb) sb.onclick = () => { o.remove(); stopConfirm(T, () => pickAt(T, t, at => {
+    Sync.set(`days/${T}/pz/${id}`, { st: 'stop', at, t: Date.now() }); Sync.set('cfg/pzSeen', Date.now()); toast('▶ 내일 맨 앞에 붙여 둘게. 내일은 꼭 다 하자!'); })); };
+}
+function stopConfirm(T, go) {
+  const s = Sync.state, comp = compute(s, T), n = pzWeek(s, T, comp).length + 1, fine = n > PZ_FREE, gl = goalNow(s);
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><div class="gface" style="font-size:64px">🤔</div><p class="gtalk" style="margin:6px 0 12px">정말 여기까지만 할까?</p>
+    <div style="text-align:left;font-size:17px;line-height:1.6;margin:0 auto 14px;max-width:420px">· 오늘 황금 도장이 없어${gl ? `서 🎯 ${esc(gl.text)} 1칸을 못 받아` : ''}.<br>· 남은 건 내일 맨 앞에 붙어서 내일 할 일이 늘어나.<br>· 이번 주 ▶ ${n}/${PZ_FREE}${fine ? ' · <b style="color:#C0392B">이번엔 −500이야</b>' : ' · 3번째부턴 −500'}</div>
+    <button class="btn" id="cfm" style="font-size:22px;padding:14px 28px">조금만 더 해 볼게 💪</button><br><button class="btn" id="cfs" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">응, 여기까지만</button></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#cfm').onclick = () => { o.remove(); toast('좋아! 할 수 있어 💪'); };
+  o.querySelector('#cfs').onclick = () => { o.remove(); go(); };
+}
+/* '어디까지 했어?' — 쓰지 않고 눌러서 고르기 (필수) */
+function pickAt(T, t, save) {
+  const id = t.id, calc = ['w41', 'w42', 'c4', 'w43', 'w44'].includes(id), lec = ['dg42', 'dg51'].includes(id), ur = ['urk', 'urw'].includes(id);
+  const pg0 = (/(\d+)쪽/.exec(t.what || '') || [])[1] || (id === 'c4' ? (/\((\d+)~/.exec(t.what || '') || [])[1] : null);
+  const st = { p: pg0 ? Number(pg0) : null, n: null, m: null, subj: [] };
+  const o = document.createElement('div'); o.className = 'ov';
+  const stepper = (k, lab, unit, big) => `<div class="stp"><span>${lab}</span><button data-k="${k}" data-d="-${big}">−${big}</button><button data-k="${k}" data-d="-1">−1</button><b id="v-${k}">—</b><span>${unit}</span><button data-k="${k}" data-d="1">+1</button><button data-k="${k}" data-d="${big}">+${big}</button></div>`;
+  const body = id === 'oo' ? `<p style="margin:0 0 10px;font-size:17px">끝낸 과목을 눌러 줘</p><div class="chips">${['국어', '수학', '사회', '과학', '영어'].filter(x => !(x === '수학' && /수학 빼고/.test(t.sub || ''))).map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>`
+    : lec ? stepper('m', `${esc(t.what || '')} 강의`, '분까지', 5) : calc ? stepper('p', '', '쪽', 10) + stepper('n', '', '번까지', 5) : stepper('p', '', '쪽까지', 10);
+  o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 12px">어디까지 했어?</p>${body}<p id="pkerr" style="color:#C0392B;font-size:15px;min-height:20px;margin:8px 0 0"></p><button class="btn" id="pks">적어 두기</button> <button class="btn" id="pkx" style="background:none;color:var(--soft)">취소</button></div>`;
+  document.body.appendChild(o);
+  const show = () => ['p', 'n', 'm'].forEach(k => { const e = o.querySelector('#v-' + k); if (e) e.textContent = st[k] == null ? '—' : st[k]; });
+  show();
+  o.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, d = Number(b.dataset.d); st[k] = Math.max(1, (st[k] == null ? (d > 0 ? 0 : 1) : st[k]) + d); o.querySelector('#pkerr').textContent = ''; show(); });
+  o.querySelectorAll('[data-sj]').forEach(b => b.onclick = () => { const x = b.dataset.sj, i = st.subj.indexOf(x); if (i < 0) st.subj.push(x); else st.subj.splice(i, 1); b.classList.toggle('on', i < 0); o.querySelector('#pkerr').textContent = ''; });
+  o.querySelector('#pkx').onclick = () => o.remove();
+  o.querySelector('#pks').onclick = () => {
+    let at = null;
+    if (id === 'oo') at = st.subj.length ? st.subj.join('·') + ' 끝' : null;
+    else if (lec) at = st.m ? `${t.what || ''} ${st.m}분까지`.trim() : null;
+    else if (calc) at = st.p && st.n ? `${st.p}쪽 ${st.n}번까지` : null;
+    else at = st.p ? `${st.p}쪽까지` : null;
+    if (!at) { o.querySelector('#pkerr').textContent = id === 'oo' ? '끝낸 과목을 하나 이상 눌러 줘!' : '숫자를 골라 줘!'; return; }
+    o.remove(); save(at);
   };
 }
 
@@ -334,7 +506,7 @@ function estAsk(id, go) {
 /* 칸 아래 시간 재기: ▶ 시작 → (진행 중 ⏱ n분째) → 동그라미 치면 '걸린 시간 n분' */
 function timer(T, t) {
   const x = (((Sync.state.days[T] || {}).t) || {})[t.id];
-  if (x && x.s && x.e) { const m = Math.max(1, Math.round((x.e - x.s) / 60000));
+  if (x && x.s && x.e) { const m = Math.max(1, Math.round((x.e - x.s - (x.pm || 0)) / 60000));
     if (!x.est) return `<span class="took">⏱ ${m}분 걸렸어</span>`;
     const d = m - x.est, msg = Math.abs(d) <= 3 ? '거의 맞혔어! 🎯' : d < 0 ? `예상보다 ${-d}분 빨라!` : `예상보다 ${d}분 더 걸렸어`;
     return `<span class="took">⏱ 예상 ${x.est}분 → 실제 ${m}분 · ${msg}</span>`; }
@@ -349,8 +521,15 @@ function bindWake(T) {
   const w = $('#wake'); if (!w) return;
   w.onclick = () => {
     if ((Sync.state.days[T] || {}).up) { Sync.set(`days/${T}/up`, null); toast('원래대로 돌려놨어요'); }
-    else { Sync.set(`days/${T}/up`, Date.now()); toast('일어났다! 오늘 첫 도장 쾅 ☀️'); }
+    else { Sync.set(`days/${T}/up`, Date.now()); sleepAsk(T); }
   };
+}
+
+function sleepAsk(T) {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><div class="gface" style="font-size:64px">☀️</div><p class="gtalk" style="margin:6px 0 14px">일어났다! 잘 잤어?</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${[[3, '😊 푹 잤어'], [2, '😐 그냥 그래'], [1, '😫 피곤해']].map(([v, l]) => `<button class="btn" data-sq="${v}" style="background:#fff;color:var(--ink);border:1px solid var(--line)">${l}</button>`).join('')}</div></div>`;
+  document.body.appendChild(o);
+  o.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => { o.remove(); Sync.set(`days/${T}/sq`, Number(b.dataset.sq)); toast('오늘 첫 도장 쾅 ☀️'); });
 }
 
 /* ② 이번 주 플래너: 요일 × 과목 */
@@ -361,7 +540,7 @@ function pWeek(s, comp, rw, T) {
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
-  const order = ['anr', 'note', 'math', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
+  const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
