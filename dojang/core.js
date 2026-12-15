@@ -335,10 +335,11 @@ function dayLayout(s, k, comp) {
   if (!isVac(k)) {
     /* 학기 평일: 아침(7:20) = 독해력자신감, 수요일만 원리셈 / 단꿈수학 강의 = 방과후 / 나머지는 저녁 */
     if (isWE(k)) return tasks.map(t => ({ t }));
-    const am = t => t.id === 'dj3';   /* 아침은 독해력자신감 하나 · 원리셈은 매일 저녁 */
+    const am = t => t.id === 'dj3' || t.id === 'tc';   /* 아침: 밥 먹으며 팀샬롯 → 독해력자신감 (2026-12-15) */
+    const CALC = ['w41', 'w42', 'c4', 'w43', 'w44'];
     /* 하교 후(잠깐 쉬고 바로): 월·금 단꿈수학 강의, 화요일 단꿈노트 */
-    const pm = t => ['dg42', 'dg51'].includes(t.id) || (dow(k) === 2 && t.id === 'note') || (t.id === 'anr' && dow(k) !== 4);   /* 동물도감 반복: 간식 먹으며 강의 전에 (목은 바로 운동이라 저녁) */
-    return tasks.filter(am).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).sort((a, b) => (b.id === 'anr') - (a.id === 'anr')).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).sort((a, b) => a.id === 'anr' ? (b.id === 'ani' ? -1 : 1) : b.id === 'anr' ? (a.id === 'ani' ? 1 : -1) : 0).map(t => ({ t, time: '저녁' })));   /* 목요일 반복 한 판은 저녁 미션(동물도감) 바로 앞 */
+    const pm = t => !am(t) && (['dg42', 'dg51'].includes(t.id) || (dow(k) === 2 && t.id === 'note') || (t.id === 'anr' && dow(k) !== 4) || dow(k) === 2 || (dow(k) === 3 && CALC.includes(t.id)));   /* 화: 하교 후 다 끝내면 자유 · 수: 원리셈은 하교 후 */   /* 동물도감 반복: 간식 먹으며 강의 전에 (목은 바로 운동이라 저녁) */
+    return tasks.filter(am).sort((a, b) => (b.id === 'tc') - (a.id === 'tc')).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).sort((a, b) => (b.id === 'anr') - (a.id === 'anr')).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).sort((a, b) => a.id === 'anr' ? (b.id === 'ani' ? -1 : 1) : b.id === 'anr' ? (a.id === 'ani' ? 1 : -1) : 0).map(t => ({ t, time: '저녁' })));   /* 목요일 반복 한 판은 저녁 미션(동물도감) 바로 앞 */
   }
   const we = isWE(k), kick = kickDay(k);
   const slotOf = t => we ? (t.id === 'ds2' ? 1 : 0) : SLOT[t.id] != null ? SLOT[t.id] : 1;
