@@ -720,7 +720,7 @@ function pWish(s, comp, rw, T) {
     <p class="legend">예를 들면 이런 거! (눌러서 고르거나 직접 써도 돼)</p><div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <textarea id="gt" maxlength="60" placeholder="나의 큰 소원">${g ? esc(g.text) : ''}</textarea><div class="err" id="ge"></div><button class="btn" id="ggo">🎯 이걸 목표로!</button>`;
   } else {
-    h += `<div class="goal"><div class="gh"><small>${g.st === 'ok' ? '🎯 지금 달려가는 큰 소원' : '🎯 엄마에게 보여 주는 중인 큰 소원'}</small><b>${esc(g.text)}</b></div>${g.st === 'ok' ? '' : '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 엄마에게 보여 주는 중이야! 엄마가 좋다고 하면 이 소원으로 확정돼. 기다리는 동안에도 황금 도장은 차곡차곡 쌓여 ✨"</div></div>'}
+    h += `<div class="goal"><div class="gh"><small>${g.st === 'ok' ? '🎯 지금 달려가는 큰 소원' : '🎯 지니가 살펴보는 중인 큰 소원'}</small><b>${esc(g.text)}</b></div>${g.st === 'ok' ? '' : '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 살펴보는 중이야! 마법이 닿으면 이 소원으로 확정돼. 기다리는 동안에도 황금 도장은 차곡차곡 쌓여 ✨"</div></div>'}
       <div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
       <p class="gn">${p >= GOAL_N ? '다 채웠어! 🌟' : `황금 도장 ${p} / ${GOAL_N} · ${p < 5 ? `🍬 깜짝 선물까지 ${5 - p}칸` : p < 10 ? `🎁 깜짝 선물까지 ${10 - p}칸` : `🌟 큰 소원까지 ${GOAL_N - p}칸`}`}</p></div>`;
   }
@@ -804,7 +804,7 @@ function genieCheck(s) {
   if (!w) return; genieShown = true;
   const [id, x] = w, ok = x.st === 'ok';
   const o = document.createElement('div'); o.className = 'ov';
-  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok && x.kind === 'goal' ? `"엄마가 좋대! 이제 이게 지오의 큰 소원 목표야 🎯<br>황금 도장 15칸, 같이 달려가자!"` : ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>엄마에게 소원 성취 증서를 보여 줘!"` : `"${esc(x.msg || REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
+  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok && x.kind === 'goal' ? `"마법이 닿았어! 이제 이게 지오의 큰 소원 목표야 🎯<br>황금 도장 15칸, 같이 달려가자!"` : ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>엄마에게 소원 성취 증서를 보여 줘!"` : `"${esc(x.msg || REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
   document.body.appendChild(o);
   o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${id}/seen`, true); genieShown = false; if (!ok || x.kind === 'goal') { page = 5; render(); } };
 }
