@@ -383,7 +383,7 @@ function init() {
   { const PX = MEADOW ? S.px3d : (S.rpx || {})[REGION]; if (PX) P_.pos.set(PX[0], PX[1], PX[2]); }
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (MEADOW && !S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); if (!goneK('bakery')) initBakery(); initJenny(); drawSnowmen(); if (!goneK('mart')) initMart(); initFashion(); if (EXT && !goneK('playground')) initPlayground(); goneSigns(); dragonInit(); initFreeButterflies(); jarNotice(); } else regionInit();
+  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); if (!goneK('bakery')) initBakery(); initJenny(); drawSnowmen(); if (!goneK('mart')) initMart(); initFashion(); if (EXT && !goneK('playground')) initPlayground(); initLeo(); goneSigns(); dragonInit(); initFreeButterflies(); jarNotice(); } else regionInit();
   initEnv(); initStation(); initCoats(); initSnowBtn(); testBanner();
   if (S.arrive) { const ar = regionOf(S.arrive); delete S.arrive; g.save(); setTimeout(() => { g.toast(`🚉 ${ar.icon} ${ar.ko}에 도착했어요!`); dogSay(MEADOW ? '집에 왔다! 🏡' : `${ar.ko}다! 신기한 게 가득해 ✨`); }, 1200); }
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
@@ -405,7 +405,7 @@ function init() {
   setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';
   locked = overLimit();
-  if (MEADOW && jen() && !jen().wel2) jenWelcome(() => recheck()); else if (MEADOW && kidsOpen() && !kidsS().wel) kidsWelcome(() => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
+  if (MEADOW && jen() && !jen().wel2) jenWelcome(() => recheck()); else if (MEADOW && kidsOpen() && !kidsS().wel) kidsWelcome(() => recheck()); else if (MEADOW && S.leo && S.leo.arrive) leoWelcome(() => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
   if (!S.seen.hello && worldOpen()) { S.seen.hello = 1; setTimeout(() => dogSay('안녕! 나무를 눌러 영어 미션을 해 보자!'), 1500); }
   renderer.setAnimationLoop(loop);
 }
@@ -680,7 +680,7 @@ function action(sx, sy, hold) {
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
-  const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : talkVillager(vl); }
+  const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : vl.v.id === 'leo' ? talkLeo(vl) : talkVillager(vl); }
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
   pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false; window.__lastAct = { h: h && [h.x, h.y, h.z, h.id, h.n.join(''), +h.dist.toFixed(1)], held, mode };
@@ -1518,6 +1518,7 @@ const reqSentence = (r, f) => VREQ.frames[f == null ? r.f : f].replace('{X}', re
 function tickVillagers(dt) {
   for (const a of villagers) {
     if (a.v.id === 'jenny') { tickJenny(a, dt); continue; }
+    if (a.v.id === 'leo') { tickLeo(a, dt); continue; }
     const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
     if (dp < 3.5 || g.paused) { a.b.vel.x = a.b.vel.z = 0; if (dp < 3.5) a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
     else {
@@ -3561,6 +3562,7 @@ const PROT_M = [
   { k: 'emma', ko: 'Emma 옷가게', b: [16, 27, 16, 25], y: [BASE, BASE + 5], rule: 'goneEmma', gone: '🚚 Emma 옷가게는 이사 갔어요', c: [21.5, 20.5] },
   { k: 'mia', ko: 'Mia 미용실', b: [28, 38, 16, 25], y: [BASE, BASE + 5], rule: 'goneMia', gone: '🚚 Mia 미용실은 이사 갔어요', c: [33, 20.5] },
   { k: 'playKids', ko: '키즈카페', b: [63, 79, 136, 146], y: [BASE, BASE + 7] },
+  { k: 'playLeo', ko: '레오네 집·축구장', b: [58, 82, 148, 167], y: [BASE, BASE + 6] },
   { k: 'playground', ko: '놀이터', b: [40, 56, 124, 138], y: [BASE, BASE + 2], rule: 'gonePlay', gone: '🚧 놀이터는 수리 중이에요', c: [48.5, 131] }
 ];
 const PROT_R = { magic: [
@@ -3571,7 +3573,7 @@ const PROT_R = { magic: [
   { k: 'chest', ko: '마법 상자', b: [66, 66, 50, 50], y: [BASE + 1, BASE + 1] },
   { k: 'station', ko: '마법역', b: [1, 30, 91, 96], y: [BASE, BASE + 5] }, ...magicPlusProt()] };
 const isGone = p => !!(p.rule && R()[p.rule]);
-const protList = () => (MEADOW ? PROT_M.filter(p => (!p.k.startsWith('play') || EXT) && (p.k !== 'playKids' || kidsOpen())) : (PROT_R[REGION] || []));
+const protList = () => (MEADOW ? PROT_M.filter(p => (!p.k.startsWith('play') || EXT) && (p.k !== 'playKids' || kidsOpen()) && (p.k !== 'playLeo' || leoHere())) : (PROT_R[REGION] || []));
 function protAt(x, y, z) { for (const p of protList()) { if (isGone(p)) continue; const [x0, x1, z0, z1] = p.b; if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && y >= p.y[0] && y <= p.y[1]) return p; } return null; }
 function clearGone() {   // 이사 간 건물 자리는 빈 풀밭으로 (지오가 쓸 수 있어요)
   protList().filter(isGone).forEach(p => { const [x0, x1, z0, z1] = p.b; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { for (let y = BASE + 1; y < SY; y++) setRaw(x, y, z, 0); setRaw(x, BASE, z, B.grass); } });
@@ -3599,6 +3601,182 @@ function genExt() {
   [[55, 117], [61, 117], [55, 121], [61, 121]].forEach(([x, z]) => { setRaw(x, BASE + 1, z, B.log); setRaw(x, BASE + 2, z, B.torch); });
   genPlayground();
   if (kidsOpen()) genKids();
+  leoArrive(); if (leoHere()) genLeo();
+}
+Object.assign(DLG, {"Hi! I'm Leo. I just moved here. I love soccer!": [["Hi! I'm Leo.", "안녕! 나는 레오야."], ["I just moved here.", "나 막 여기로 이사 왔어."], ["I love soccer!", "나는 축구를 정말 좋아해!"]], "Nice to meet you too! Do you like soccer?": [["Nice to meet you too!", "나도 만나서 반가워!"], ["Do you like", "너 좋아해?"], ["soccer?", "축구"]], "Hi, Jio! What do you want to do?": [["Hi, Jio!", "안녕, 지오!"], ["What", "무엇을"], ["do you want to do?", "하고 싶어?"]], "Hi, Jio! Do you want to play soccer?": [["Hi, Jio!", "안녕, 지오!"], ["Do you want to play", "놀고 싶어?"], ["soccer?", "축구하면서"]], "Hi, Jio! Thanks for inviting me!": [["Hi, Jio!", "안녕, 지오!"], ["Thanks", "고마워"], ["for inviting me!", "나를 초대해 줘서!"]], "Hi, Jio! Let's play!": [["Hi, Jio!", "안녕, 지오!"], ["Let's play!", "같이 놀자!"]], "I have to go home now. See you!": [["I have to go home", "나 집에 가야 해"], ["now.", "이제"], ["See you!", "또 만나!"]], "Yes! Penalty kicks!": [["Yes!", "좋아!"], ["Penalty kicks!", "승부차기!"]], "Okay! Let's go!": [["Okay!", "좋아!"], ["Let's go!", "가자!"]], "Bye, Jio! See you later!": [["Bye, Jio!", "안녕, 지오!"], ["See you later!", "나중에 또 봐!"]], "You win, Jio! Good game!": [["You win, Jio!", "네가 이겼어, 지오!"], ["Good game!", "잘했어, 좋은 경기였어!"]], "I win! Good game, Jio!": [["I win!", "내가 이겼다!"], ["Good game, Jio!", "좋은 경기였어, 지오!"]], "It's a tie! Good game!": [["It's a tie!", "비겼어!"], ["Good game!", "좋은 경기였어!"]], "I'm playing soccer!": [["I'm playing", "나는 놀고 있어"], ["soccer!", "축구하면서"]], "I'm going home now.": [["I'm going home", "나 집에 가고 있어"], ["now.", "이제"]], "Let's play soccer!": [["Let's play", "같이 하자"], ["soccer!", "축구"]], "Here, have an apple!": [["Here,", "자,"], ["have an apple!", "사과 먹어!"]], "Sorry, I have no more apples.": [["Sorry,", "미안해,"], ["I have no more", "나 더 없어"], ["apples.", "사과가"]], "Let's kick the ball!": [["Let's kick", "같이 차자"], ["the ball!", "공을"]], "Good night, Jio!": [["Good night, Jio!", "잘 자, 지오!"]]});   // ⚽ 레오 대화 직독직해
+// ───────── ⚽ 레오: 축구를 좋아하는 새 친구 (키즈카페가 열린 다음 접속에 이사 와요) · 집 앞 축구장 ─────────
+const LV = { id: 'leo', name: 'Leo', ko: '친구 레오', voice: 'leo_', x: 69.5, z: 154.5, box: [62, 78, 150.5, 158.5] }, LDOOR = [69.5, 160.3], LSPOT = [75.5, 154.5], LGOAL = 80;
+const leoHere = () => EXT && (g.TEST || !!(S.leo && S.leo.d));
+const leoTalk = t => g.speak(t, false, 'leo_');
+let leoA = null, leoBall = null, leoBub = null, leoSayT = 0, LPK = null;
+const LF = { mode: 'home', greetD: '', comeT: 0, folT: 0 };
+function leoArrive() { if (!g.TEST && !S.leo && EXT && S.kids && S.kids.wel && kidsOpen()) { S.leo = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); } }
+function genLeo() {
+  const Y = BASE + 1;
+  for (let x = 58; x <= 82; x++) for (let z = 148; z <= 167; z++) { for (let y = Y; y < Y + 12; y++) setRaw(x, y, z, 0); setRaw(x, BASE, z, B.grass); }
+  // ⚽ 축구장 (동서로 길게) · 흰 선 · 양쪽 골대
+  for (let x = 60; x <= 80; x++) for (let z = 149; z <= 159; z++) { const line = x === 60 || x === 80 || z === 149 || z === 159 || x === 70 || (Math.hypot(x - 70, z - 154) > 2.2 && Math.hypot(x - 70, z - 154) < 3.1); setRaw(x, BASE, z, line ? B.wool : ((x >> 1) % 2 ? B.grass : B.moss || B.grass)); }
+  [60, 80].forEach(gx => { [152, 156].forEach(z => { setRaw(gx, Y, z, B.wool); setRaw(gx, Y + 1, z, B.wool); }); for (let z = 152; z <= 156; z++) setRaw(gx, Y + 2, z, B.wool); });
+  // 🏠 레오네 집 (파란 벽 · 주황 지붕 · 문은 축구장 쪽)
+  for (let x = 64; x <= 74; x++) for (let z = 161; z <= 166; z++) {
+    setRaw(x, BASE, z, B.wood); const edge = x === 64 || x === 74 || z === 161 || z === 166;
+    if (edge) for (let y = 0; y < 4; y++) { const win = y >= 1 && y <= 2 && (z === 161 && (x === 66 || x === 72) || (x === 64 || x === 74) && z === 163); setRaw(x, Y + y, z, win ? B.glass : y === 3 ? B.wool : B.wool_b); }
+    setRaw(x, Y + 4, z, B.wool_r);
+  }
+  for (let x = 63; x <= 75; x++) { setRaw(x, Y + 4, 160, B.wool_r); setRaw(x, Y + 4, 167, B.wool_r); }
+  setRaw(69, Y, 161, B.door); setRaw(69, Y + 1, 161, B.doort); setRaw(68, Y + 2, 160, B.torch); setRaw(70, Y + 2, 160, B.torch);
+}
+function makeLeo() {
+  const root = new THREE.Group(), skin = lam(0xE9C19A), hair = lam(0x3B2616), shirt = lam(0x2F7BE8);
+  const face = faceTexture(P => { P('#E9C19A', 0, 0, 16, 16); P('#3B2616', 0, 0, 16, 3); P('#3B2616', 0, 3, 2, 2); P('#3B2616', 14, 3, 2, 2); P('#fff', 3, 7, 3, 3); P('#2B1B10', 4, 8, 2, 2); P('#fff', 10, 7, 3, 3); P('#2B1B10', 10, 8, 2, 2); P('#C0645A', 6, 12, 4, 1); P('#E89A80', 2, 11, 2, 1); P('#E89A80', 12, 11, 2, 1); });
+  const head = box(.5, .5, .5, [hair, hair, hair, skin, new THREE.MeshLambertMaterial({ map: face }), hair]); head.position.y = 1.5;
+  const body = box(.46, .55, .3, shirt); body.position.y = .98;
+  const num = makeLabel('10'); num.position.set(0, 1.0, -.2); num.scale.multiplyScalar(.5);
+  const shorts = box(.48, .22, .32, lam(0xFFFFFF)); shorts.position.y = .62;
+  const al = box(.14, .5, .14, skin); al.geometry.translate(0, -.22, 0); al.position.set(-.31, 1.22, 0); const ar = al.clone(); ar.position.x = .31; root.userData.arm = ar;
+  const ll = box(.17, .45, .18, skin); ll.geometry.translate(0, -.2, 0); ll.position.set(-.12, .45, 0); const lr = ll.clone(); lr.position.x = .12; root.userData.legs = [ll, lr];
+  const sh = box(.4, .1, .26, lam(0x2FBF4A)); sh.position.y = .05;
+  root.add(head, body, num, shorts, al, ar, ll, lr, sh);
+  const mark = makeLabel('💬'); mark.position.set(0, 2.75, 0); mark.visible = false; root.add(mark); root.userData.mark = mark;
+  const lab = makeLabel('친구 레오 Leo'); lab.position.set(0, 2.15, 0); root.add(lab);
+  return root;
+}
+function initLeo() {
+  if (!leoHere() || leoA) return;
+  const m = makeLeo(); scene.add(m); m.traverse(o => o.userData.vill = 'leo');
+  leoA = { v: LV, m, b: { pos: new THREE.Vector3(LV.x, BASE + 1.01, LV.z), vel: new THREE.Vector3(), w: .28, h: 1.8, ground: false }, tgt: null, tt: 0 };
+  villagers.push(leoA);
+  leoBall = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), lam(0xFFFFFF)); const sp = new THREE.Mesh(new THREE.SphereGeometry(.225, 6, 4), new THREE.MeshBasicMaterial({ color: 0x222222, wireframe: true })); leoBall.add(sp); leoBall.position.set(LV.x + .6, BASE + 1.22, LV.z); scene.add(leoBall);
+  if (S.leo && S.leo.d === today()) {   // 🚚 이삿날: 트럭
+    const tr = new THREE.Group(), a = (w, h, d, c, x, y, z) => { const b = box(w, h, d, lam(c)); b.position.set(x, y, z); tr.add(b); };
+    a(3.2, 1.6, 1.8, 0xF2F2F2, 0, 1.3, 0); a(1.2, 1.2, 1.8, 0x2F7BE8, 2.2, 1.1, 0); a(.1, .5, 1.4, 0x9FD8FF, 2.82, 1.35, 0); [[-1, -.95], [1, -.95], [2.2, -.95], [-1, .95], [1, .95], [2.2, .95]].forEach(([x, z]) => a(.6, .6, .2, 0x222222, x, .45, z));
+    const lb = makeLabel('🚚 이사 왔어요!'); lb.position.set(0, 2.7, 0); tr.add(lb); tr.position.set(61, BASE + .55, 164); tr.rotation.y = Math.PI / 2; scene.add(tr);
+  }
+}
+function leoWelcome(then) {   // 🚚 이사 온 날 · 게임을 열자마자 선물로 (한 번만)
+  S.leo.arrive = 0; S.guide = { name: '⚽ 레오네 축구장', x: 70, z: 154 }; g.save(); hud();
+  dogSay(worldOpen() ? '키즈카페 옆에 새 친구가 이사 왔대! 따라와! 멍!' : '새 친구가 이사 왔대! 훈련 끝나면 같이 가 보자! 멍!');
+  giftReveal('🚚 새 친구가 이사 왔어요!', [{ t: 'Leo is your new neighbor!' }, { t: '축구를 좋아하는 친구 레오 Leo 🧒⚽' }, { t: '키즈카페 옆 축구장 집으로 이사 왔대요' }], then);
+}
+function leoSay(t, sec) { if (!leoA) return; if (leoBub) leoA.m.remove(leoBub); leoBub = makeLabel(t); leoBub.position.set(0, 3, 0); leoA.m.add(leoBub); leoSayT = sec || 4; }
+function leoWalk(a, x, z, sp, dt) { const dx = x - a.b.pos.x, dz = z - a.b.pos.z, d = Math.hypot(dx, dz); if (d > .35) { a.b.vel.x = dx / d * sp; a.b.vel.z = dz / d * sp; a.m.rotation.y = Math.atan2(dx, dz); if (a.b.ground && a.b.hitWall) a.b.vel.y = 7; } else a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); if (a.b.pos.y < -5 || collides(a.b.pos, a.b.w, a.b.h)) a.b.pos.y += 1; a.m.position.copy(a.b.pos); const t = performance.now() / 160, mv = d > .35; (a.m.userData.legs || []).forEach((l, i) => l.rotation.x = mv ? Math.sin(t + i * Math.PI) * .6 : 0); return d; }
+function tickLeo(a, dt) {
+  const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
+  if (leoSayT > 0 && (leoSayT -= dt) <= 0 && leoBub) { a.m.remove(leoBub); leoBub = null; }
+  if (LPK) return;   // 승부차기 중엔 게임이 움직여요
+  if (isNight()) {   // 🌙 밤엔 집으로
+    if (LF.mode !== 'home') LF.mode = 'home';
+    if (a.m.visible) { if (dp > 26 && Math.hypot(a.b.pos.x - LDOOR[0], a.b.pos.z - LDOOR[1]) > 20) a.b.pos.set(LDOOR[0], BASE + 1.01, LDOOR[1]); if (leoWalk(a, LDOOR[0], LDOOR[1], 2.2, dt) <= .35) { if (dp < 14 && !LF.gn) { LF.gn = 1; leoSay('Good night, Jio! 🌙'); leoTalk('Good night, Jio!'); } a.m.visible = false; leoBall.visible = false; } }
+    return;
+  }
+  if (!a.m.visible) { a.m.visible = true; leoBall.visible = true; LF.gn = 0; a.b.pos.set(LDOOR[0], BASE + 1.01, LDOOR[1]); }
+  const dd = g.day(); if (dd.visitPend === 'leo' && LF.mode === 'home' && !g.paused && worldOpen()) { dd.visitPend = ''; dd.visitGo = (dd.visitGo || 0) + 1; g.save(); leoComeStart('out'); }
+  if (LF.mode === 'coming') {
+    if (dp > 30) { const ang = Math.random() * 6.28; a.b.pos.set(P_.pos.x + Math.sin(ang) * 18, P_.pos.y + 2, P_.pos.z + Math.cos(ang) * 18); while (collides(a.b.pos, a.b.w, a.b.h) && a.b.pos.y < P_.pos.y + 12) a.b.pos.y += 1; }
+    const d = leoWalk(a, P_.pos.x, P_.pos.z, 3.6, dt); leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .5, a.b.pos.y + .22, a.b.pos.z + Math.cos(a.m.rotation.y) * .5);
+    if ((LF.comeT += dt) > 14 && dp > 3) a.b.pos.set(P_.pos.x - 2, P_.pos.y + .5, P_.pos.z - 2);
+    if (dp < 3) { LF.mode = 'follow'; LF.folT = 0; const L = LF.vk === 'home' ? 'Hi, Jio! Thanks for inviting me!' : "Hi, Jio! Let's play!"; leoSay(L + ' ⚽'); leoTalk(L); dogSay('레오가 왔어! 🐶'); }
+    return;
+  }
+  if (LF.mode === 'follow') {   // 같이 다니다가 (4분 지나거나 바이 하면 집으로)
+    const tx = P_.pos.x + Math.sin(yaw) * 2.2, tz = P_.pos.z + Math.cos(yaw) * 2.2;
+    if (dp > 24) a.b.pos.set(tx, P_.pos.y + .5, tz);
+    if (dp > 2.4) leoWalk(a, tx, tz, Math.min(5, 1.5 + dp), dt); else { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(a.b.pos); a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
+    leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .5, a.b.pos.y + .22, a.b.pos.z + Math.cos(a.m.rotation.y) * .5);
+    if ((LF.folT += dt) > 240) { LF.mode = 'home'; leoSay('I have to go home now. See you!'); leoTalk('I have to go home now. See you!'); }
+    return;
+  }
+  // 🏠 평소: 축구장에서 공 몰고 다니기 · 멀리 있으면 걸어서 집 쪽으로
+  const hx = a.b.pos.x, hz = a.b.pos.z; if (hx < 58 || hx > 82 || hz < 147 || hz > 167) { if (dp > 26) a.b.pos.set(LV.x, BASE + 1.01, LV.z); leoWalk(a, LV.x, LV.z, 3, dt); return; }
+  if (dp < 10 && LF.greetD !== today() && !g.paused) { LF.greetD = today(); const L = S.leo && S.leo.met ? 'Hi, Jio! Do you want to play soccer?' : "Hi! I'm Leo. I just moved here!"; leoSay(L + ' ⚽', 5); leoTalk(L); }
+  if (dp < 3.2) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(a.b.pos); a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); a.m.userData.mark.visible = true; return; }
+  a.m.userData.mark.visible = false;
+  if ((a.tt -= dt) <= 0 || !a.tgt) { a.tt = 2.5 + Math.random() * 3; a.tgt = [62 + Math.random() * 16, 150.5 + Math.random() * 8]; }
+  leoWalk(a, a.tgt[0], a.tgt[1], 2.4, dt);
+  const f = performance.now() / 300; leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .55, BASE + 1.22 + Math.abs(Math.sin(f)) * .05, a.b.pos.z + Math.cos(a.m.rotation.y) * .55); leoBall.rotation.x += dt * 6;
+}
+function leoComeStart(vk) { LF.mode = 'coming'; LF.vk = vk || 'out'; LF.comeT = 0; }
+function leoBye() { LF.mode = 'home'; leoSay('Bye, Jio! See you later! 👋'); leoTalk('Bye, Jio! See you later!'); }
+function talkLeo(a) {
+  if (LPK) return;
+  if (!S.leo) S.leo = { d: today(), met: 0, h: 0 };
+  if (!S.leo.met) {   // 첫 만남
+    leoTalk("Hi! I'm Leo. I just moved here. I love soccer!");
+    g.openModal(`<div class="h2">🧒 Leo</div>${dlgLine("Hi! I'm Leo. I just moved here. I love soccer!")}<div class="row">${dlgBtn()}</div><div id="lvBox"></div>`); dlgBind();
+    g.sayBox($('#lvBox'), { en: 'Nice to meet you, Leo!', ko: '', pron: '', id: 'leo' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { S.leo.met = 1; S.leo.h = 1; g.save(); hearts(a, 8); leoTalk('Nice to meet you too! Do you like soccer?'); setTimeout(() => leoMenu(a, 'Nice to meet you too! Do you like soccer?'), 900); } });
+    return;
+  }
+  leoTalk('Hi, Jio! What do you want to do?'); leoMenu(a, 'Hi, Jio! What do you want to do?');
+}
+function leoMenu(a, line) {
+  const fol = LF.mode === 'follow' || LF.mode === 'coming';
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🧒 Leo ${'💙'.repeat(Math.min(5, S.leo.h || 0))}</div>${dlgLine(line)}<div class="row">${dlgBtn()}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center"><button class="bk y" id="lmPK" style="min-width:260px;font-size:22px">⚽ 승부차기 하자!</button>${fol ? '<button class="bk" id="lmBye" style="min-width:260px">👋 Bye! (레오 집에 가기)</button>' : '<button class="bk" id="lmGo" style="min-width:260px">🚶 같이 다니자!</button>'}</div>
+    <div class="nav"><button class="bk" id="lmX">◀ 나중에</button><span></span></div>`);
+  dlgBind(); document.querySelector('#box [data-c]').onclick = $('#lmX').onclick = () => g.closeModal();
+  $('#lmPK').onclick = () => { g.openModal(`<div class="h2">⚽ 승부차기</div><div id="lmBox"></div>`); g.sayBox($('#lmBox'), { en: "Let's play soccer!", ko: '', pron: '', id: 'leo' }, { free: true, nextLabel: '◀ 이전', skip: () => leoMenu(a, line), pass: () => { leoTalk('Yes! Penalty kicks!'); setTimeout(leoPKStart, 700); } }); };
+  if ($('#lmBye')) $('#lmBye').onclick = () => { g.closeModal(); leoBye(); };
+  if ($('#lmGo')) $('#lmGo').onclick = () => { g.closeModal(); LF.mode = 'follow'; LF.folT = 0; leoSay("Okay! Let's go! ⚽"); leoTalk("Okay! Let's go!"); };
+}
+// ⚽ 승부차기: 지오 3번 차고 · 레오 3번 차고 (왼쪽·가운데·오른쪽을 영어로 골라요)
+function leoPKStart() {
+  g.closeModal(); if (!leoA) return;
+  LPK = { i: 0, jio: 0, leo: 0 }; LF.mode = 'home';
+  dogSay('⚽ 승부차기! 지오가 먼저 차! 🐶');
+  setTimeout(leoPKTurn, 600);
+}
+function pkPlace(jioKicks) {   // 차는 사람은 페널티 지점, 막는 사람은 골대 앞
+  const Y = BASE + 1.01;
+  if (jioKicks) { P_.pos.set(LSPOT[0] - .9, Y, LSPOT[1]); leoA.b.pos.set(LGOAL - .6, Y, 154.5); }
+  else { leoA.b.pos.set(LSPOT[0] - .9, Y, LSPOT[1]); P_.pos.set(LGOAL - .6, Y, 154.5); }
+  P_.vel.set(0, 0, 0); leoA.b.vel.set(0, 0, 0); leoA.m.position.copy(leoA.b.pos);
+  yaw = jioKicks ? -Math.PI / 2 : Math.PI / 2; leoA.m.rotation.y = jioKicks ? -Math.PI / 2 : Math.PI / 2;
+  leoBall.position.set(LSPOT[0], BASE + 1.22, LSPOT[1]); leoA.m.visible = true; leoBall.visible = true;
+}
+function leoPKTurn() {
+  if (!LPK) return;
+  if (LPK.i >= 6) return leoPKEnd();
+  const jioKicks = LPK.i % 2 === 0; pkPlace(jioKicks);
+  const opts = [['left', '⬅ Left'], ['middle', '⬆ Middle'], ['right', '➡ Right']];
+  g.openModal(`<div class="h2">${jioKicks ? '⚽ 지오가 찰 차례! 어디로 찰까?' : '🧤 레오가 찰 차례! 어디를 막을까?'}</div><p style="font:400 20px Jua">지오 ${LPK.jio} : ${LPK.leo} 레오 · ${Math.floor(LPK.i / 2) + 1}번째</p>
+    <div class="row">${opts.map(([k, l]) => `<button class="bk y" data-pk="${k}" style="font-size:24px;min-width:120px">${l}</button>`).join('')}</div>
+    <div class="nav"><button class="bk" id="pkQ">◀ 그만하기</button><span></span></div>`);
+  leoTalk(jioKicks ? 'Your turn, Jio!' : 'My turn!');
+  $('#pkQ').onclick = () => { LPK = null; g.closeModal(); leoSay('Okay! Next time! ⚽'); };
+  document.querySelectorAll('#box [data-pk]').forEach(b => b.onclick = () => { const side = b.dataset.pk; g.speak(side[0].toUpperCase() + side.slice(1)); g.closeModal(); pkShoot(jioKicks, side); });
+}
+function pkShoot(jioKicks, pick) {
+  const sides = ['left', 'middle', 'right'], other = sides[Math.floor(Math.random() * 3)];
+  // 지오가 차면: 레오가 막을 곳(30%는 지오가 찬 쪽) · 레오가 차면: 레오가 찰 곳 (무작위)
+  const keeper = jioKicks ? (Math.random() < .3 ? pick : sides.filter(s => s !== pick)[Math.floor(Math.random() * 2)]) : pick, shot = jioKicks ? pick : other;
+  const zOf = s => s === 'left' ? (jioKicks ? 153 : 156) : s === 'right' ? (jioKicks ? 156 : 153) : 154.5;
+  const goalX = jioKicks ? LGOAL - .1 : 60.1, kStart = leoBall.position.clone(), saved = keeper === shot;
+  const kpr = jioKicks ? leoA : null, kz = zOf(keeper);
+  const t0 = performance.now(), dur = 700, endP = new THREE.Vector3(goalX, BASE + 1.6, zOf(shot));
+  if (!jioKicks) { leoA.m.userData.arm.rotation.x = -1; }
+  sfx('pop');
+  const step = () => {
+    const f = Math.min(1, (performance.now() - t0) / dur);
+    const tx = saved ? (jioKicks ? LGOAL - .6 : 60.6) : goalX;
+    leoBall.position.set(kStart.x + (tx - kStart.x) * f, kStart.y + Math.sin(f * Math.PI) * .9 + (endP.y - kStart.y) * f * .4, kStart.z + (endP.z - kStart.z) * f);
+    leoBall.rotation.z += .4;
+    if (kpr) { kpr.b.pos.z = 154.5 + (kz - 154.5) * Math.min(1, f * 1.6); kpr.m.position.copy(kpr.b.pos); }
+    else { P_.pos.z = 154.5 + (kz - 154.5) * Math.min(1, f * 1.6); }
+    if (f < 1) return requestAnimationFrame(step);
+    leoA.m.userData.arm.rotation.x = 0;
+    if (jioKicks) { if (saved) { leoSay('Saved! Ha ha! 🧤'); leoTalk('Saved! Ha ha!'); say('막혔다! 😅'); } else { LPK.jio++; leoSay('Goal! Nice kick! ⚽'); leoTalk('Goal! Nice kick!'); say('골인! 🎉'); sfx('ding'); hearts(leoA, 4); } }
+    else { if (saved) { leoSay('Wow! Nice save, Jio! 🧤'); leoTalk('Wow! Nice save, Jio!'); say('막았다! 🧤🎉'); sfx('ding'); } else { LPK.leo++; leoSay('Goal! Yes! ⚽'); leoTalk('Goal! Yes!'); say('앗, 골! 😮'); } }
+    LPK.i++;
+    setTimeout(() => { if (!LPK) return; const sc = `${NUMW[LPK.jio][0].toUpperCase() + NUMW[LPK.jio].slice(1)} to ${NUMW[LPK.leo]}!`; g.speak(sc); say(`지오 ${LPK.jio} : ${LPK.leo} 레오 · ${sc}`); setTimeout(leoPKTurn, 1600); }, 1500);
+  };
+  requestAnimationFrame(step);
+}
+function leoPKEnd() {
+  const { jio, leo } = LPK; LPK = null; S.leo.h = Math.min(5, (S.leo.h || 0) + 1); S.leo.pk = (S.leo.pk || 0) + 1; g.save();
+  const L = jio > leo ? 'You win, Jio! Good game!' : jio < leo ? 'I win! Good game, Jio!' : "It's a tie! Good game!";
+  leoTalk(L); leoSay(L + ' 🤝', 5); hearts(leoA, 8);
+  if (jio > leo) { g.give('cookie', 1); paintHot(); }
+  giftReveal(jio > leo ? '⚽ 승부차기 승리!' : jio < leo ? '⚽ 승부차기 끝!' : '⚽ 무승부!', [{ t: `지오 ${jio} : ${leo} 레오` }, { t: L }].concat(jio > leo ? [{ t: '쿠키 1개', img: g.img('cookie') }] : []), () => {});
 }
 // ───────── 🧸 키즈카페 (놀이 동네 · 축구장 옆) — 제니 마을이 완성된 다음 날 문을 열어요 ─────────
 const KC = { x0: 63, x1: 79, z0: 136, z1: 146 }, KDOOR = [70, 72];
@@ -4874,7 +5052,7 @@ function tickTour(a, dt, dp) {
   JB.tour = null; return false;
 }
 // ───────── 📮 친구 초대: 지오 집 근처에서 초대 목록 → 이름 → 영어로 초대 → 친구가 걸어와서 똑똑 ─────────
-const FRIENDS = [{ id: 'jen', name: 'Jenny', ic: '👧', ok: () => !!(jen() && jen().met && jenA) }];   // 레오·소피가 이사 오면 여기에 추가
+const FRIENDS = [{ id: 'jen', name: 'Jenny', ic: '👧', ok: () => !!(jen() && jen().met && jenA) }, { id: 'leo', name: 'Leo', ic: '🧒', ok: () => !!(S.leo && S.leo.met && leoA) }];   // 소피가 이사 오면 여기에 추가
 function tickInvite() {
   let b = $('#invBtn'); if (!b) { b = document.createElement('button'); b.id = 'invBtn'; b.className = 'bk'; b.style.cssText = 'position:fixed;right:12px;top:214px;z-index:5;font:400 18px Jua;min-height:52px;display:none'; b.textContent = '📮 친구 초대'; b.onclick = inviteOpen; document.body.appendChild(b); }
   const near = MEADOW && S.home3d && Math.hypot(P_.pos.x - S.home3d[0], P_.pos.z - S.home3d[2]) < 12;
@@ -4893,11 +5071,12 @@ function inviteSay(id) {
   g.openModal(`<div class="h2">📮 ${f.ic} ${f.name} 초대하기</div><div id="ivBox"></div>`);
   g.sayBox($('#ivBox'), { en: line, ko: '', pron: '', id: 'invite' }, { free: true, nextLabel: '◀ 이전', skip: inviteOpen, pass: () => {
     let r, go = false;
+    const leo = id === 'leo', busy = leo ? ['follow', 'coming'].includes(LF.mode) || !!LPK : ['follow', 'visit', 'snow', 'coming'].includes(JF.mode);
     if (isNight()) r = "It's late. Let's play tomorrow!";
-    else if (['follow', 'visit', 'snow', 'coming'].includes(JF.mode)) r = "I'm already here, Jio!";
+    else if (busy) r = "I'm already here, Jio!";
     else { r = "Sure! I'm coming!"; go = true; }
-    jspeak(r); g.openModal(`<div class="h2">${f.ic} ${f.name}</div>${dlgLine(r)}<div class="row">${dlgBtn()}</div><div class="nav"><span></span><button class="bk g" id="ivOk">좋아! ▶</button></div>`);
-    dlgBind(); $('#ivOk').onclick = () => { g.closeModal(); if (go) { jfComeStart('home'); dogSay('제니가 오고 있어! 🐶'); } };
+    (leo ? leoTalk : jspeak)(r); g.openModal(`<div class="h2">${f.ic} ${f.name}</div>${dlgLine(r)}<div class="row">${dlgBtn()}</div><div class="nav"><span></span><button class="bk g" id="ivOk">좋아! ▶</button></div>`);
+    dlgBind(); $('#ivOk').onclick = () => { g.closeModal(); if (go) { if (leo) { leoComeStart('home'); dogSay('레오가 오고 있어! 🐶'); } else { jfComeStart('home'); dogSay('제니가 오고 있어! 🐶'); } } };
   } });
 }
 // ───────── ❓ 지오가 먼저 말 걸기: 친구 가까이 가면 ❓ 단추 → 짧은 말 고르기 → 소리 내어 말하기 → 친구가 상황에 맞게 대답 ─────────
@@ -4907,6 +5086,7 @@ let askWho = null;
 function askTarget() {
   if (g.paused || !worldOpen()) return null;
   if (MEADOW && jenA && jen() && jenA.m.visible && JF.mode !== 'hide' && jenA.b.pos.distanceTo(P_.pos) < 4.5) return { k: 'jen', name: 'Jenny' };
+  if (MEADOW && leoA && leoA.m.visible && S.leo && S.leo.met && !LPK && leoA.b.pos.distanceTo(P_.pos) < 4.5) return { k: 'leo', name: 'Leo' };
   if (!MEADOW && REGION === 'magic' && typeof students !== 'undefined') { const s = students.find(s => s.m.visible && s.m.position.distanceTo(P_.pos) < 4.5 && !(s.act && s.act.k === 'fly' && s.st2.ph === 'fly' && phaseNow() !== 'night')); if (s) return { k: 'stu', s, name: s.st.n }; }
   return null;
 }
@@ -4935,6 +5115,14 @@ function askReply(w, i) {
     if (i === 3) { if (night) line = "Me too, but it's bedtime!"; else { line = "Let's play hide-and-seek!"; act = () => jfHideStart(); } }
     if (i === 4) { line = 'Bye, Jio! See you later!'; if (JF.mode === 'follow' || JF.mode === 'visit' || JF.mode === 'snow' || JF.mode === 'coming') { if (JF.mode === 'snow') jfSnowEnd(true); JF.mode = 'home', JF.goHome = 1; } }
     jspeak(line);
+  } else if (w.k === 'leo') {
+    const night = isNight();
+    if (i === 0) line = night ? "I'm going home now." : LF.mode === 'follow' ? "I'm playing with you!" : "I'm playing soccer!";
+    if (i === 1) { if (night) line = "It's late. Let's play tomorrow!"; else { line = "Let's play soccer!"; act = leoPKStart; } }
+    if (i === 2) { if (!d.ask.lapple) { d.ask.lapple = 1; g.give('apple', 1); paintHot(); line = 'Here, have an apple!'; } else line = 'Sorry, I have no more apples.'; }
+    if (i === 3) { if (night) line = "Me too, but it's bedtime!"; else { line = "Let's kick the ball!"; act = leoPKStart; } }
+    if (i === 4) { line = 'Bye, Jio! See you later!'; if (LF.mode === 'follow' || LF.mode === 'coming') LF.mode = 'home'; }
+    leoTalk(line);
   } else {
     const s = w.s;
     const ph = phaseNow();
@@ -4946,8 +5134,8 @@ function askReply(w, i) {
     spk(s, line); if (i === 1 && act) { s.wave = 2.2; for (let k = 0; k < 8; k++) puff(s.m.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'spark'); }
   }
   g.save();
-  g.openModal(`<div class="h2">${w.k === 'jen' ? '👧' : '🧙'} ${w.name}</div>${dlgLine(line)}<div class="row"><button class="bk" id="akHear">🔊 다시 듣기</button>${dlgBtn()}</div><div class="nav"><button class="bk" id="akBack">◀ 다른 말 하기</button><button class="bk g" id="akOk">${act ? '좋아! ▶' : '닫기'}</button></div>`);
-  $('#akHear').onclick = () => w.k === 'jen' ? jspeak(line) : spk(w.s, line); dlgBind(); $('#akBack').onclick = askOpen; $('#akOk').onclick = () => { g.closeModal(); if (act) act(); };
+  g.openModal(`<div class="h2">${w.k === 'jen' ? '👧' : w.k === 'leo' ? '🧒' : '🧙'} ${w.name}</div>${dlgLine(line)}<div class="row"><button class="bk" id="akHear">🔊 다시 듣기</button>${dlgBtn()}</div><div class="nav"><button class="bk" id="akBack">◀ 다른 말 하기</button><button class="bk g" id="akOk">${act ? '좋아! ▶' : '닫기'}</button></div>`);
+  $('#akHear').onclick = () => w.k === 'jen' ? jspeak(line) : w.k === 'leo' ? leoTalk(line) : spk(w.s, line); dlgBind(); $('#akBack').onclick = askOpen; $('#akOk').onclick = () => { g.closeModal(); if (act) act(); };
 }
 // ───────── 👧 제니 = 진짜 친구: 혼자 놀기 · 반응 · 초대하면 따라오기 · 🙈 숨바꼭질 · 🚪 놀러 오기 ─────────
 const JF = { mode: 'home', act: null, actT: 4, greetD: '', hide: null, hideT: 0, giggleT: 0, reactT: 0, visitD: '' };
@@ -5829,5 +6017,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { leo: () => ({ leoA, LF, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
