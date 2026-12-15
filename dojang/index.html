@@ -711,7 +711,7 @@ function pReview(s, comp, rw, T) {
 function pWish(s, comp, rw, T) {
   const list = Object.entries(s.wish).map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (a.at || 0) - (b.at || 0));
   const open = list.find(w => (w.st === 'pending' || w.st === 'redo') && w.kind !== 'goal');
-  const certs = list.filter(w => w.st === 'ok' && w.kind !== 'goal').reverse();
+  const certs = list.filter(w => (w.st === 'ok' && w.kind !== 'goal') || (w.kind === 'goal' && w.reachedAt)).map(w => w.kind === 'goal' ? Object.assign({}, w, { okAt: w.reachedAt }) : w).reverse();
   const g = goalNow(s), p = g ? goalProg(s, g, T) : 0;
   let h = `<div class="ttl"><h2>소원</h2><span>${rw.avail > 0 ? '🎫 보너스 소원권 ' + rw.avail + '장' : ''}</span></div>`;
   if (!g || g.st === 'redo') {
@@ -795,7 +795,7 @@ function genieCheck(s) {
     if (stop) { genieShown = true; stationPop(s, g, stop); return; }
     if (p >= GOAL_N) { genieShown = true;
       const o = document.createElement('div'); o.className = 'ov';
-      o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"우와!! 황금 도장 15칸을 다 채웠어!<br>약속한 큰 소원을 이뤄 줄게 🌟"</p><p style="font:400 20px Jua,sans-serif;color:#534AB7">“${esc(g.text)}”</p><p style="color:var(--soft)">엄마에게 이 화면을 보여 줘!</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
+      o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"우와!! 황금 도장 15칸을 다 채웠어!<br>약속한 큰 소원을 이뤄 줄게 🌟"</p><p style="font:400 20px Jua,sans-serif;color:#534AB7">“${esc(g.text)}”</p><p style="color:var(--soft)">소원 성취 증서가 보관함에 들어갔어! 📜</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
       document.body.appendChild(o);
       o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${g.id}/reachedAt`, Date.now()); Sync.set(`wish/${g.id}/reachedDay`, today()); genieShown = false; page = 5; render(); };
       return; }
@@ -804,7 +804,7 @@ function genieCheck(s) {
   if (!w) return; genieShown = true;
   const [id, x] = w, ok = x.st === 'ok';
   const o = document.createElement('div'); o.className = 'ov';
-  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok && x.kind === 'goal' ? `"마법이 닿았어! 이제 이게 지오의 큰 소원 목표야 🎯<br>황금 도장 15칸, 같이 달려가자!"` : ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>엄마에게 소원 성취 증서를 보여 줘!"` : `"${esc(x.msg || REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
+  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok && x.kind === 'goal' ? `"마법이 닿았어! 이제 이게 지오의 큰 소원 목표야 🎯<br>황금 도장 15칸, 같이 달려가자!"` : ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>소원 성취 증서가 보관함에 들어갔어! 📜"` : `"${esc(x.msg || REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
   document.body.appendChild(o);
   o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${id}/seen`, true); genieShown = false; if (!ok || x.kind === 'goal') { page = 5; render(); } };
 }
