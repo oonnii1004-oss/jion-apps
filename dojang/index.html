@@ -247,7 +247,8 @@ function banner(s, comp, rw, T) {
   $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
   <div class="stats"><div class="st"><small>다음 완결 목표</small><b>${next ? esc(SHORT[next.id]) + ' · ' + fmtMD(next.target) + (dd > 0 ? ' (D-' + dd + ')' : dd === 0 ? ' (D-DAY)' : '') : '모두 완결!'}</b></div>
   <div class="st wl"><small>${wl.payday}에 받을 용돈</small><b>👛 ${wl.total.toLocaleString()}원${wl.yday ? ' <span class="fine">어제 −500</span>' : wl.lost ? ` <span class="fine">−${wl.lost.toLocaleString()}</span>` : ''}</b></div>
-  <div class="st"><small>${gl ? '🎯 큰 소원까지' : '🎯 큰 소원'}</small><b>${gl ? `${esc(gl.text.length > 9 ? gl.text.slice(0, 9) + '…' : gl.text)} ${goalProg(s, gl, T)}/${GOAL_N}` : '목표 정하러 가기 ▶'}</b></div></div></div>`;
+  <div class="st" id="goalst" role="button" style="cursor:pointer"><small>${gl ? '🎯 큰 소원까지' : '🎯 큰 소원'}</small><b>${gl ? `${esc(gl.text.length > 9 ? gl.text.slice(0, 9) + '…' : gl.text)} ${goalProg(s, gl, T)}/${GOAL_N}` : '목표 정하러 가기 ▶'}</b></div></div></div>`;
+  $('#goalst').onclick = () => { page = 5; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 }
 
 /* ① 오늘: 칸을 누르면 동그라미 */
@@ -749,7 +750,7 @@ function pWish(s, comp, rw, T) {
 }
 
 /* 지니 알림: 엄마가 결정한 소원 결과를 지오가 처음 볼 때 */
-let genieShown = false;
+let genieShown = false, goalAsked = false;
 /* 큰 소원 가는 길 깜짝 정거장 (5칸 미니 선물 · 10칸 엄마랑 데이트) */
 function stationPop(s, g, n) {
   const kind = GOAL_STOPS[n], ex = giftPick(s, kind, g.id + n);
@@ -781,6 +782,14 @@ function genieCheck(s) {
     return;
   }
   const g = goalNow(s);
+  /* 큰 소원 목표가 없으면: 앱을 열 때마다 지니가 먼저 불러 줌 (목표를 정할 때까지) */
+  if (!g && !goalAsked && page !== 5) { genieShown = true; goalAsked = true;
+    const o = document.createElement('div'); o.className = 'ov';
+    o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">"지오야! 이번엔 어떤 큰 소원을 향해 달려갈까?<br>황금 도장 15칸을 채우면 내가 꼭 이뤄 줄게!<br>가는 길에 깜짝 선물도 숨겨 놨어 ✨"</p><button class="btn" id="gq1">🎯 소원 정하러 가기</button><br><button class="btn" id="gq2" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">이따 정할게</button></div>`;
+    document.body.appendChild(o);
+    o.querySelector('#gq1').onclick = () => { o.remove(); genieShown = false; page = 5; render(); };
+    o.querySelector('#gq2').onclick = () => { o.remove(); genieShown = false; };
+    return; }
   if (g) {
     const p = goalProg(s, g), stop = [5, 10].find(n => p >= n && !g['s' + n]);
     if (stop) { genieShown = true; stationPop(s, g, stop); return; }
