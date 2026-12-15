@@ -327,7 +327,7 @@ function tasksFor(s, k, comp) {
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
 const DUR = { note: 20, dg42: 70, dg51: 70, w41: 25, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, dj3: 25, hk: 50, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, tc: 20, hj4b: 15, hjd: 15, ani: 10, anr: 3, ds2: 30, dkr: 40, urk: 30, urw: 30 };
 const SLOT = { note: 0, dg42: 0, dg51: 0, w41: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, dj3: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, ds2: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2, anr: 1, urk: 2, urw: 2 };
-const ORDER = ['anr', 'note', 'dg42', 'dg51', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'hj4b', 'hjd', 'ani'];
+const ORDER = ['anr', 'note', 'dg42', 'dg51', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'hk', 'ch2', 'ch3', 'chA', 'chB', 'dj3', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];   /* 하교 후 순서: 단꿈 → 숙제 → 원리셈 → 온리원 → 동물도감 → 한자 (2026-12-15) */
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
@@ -338,7 +338,7 @@ function dayLayout(s, k, comp) {
     const am = t => t.id === 'dj3' || t.id === 'tc';   /* 아침: 밥 먹으며 팀샬롯 → 독해력자신감 (2026-12-15) */
     const CALC = ['w41', 'w42', 'c4', 'w43', 'w44'];
     /* 하교 후(잠깐 쉬고 바로): 월·금 단꿈수학 강의, 화요일 단꿈노트 */
-    const pm = t => !am(t) && (['dg42', 'dg51'].includes(t.id) || (dow(k) === 2 && t.id === 'note') || (t.id === 'anr' && dow(k) !== 4) || dow(k) === 2 || (dow(k) === 3 && CALC.includes(t.id)));   /* 화: 하교 후 다 끝내면 자유 · 수: 원리셈은 하교 후 */   /* 동물도감 반복: 간식 먹으며 강의 전에 (목은 바로 운동이라 저녁) */
+    const pm = t => !am(t) && (['dg42', 'dg51'].includes(t.id) || ([2, 3].includes(dow(k)) && t.id === 'note') || (t.id === 'anr' && dow(k) !== 4) || dow(k) === 2 || (dow(k) === 3 && CALC.includes(t.id)));   /* 화: 하교 후 다 끝내면 자유 · 수: 원리셈은 하교 후 */   /* 동물도감 반복: 간식 먹으며 강의 전에 (목은 바로 운동이라 저녁) */
     return tasks.filter(am).sort((a, b) => (b.id === 'tc') - (a.id === 'tc')).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).sort((a, b) => (b.id === 'anr') - (a.id === 'anr')).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).sort((a, b) => a.id === 'anr' ? (b.id === 'ani' ? -1 : 1) : b.id === 'anr' ? (a.id === 'ani' ? 1 : -1) : 0).map(t => ({ t, time: '저녁' })));   /* 목요일 반복 한 판은 저녁 미션(동물도감) 바로 앞 */
   }
   const we = isWE(k), kick = kickDay(k);
