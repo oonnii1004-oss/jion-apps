@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612151610"></script>
+<script src="core.js?v=2612170740"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -159,8 +159,10 @@ function pStar(s, comp, T) {
 /* 4. 진도 보정 · 멘트 */
 function pProg(s, comp, T) {
   const adj = s.cfg.adj || {};
-  /* 예상 vs 실제 (수학 문제집) */
-  const est = {}; Object.values(s.days || {}).forEach(d => Object.entries((d && d.t) || {}).forEach(([id, x]) => { if (!x || !x.est || !x.s || !x.e) return; const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000); if (m < 1 || m > 240) return; (est[id] = est[id] || []).push([x.est, m]); }));
+  /* ⏰ 늦게 시작 (예정보다 3분 넘게) — 이번 주 */
+  const lateL = []; for (let i = 0; i < 7; i++) { const k = addD(T, -i); if (k < addD(T, -((dow(T) + 6) % 7))) break; Object.entries(((s.days[k] || {}).t) || {}).forEach(([id, x]) => { if (x && x.late) lateL.push(`${fmtMD(k)} ${esc(((ITEMS[id] || {}).name) || ((FIXED.find(f => f.id === id) || {}).name) || id)} · ${x.late}분 늦게`); }); }
+  /* 예상 vs 실제 (국어·수학 문제집) */
+  const est = {}; Object.values(s.days || {}).forEach(d => Object.entries((d && d.t) || {}).forEach(([id, x]) => { if (!x || !x.est || !x.s || !x.e || x.late) return; const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000); if (m < 1 || m > 240) return; (est[id] = est[id] || []).push([x.est, m]); }));
   const estH = Object.keys(est).length ? Object.entries(est).map(([id, a]) => { const ae = Math.round(a.reduce((p, q) => p + q[0], 0) / a.length), am = Math.round(a.reduce((p, q) => p + q[1], 0) / a.length), hit = a.filter(q => Math.abs(q[1] - q[0]) <= 3).length;
     return `<div class="row"><div><b>${esc(((ITEMS[id] || {}).name) || (id === 'note' ? '단꿈노트' : id))}</b><div class="note">예상 평균 ${ae}분 · 실제 평균 ${am}분 · ${a.length}번 중 ${hit}번 거의 맞힘(±3분)</div></div></div>`; }).join('') : '<div class="note">아직 기록이 없어요. 지오가 수학 문제집 칸에서 ▶ 시작을 누르면 쌓여요.</div>';
   const ts = timeStats(s), NM = id => (ITEMS[id] && ITEMS[id].name) || ((FIXED.find(f => f.id === id) || {}).name) || id;
@@ -175,7 +177,8 @@ function pProg(s, comp, T) {
     for (let i = 0; i < 7; i++) { const k = addD(T, -i); Object.entries(((s.days[k] || {}).t) || {}).forEach(([id, x]) => { if (!x || !x.s || !x.e) return; const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000), a = st[id] || [];
       if (a.length < 4) return; const avg = a.reduce((p, q) => p + q, 0) / a.length; if (m <= avg * 0.6 && avg - m >= 8) fast.push(`${fmtMD(k)} ${esc((ITEMS[id] || {}).name || id)} ${m}분 (평소 ${Math.round(avg)}분)`); }); }
     h += `<div class="card"><div class="h2">⚡ 평소보다 눈에 띄게 빨리 끝난 칸</div><div class="note">빨리 끝내려고 대충 했는지, 이 칸만 가끔 확인해 주세요. (최근 7일 · 평소의 60% 이하)</div>${fast.length ? fast.map(x => `<div class="row"><div>${x}</div></div>`).join('') : '<div class="note">없어요 👍</div>'}</div>`; }
-  h += `<div class="card"><div class="h2">⏱ 예상 vs 실제 (수학 문제집)</div><div class="note">지오가 시작 전에 고른 예상 시간과 실제로 걸린 시간이에요. 6월 '한 주 계획 짜기'의 기초 기록이에요.</div>${estH}</div>`;
+  h += `<div class="card"><div class="h2">⏰ 늦게 시작 · 이번 주 ${lateL.length}번</div><div class="note">시간이 됐는데 ▶ 시작을 늦게 누른 칸이에요 (예정보다 3분 넘게). 줄어들면 습관이 잡히는 중이에요.</div>${lateL.length ? lateL.map(x => `<div class="row"><div>${x}</div></div>`).join('') : '<div class="note">이번 주엔 없어요 👍</div>'}</div>`;
+  h += `<div class="card"><div class="h2">⏱ 예상 vs 실제 (국어·수학 문제집)</div><div class="note">지오가 시작 전에 고른 예상 시간과 실제로 걸린 시간이에요. 늦게 시작한 칸은 평균에서 뺐어요. 6월 '한 주 계획 짜기'의 기초 기록이에요.</div>${estH}</div>`;
   const cheers = Object.entries((s.cfg || {}).cheer || {}).filter(([k]) => k >= T).sort();
   h += `<div class="card"><div class="h2">💌 오늘의 엄마 응원</div><div class="note">평소엔 미리 쌓아 둔 응원이 하루 하나씩 떠요. 직접 쓰고 싶은 날은 학습 전에 여기 남기면 그날은 이 글이 대신 떠요. 지오에게 알림은 가지 않아요.</div>
   <div class="note" style="margin-top:6px">오늘 지오 화면: “${esc(cheerOf(s, T).text)}”</div>
@@ -227,7 +230,10 @@ function wdCur(s, r, mode, T, done) {
     return fixedOn(s, r.fixed, k, {}) ? '1' : '0'; }).join('');
 }
 function pWd(s, comp, T) {
-  let h = `<div class="card"><div class="h2">요일 설정</div><div class="note">과목마다 학기·방학에 하는 요일을 눌러서 빼거나 넣어요. <b>오늘부터 앞으로만</b> 바뀌고, 지난 날 기록은 그대로예요. 완결 예상일·이번 주 표·전체 흐름이 바로 다시 계산돼요. 지오 화면에는 알림이 가지 않아요.<br>단꿈노트 회독과 추비독 숙제는 강의 요일을 따라 자동으로 맞춰져요.</div></div>`;
+  const al = (s.cfg || {}).alarm || {}, alSt = al.off ? 'off' : al.day === T ? 'day' : 'on';
+  let h = `<div class="card"><div class="h2">🔔 시작 알림</div><div class="note">시간이 됐는데 지오가 ▶ 시작을 안 누르면 누를 때까지 울려요. 아픈 날·외출한 날처럼 사정이 있을 때 꺼 주세요. 지오에게는 아무 표시도 가지 않아요.</div>
+    <div class="bs" style="justify-content:flex-start;margin-top:8px">${[['on', '켜짐'], ['day', '오늘만 끄기'], ['off', '계속 끄기']].map(([k, l]) => `<button class="b ${alSt === k ? 'ink' : ''}" data-al="${k}">${l}</button>`).join('')}</div></div>`;
+  h += `<div class="card"><div class="h2">요일 설정</div><div class="note">과목마다 학기·방학에 하는 요일을 눌러서 빼거나 넣어요. <b>오늘부터 앞으로만</b> 바뀌고, 지난 날 기록은 그대로예요. 완결 예상일·이번 주 표·전체 흐름이 바로 다시 계산돼요. 지오 화면에는 알림이 가지 않아요.<br>단꿈노트 회독과 추비독 숙제는 강의 요일을 따라 자동으로 맞춰져요.</div></div>`;
   wdRows(s).forEach(r => {
     h += `<div class="card"><b>${esc(r.name)}</b>`;
     r.modes.forEach(m => { const cur = wdCur(s, r, m, T, comp.done);
@@ -235,6 +241,7 @@ function pWd(s, comp, T) {
     h += `</div>`;
   });
   $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const k = b.dataset.al; Sync.set('cfg/alarm', k === 'on' ? null : k === 'day' ? { day: today() } : { off: true }); toast(k === 'on' ? '시작 알림을 켰어요' : k === 'day' ? '오늘만 시작 알림을 껐어요' : '시작 알림을 껐어요'); render(); });
   $('#page').querySelectorAll('[data-wd]').forEach(b => b.onclick = () => {
     const [key, m, i] = b.dataset.wd.split('|'), r = wdRows(Sync.state).find(x => x.key === key);
     const cur = wdCur(Sync.state, r, m, today(), compute(Sync.state, today()).done).split(''); cur[i] = cur[i] === '1' ? '0' : '1';

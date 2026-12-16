@@ -438,7 +438,7 @@ function timeStats(s, since) {
   Object.entries(s.days || {}).forEach(([k, d]) => {
     if (since && k < since) return;
     Object.entries((d && d.t) || {}).forEach(([id, x]) => {
-      if (!x || !x.s || !x.e || x.e <= x.s) return;
+      if (!x || !x.s || !x.e || x.e <= x.s || x.late) return;   /* 늦게 시작한 칸은 실제 시간이 짧게 잡혔을 수 있어 평균에서 뺌 */
       const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000); if (m < 1 || m > 240) return;
       (out[id] = out[id] || []).push(m);
     });

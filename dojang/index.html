@@ -191,6 +191,10 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
 .ov{position:fixed;inset:0;background:rgba(38,38,36,.45);display:grid;place-items:center;z-index:20;padding:20px}
 .ov .card{background:#fff;border-radius:24px;padding:24px;max-width:560px;width:100%;text-align:center}
 .ov .gface{font-size:96px}
+.go.nudge{background:#E24B4A!important;color:#fff!important;transform:scale(1.15)}
+.ov .card.alm{border:4px solid #E24B4A}
+.ov .card.alm.loud{animation:almf 1s steps(2) infinite}
+@keyframes almf{50%{border-color:#FAC775}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:999px;font:400 18px Jua,sans-serif;z-index:30;display:none;max-width:92vw;text-align:center}
 @media (max-width:820px){.bn{grid-template-columns:1fr}.stage{grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}.nv{font-size:24px}.two,.wsum,.mets{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -206,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612151610"></script>
+<script src="core.js?v=2612170740"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -293,11 +297,11 @@ function pToday(s, comp, rw, T) {
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
-    else if (EST_IDS.includes(id)) estAsk(id, m => { Sync.set(`days/${T}/t/${id}`, { s: Date.now(), est: m }); toast(`${m}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱`); });
-    else { Sync.set(`days/${T}/t/${id}`, { s: Date.now() }); toast('시작! 다 하면 칸을 눌러 동그라미 ⏱'); }
+    else startTile(T, id);
   });
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
+    if (!on && needStart(T, id)) { toast('먼저 ▶ 시작을 눌러야 동그라미를 칠 수 있어!'); const g = b.querySelector('[data-go]'); if (g) { g.classList.add('nudge'); setTimeout(() => g.classList.remove('nudge'), 1200); } return; }
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (PZ_IDS.includes(id) && !on && !b._ok) { pzAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'oo') Sync.set(`days/${T}/part/oo`, null);
@@ -391,7 +395,7 @@ function restAfter(T, id) {
 }
 let restTick = null, beeped = {};
 function bindPlan(T) {
-  clearInterval(restTick);
+  clearInterval(restTick); if (!almTick) alarmLoop(); keepAwake();
   $('#panel').querySelectorAll('[data-res]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.res, tx = (((Sync.state.days[T] || {}).t) || {})[id], z = (((Sync.state.days[T] || {}).pz) || {})[id];
     if (tx && tx.ps) { Sync.set(`days/${T}/t/${id}/pm`, (tx.pm || 0) + Date.now() - tx.ps); Sync.set(`days/${T}/t/${id}/ps`, null); }
@@ -402,6 +406,71 @@ function bindPlan(T) {
     if (ms > 0) { if (cd) cd.textContent = `${Math.floor(ms / 60000)}:${pad(Math.floor(ms / 1000) % 60)}`; return; }
     if (!beeped[el.dataset.rest]) { beeped[el.dataset.rest] = 1; beep(); render(); } }), 1000);
 }
+/* ---------- ⏰ 시작 알림: 칸 시간이 됐는데 ▶ 시작을 안 누르면, 누를 때까지 울림 (2026-12-17) ---------- */
+const NO_START = ['tc'];   /* 밥 먹으며 듣는 팀샬롯은 시작 버튼 없이 */
+function needStart(T, id) {
+  if (NO_START.includes(id)) return false;
+  const plan = dayPlan(Sync.state, T, compute(Sync.state, T)); if (!plan || !plan.some(b => b.rows.some(r => r.t && r.t.id === id))) return false;
+  const x = (((Sync.state.days[T] || {}).t) || {})[id]; return !(x && x.s);
+}
+function alarmOff(T) { const a = (Sync.state.cfg || {}).alarm || {}; return a.off || a.day === T; }
+function dueInfo(T) {   /* 지금 시작해야 하는 칸과 그 시각(ms) */
+  const s = Sync.state, d = s.days[T] || {}; if (alarmOff(T) || (s.days[bedKey()] || {}).bed) return null;
+  const plan = dayPlan(s, T, compute(s, T)); if (!plan) return null;
+  const now = nowMin(), base = new Date(T + 'T00:00:00').getTime(), cut = isWE(T) ? 21 * 60 : 20 * 60 + 30; if (now >= cut) return null;
+  const b = plan.filter(x => x.start <= now).pop(); if (!b) return null;   /* 지금 진행 중인 구간만 (지난 구간은 알림 없음) */
+  const rows = b.rows, i = rows.findIndex(r => r.t && !r.t.checked && !NO_START.includes(r.t.id)); if (i < 0) return null;
+  const r = rows[i], id = r.t.id, x = (d.t || {})[id]; if (x && x.s) return null;
+  if ((d.pz || {})[id]) return null;   /* ⏸·▶ 칸은 알림 없음 */
+  let anchor = null;
+  for (let j = i - 1; j >= 0; j--) { const q = rows[j]; if (q.gap) continue;
+    if (q.rest) { const rs = (d.rest || {})[q.after]; if (rs) { anchor = rs + REST_MIN * 60000 + 60000; break; } continue; }
+    if (q.t && q.t.checked && !NO_START.includes(q.t.id)) { const a = (d.at || {})[q.t.id]; if (a) anchor = Math.max(anchor || 0, a + (rows[j + 1] && rows[j + 1].rest ? REST_MIN * 60000 + 60000 : 120000)); }
+    break; }
+  if (anchor && Date.now() < anchor - 60000 && (d.rest || {})[(rows[i - 1] || {}).after]) return null;   /* 쉬는 중 */
+  const due = Math.max(base + b.start * 60000, anchor || base + r.at * 60000);
+  return { id, due, name: SHORT[id] || r.t.name };
+}
+function startTile(T, id) {
+  const info = dueInfo(T), late = info && info.id === id && Date.now() - info.due > 3 * 60000 ? Math.round((Date.now() - info.due) / 60000) : 0;
+  const go = est => { Sync.set(`days/${T}/t/${id}`, Object.assign({ s: Date.now() }, est ? { est } : {}, late ? { late } : {})); toast(est ? `${est}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱` : '시작! 다 하면 칸을 눌러 동그라미 ⏱'); };
+  if (EST_IDS.includes(id)) estAsk(id, go); else go(0);
+}
+let almEl = null, almId = null, almNext = 0, almT0 = 0, almTick = null;
+function alarmLoop() {
+  clearInterval(almTick);
+  almTick = setInterval(() => {
+    const T = today(), info = dueInfo(T);
+    if (!info || Date.now() < info.due) { if (almEl) { almEl.remove(); almEl = null; almId = null; } return; }
+    if (document.querySelector('.ov:not(.almov)')) return;   /* 다른 창(예상 시간 고르기 등)이 떠 있으면 잠깐 기다림 */
+    if (!almEl || almId !== info.id) {
+      if (almEl) almEl.remove(); almId = info.id; almT0 = Date.now(); almNext = 0;
+      almEl = document.createElement('div'); almEl.className = 'ov almov';
+      almEl.innerHTML = `<div class="card alm"><div class="gface">⏰</div><p class="gtalk" style="margin:10px 0 6px">${esc(info.name)} 시간이야!</p><p style="font-size:16px;color:var(--soft);margin:0 0 16px">▶ 시작을 눌러야 시간이 재지고, 알림도 멈춰</p><button class="btn" id="almgo">▶ 지금 시작</button></div>`;
+      document.body.appendChild(almEl);
+      almEl.querySelector('#almgo').onclick = () => { const id = almId; almEl.remove(); almEl = null; almId = null; startTile(today(), id); };
+    }
+    const loud = Date.now() - almT0 >= 60000; almEl.querySelector('.card').classList.toggle('loud', loud);
+    if (Date.now() >= almNext) { almNext = Date.now() + 30000; ding(loud); }
+  }, 3000);
+}
+function ding(loud) {
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(), v = loud ? .6 : .25;
+    [[0, 784], [.4, 659], ...(loud ? [[.9, 784], [1.3, 659]] : [])].forEach(([t, f]) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.connect(g); g.connect(a.destination);
+      g.gain.setValueAtTime(v, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .38); o.start(a.currentTime + t); o.stop(a.currentTime + t + .4); }); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(loud ? [300, 150, 300] : 200); } catch (e) {}
+}
+/* 공부 구간 동안 화면 꺼짐 방지 (꺼지면 알림음을 못 냄) */
+let wakeLk = null;
+async function keepAwake() {
+  const T = today(), plan = dayPlan(Sync.state, T, compute(Sync.state, T)), now = nowMin();
+  const want = !!plan && !alarmOff(T) && plan.some(b => b.rows.some(r => r.t && !r.t.checked)) && now >= Math.min(...plan.map(b => b.start)) - 15 && now < (isWE(T) ? 21 * 60 : 20 * 60 + 30) && document.visibilityState === 'visible';
+  try { if (want && !wakeLk && navigator.wakeLock) { wakeLk = await navigator.wakeLock.request('screen'); wakeLk.addEventListener('release', () => { wakeLk = null; }); }
+    else if (!want && wakeLk) { await wakeLk.release(); wakeLk = null; } } catch (e) {}
+}
+document.addEventListener('visibilitychange', keepAwake);
+setInterval(keepAwake, 60000);
+
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.2, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .3); o.start(a.currentTime + t); o.stop(a.currentTime + t + .3); }); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
 
 /* ---------- ⏸ 잠깐 멈춤 · ▶ 여기까지만 (진도 있는 책) ---------- */
@@ -490,8 +559,8 @@ function hkAsk(T, yes) {
   o.querySelector('#hkn').onclick = () => { o.remove(); Sync.set(`days/${T}/hkbox`, 1); toast('하는 법을 다시 띄워 놨어. 해설 보고 와서 눌러 줘!'); };
 }
 
-/* 예상 시간 맞히기 (수학 문제집만): ▶ 시작 누르면 '몇 분 걸릴 것 같아?' — 내 속도 알기 = 계획 짜기의 기초 */
-const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'note'];
+/* 예상 시간 맞히기 (국어·수학 문제집만): ▶ 시작 누르면 '몇 분 걸릴 것 같아?' — 내 속도 알기 = 계획 짜기의 기초 */
+const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'dj3'];   /* 국어·수학 문제집만 (2026-12-17) */
 function estAsk(id, go) {
   const past = timeStats(Sync.state)[id] || [], avg = past.length >= 3 ? Math.round(past.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, past.length)) : (DUR[id] || 20);
   const opts = [10, 15, 20, 25, 30, 40], near = opts.reduce((a, b) => Math.abs(b - avg) < Math.abs(a - avg) ? b : a);
