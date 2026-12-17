@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612170740"></script>
+<script src="core.js?v=2612170900"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -560,7 +560,7 @@ function hkAsk(T, yes) {
 }
 
 /* 예상 시간 맞히기 (국어·수학 문제집만): ▶ 시작 누르면 '몇 분 걸릴 것 같아?' — 내 속도 알기 = 계획 짜기의 기초 */
-const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'dj3'];   /* 국어·수학 문제집만 (2026-12-17) */
+const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'dj3', 'note'];   /* 국어·수학 문제집 + 단꿈노트 (2026-12-17) */
 function estAsk(id, go) {
   const past = timeStats(Sync.state)[id] || [], avg = past.length >= 3 ? Math.round(past.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, past.length)) : (DUR[id] || 20);
   const opts = [10, 15, 20, 25, 30, 40], near = opts.reduce((a, b) => Math.abs(b - avg) < Math.abs(a - avg) ? b : a);

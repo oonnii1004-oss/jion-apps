@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612170740"></script>
+<script src="core.js?v=2612170900"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -178,7 +178,7 @@ function pProg(s, comp, T) {
       if (a.length < 4) return; const avg = a.reduce((p, q) => p + q, 0) / a.length; if (m <= avg * 0.6 && avg - m >= 8) fast.push(`${fmtMD(k)} ${esc((ITEMS[id] || {}).name || id)} ${m}분 (평소 ${Math.round(avg)}분)`); }); }
     h += `<div class="card"><div class="h2">⚡ 평소보다 눈에 띄게 빨리 끝난 칸</div><div class="note">빨리 끝내려고 대충 했는지, 이 칸만 가끔 확인해 주세요. (최근 7일 · 평소의 60% 이하)</div>${fast.length ? fast.map(x => `<div class="row"><div>${x}</div></div>`).join('') : '<div class="note">없어요 👍</div>'}</div>`; }
   h += `<div class="card"><div class="h2">⏰ 늦게 시작 · 이번 주 ${lateL.length}번</div><div class="note">시간이 됐는데 ▶ 시작을 늦게 누른 칸이에요 (예정보다 3분 넘게). 줄어들면 습관이 잡히는 중이에요.</div>${lateL.length ? lateL.map(x => `<div class="row"><div>${x}</div></div>`).join('') : '<div class="note">이번 주엔 없어요 👍</div>'}</div>`;
-  h += `<div class="card"><div class="h2">⏱ 예상 vs 실제 (국어·수학 문제집)</div><div class="note">지오가 시작 전에 고른 예상 시간과 실제로 걸린 시간이에요. 늦게 시작한 칸은 평균에서 뺐어요. 6월 '한 주 계획 짜기'의 기초 기록이에요.</div>${estH}</div>`;
+  h += `<div class="card"><div class="h2">⏱ 예상 vs 실제 (국어·수학 문제집·단꿈노트)</div><div class="note">지오가 시작 전에 고른 예상 시간과 실제로 걸린 시간이에요. 늦게 시작한 칸은 평균에서 뺐어요. 6월 '한 주 계획 짜기'의 기초 기록이에요.</div>${estH}</div>`;
   const cheers = Object.entries((s.cfg || {}).cheer || {}).filter(([k]) => k >= T).sort();
   h += `<div class="card"><div class="h2">💌 오늘의 엄마 응원</div><div class="note">평소엔 미리 쌓아 둔 응원이 하루 하나씩 떠요. 직접 쓰고 싶은 날은 학습 전에 여기 남기면 그날은 이 글이 대신 떠요. 지오에게 알림은 가지 않아요.</div>
   <div class="note" style="margin-top:6px">오늘 지오 화면: “${esc(cheerOf(s, T).text)}”</div>
