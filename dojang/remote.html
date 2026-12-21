@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612211640"></script>
+<script src="core.js?v=2612211650"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -126,8 +126,11 @@ function pWish(s, comp, T) {
     <select id="rs_${w.id}" class="b">${Object.entries(REDO_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
     <button class="b red" data-redo="${w.id}">다시 써 줘</button></div>
     <textarea id="rm_${w.id}" style="min-height:60px;margin-top:8px" maxlength="120" placeholder="지니가 전할 말을 직접 쓸 수도 있어요 (비워 두면 위에서 고른 말)"></textarea></div>`).join('') : `<div class="card note">기다리는 소원이 없어요.</div>`;
-  h += `<div class="card"><div class="h2">🎁 선물 목록 (지오에겐 예시 3개만 보여요)</div><div class="note">한 줄에 하나씩. 저장하면 다음 정거장부터 바뀌어요.</div>
-    ${[['mini', '🍬 5칸 미니 선물'], ['date', '🎁 10칸 엄마랑 데이트'], ['big', '🌟 15칸 큰 소원 예시']].map(([k, l]) => `<div style="margin-top:10px"><b>${l}</b><textarea id="gf_${k}" style="min-height:96px;margin-top:4px">${esc(giftList(s, k).join('\n'))}</textarea><button class="b ink" data-gf="${k}" style="width:100%">저장</button></div>`).join('')}</div>`;
+  h += `<div class="card"><div class="h2">🎁 선물 목록</div><div class="note">한 줄에 하나씩. 저장하면 다음 정거장부터 바뀌어요.</div>
+    <div style="margin-top:10px"><b>🍬 5칸 미니 선물</b><div class="note">✅ 체크한 것만 지오 태블릿에 보여요. 지오가 그중에서 골라요.</div>
+      ${giftList(s, 'mini').map((x, i) => { const on = giftShown(s, 'mini').includes(x); return `<div class="row"><label class="chk" style="flex:1"><input type="checkbox" data-gon="${i}" ${on ? 'checked' : ''}> ${esc(x)}</label><button class="b" data-gdel="${i}">빼기</button></div>`; }).join('')}
+      <div class="row"><input id="gadd" maxlength="30" placeholder="새 미니 선물 (예: 🍦 아이스크림 1개)" style="flex:1"><button class="b ink" id="gaddb">추가</button></div></div>
+    ${[['date', '🎁 10칸 엄마랑 데이트'], ['big', '🌟 15칸 큰 소원 예시']].map(([k, l]) => `<div style="margin-top:10px"><b>${l}</b><textarea id="gf_${k}" style="min-height:96px;margin-top:4px">${esc(giftList(s, k).join('\n'))}</textarea><button class="b ink" data-gf="${k}" style="width:100%">저장</button></div>`).join('')}</div>`;
   const owe = list.filter(w => w.st === 'ok' && w.kind && w.kind !== 'goal' && !w.given);
   if (owe.length) h = `<div class="card" style="border-color:#E0A03F;background:#FFF7E8"><div class="h2">🎁 아직 안 준 선물 ${owe.length}개</div>${owe.map(w => `<div class="row"><div>“${esc(w.text)}”<div class="note">${KIND_L[w.kind] || ''} · 승인 ${hm(w.okAt)}</div></div><button class="b ink" data-gv="${w.id}">줬어요</button></div>`).join('')}</div>` + h;
   const past = list.filter(w => w.st !== 'pending');
@@ -135,6 +138,10 @@ function pWish(s, comp, T) {
   $('#page').innerHTML = h;
   $('#page').querySelectorAll('[data-bn]').forEach(b => b.onclick = () => { const v = Math.max(1, bonusEvery(Sync.state) + Number(b.dataset.bn)); Sync.set('cfg/bonusEvery', v); toast(`완결 증서 ${v}장마다 보너스`); });
   $('#page').querySelectorAll('[data-gf]').forEach(b => b.onclick = () => { const k = b.dataset.gf, a = $('#gf_' + k).value.split('\n').map(x => x.trim()).filter(Boolean); if (!a.length) { toast('한 개 이상 적어 주세요'); return; } Sync.set(`cfg/gifts/${k}`, a); toast('선물 목록을 저장했어요'); });
+  { const L = () => giftList(Sync.state, 'mini').slice(), ON = () => { const o = ((Sync.state.cfg || {}).giftsOn || {}).mini; return Array.isArray(o) ? o.slice() : L(); };
+    $('#page').querySelectorAll('[data-gon]').forEach(c => c.onchange = () => { const x = L()[Number(c.dataset.gon)]; let o = ON().filter(y => L().includes(y)); o = c.checked ? [...new Set([...o, x])] : o.filter(y => y !== x); if (!o.length) { c.checked = true; toast('하나는 보여야 해요'); return; } Sync.set('cfg/giftsOn/mini', o); toast(c.checked ? '지오에게 보여요' : '지오에게 안 보여요'); });
+    $('#page').querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => { const a = L(), x = a[Number(b.dataset.gdel)]; if (a.length <= 1) { toast('하나는 남겨 주세요'); return; } Sync.set('cfg/gifts/mini', a.filter(y => y !== x)); Sync.set('cfg/giftsOn/mini', ON().filter(y => y !== x && a.includes(y))); toast('뺐어요'); });
+    const ab = $('#gaddb'); if (ab) ab.onclick = () => { const v = $('#gadd').value.trim(); if (!v) return; const a = L(); if (a.includes(v)) { toast('이미 있어요'); return; } Sync.set('cfg/gifts/mini', [...a, v]); Sync.set('cfg/giftsOn/mini', [...ON().filter(y => a.includes(y)), v]); toast('추가했어요 · 지오에게 보여요'); }; }
   $('#page').querySelectorAll('[data-gv]').forEach(b => b.onclick = () => { Sync.set(`wish/${b.dataset.gv}/given`, Date.now()); toast('줬어요로 표시했어요'); });
   $('#page').querySelectorAll('[data-given]').forEach(b => b.onclick = () => { Sync.set(`wish/${b.dataset.given}/given`, Date.now()); toast('큰 소원 들어줌으로 표시했어요'); });
   $('#page').querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; Sync.set(`wish/${id}`, Object.assign({}, Sync.state.wish[id], { st: 'ok', okAt: Date.now(), seen: false })); toast('승인했어요. 지니가 알려줄 거예요'); });

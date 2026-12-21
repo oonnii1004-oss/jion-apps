@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211640"></script>
+<script src="core.js?v=2612211650"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -947,7 +947,7 @@ function pWish(s, comp, rw, T) {
 let genieShown = false, goalAsked = false;
 /* 큰 소원 가는 길 깜짝 정거장 (5칸 미니 선물 · 10칸 엄마랑 데이트) */
 function stationPop(s, g, n) {
-  const kind = GOAL_STOPS[n], ex = n === 5 ? giftList(s, kind) : giftPick(s, kind, g.id + n);   /* 5칸은 작은 선물 — 목록에서만 고름 (2026-12-21) */
+  const kind = GOAL_STOPS[n], ex = n === 5 ? giftShown(s, kind) : giftPick(s, kind, g.id + n);   /* 5칸은 작은 선물 — 목록에서만 고름 (2026-12-21) */
   const msg = n === 5 ? '우와, 소원에 점점 가까워지고 있어! 일주일을 다 채우다니 너무 멋진걸? 미니 선물을 줘야겠어 🍬' : '벌써 10칸이야! 이건 엄마랑 데이트감이지? 깜짝 선물 🎁';
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"${msg}"</p><p style="color:var(--soft);margin:0 0 8px">${n === 5 ? '이 중에서 하나 골라 줘! 작은 깜짝 선물이야 ^^' : `${ex.map(esc).join(', ')} 같은 걸 고를 수 있어! 지니한테 원하는 걸 알려줘 ^^`}</p>
