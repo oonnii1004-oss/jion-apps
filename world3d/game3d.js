@@ -383,7 +383,7 @@ function init() {
   { const PX = MEADOW ? S.px3d : (S.rpx || {})[REGION]; if (PX) P_.pos.set(PX[0], PX[1], PX[2]); }
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   if (MEADOW && !S.fixStack) { S.fixStack = 1; let n = 0; Object.keys(S.vox3d || {}).sort((p, q) => +q.split(',')[1] - +p.split(',')[1]).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (FENCEY.has(get(x, y, z)) && FENCEY.has(get(x, y - 1, z))) { setBlock(x, y, z, B.air); n++; } }); if (n) { g.give('fence', n); g.save(); setTimeout(() => g.toast(`위로 쌓인 울타리 ${n}개를 가방에 돌려놨어요`), 1500); } }
-  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); if (!goneK('bakery')) initBakery(); initJenny(); drawSnowmen(); if (!goneK('mart')) initMart(); initFashion(); if (EXT && !goneK('playground')) initPlayground(); initLeo(); goneSigns(); dragonInit(); initFreeButterflies(); jarNotice(); } else regionInit();
+  if (MEADOW) { initAnimals(); initCrops(); initVillage(); initBuild(); if (!goneK('bakery')) initBakery(); initJenny(); drawSnowmen(); if (!goneK('mart')) initMart(); initFashion(); if (EXT && !goneK('playground')) initPlayground(); initNB(); goneSigns(); dragonInit(); initFreeButterflies(); jarNotice(); } else regionInit();
   initEnv(); initStation(); initCoats(); initSnowBtn(); testBanner();
   if (S.arrive) { const ar = regionOf(S.arrive); delete S.arrive; g.save(); setTimeout(() => { g.toast(`🚉 ${ar.icon} ${ar.ko}에 도착했어요!`); dogSay(MEADOW ? '집에 왔다! 🏡' : `${ar.ko}다! 신기한 게 가득해 ✨`); }, 1200); }
   // ⛏ 동굴 입구 표지판 + 보물상자 채우기 (처음 한 번)
@@ -405,7 +405,7 @@ function init() {
   setInterval(() => { chips(); checkBonus(); }, 500);
   $('#loading').style.display = 'none';
   locked = overLimit();
-  if (MEADOW && jen() && !jen().wel2) jenWelcome(() => recheck()); else if (MEADOW && kidsOpen() && !kidsS().wel) kidsWelcome(() => recheck()); else if (MEADOW && S.leo && S.leo.arrive) leoWelcome(() => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
+  if (MEADOW && jen() && !jen().wel2) jenWelcome(() => recheck()); else if (MEADOW && kidsOpen() && !kidsS().wel) kidsWelcome(() => recheck()); else if (MEADOW && nbArriving()) nbWelcome(nbArriving(), () => recheck()); else gateCheck();   // 🌻 새 친구 이사 소식은 게임을 열자마자 선물로
   if (!S.seen.hello && worldOpen()) { S.seen.hello = 1; setTimeout(() => dogSay('안녕! 나무를 눌러 영어 미션을 해 보자!'), 1500); }
   renderer.setAnimationLoop(loop);
 }
@@ -680,7 +680,7 @@ function action(sx, sy, hold) {
   if (!MEADOW && hitLuna()) { if (Math.hypot(P_.pos.x - lunaG.position.x, P_.pos.z - lunaG.position.z) > 6) return say('루나에게 가까이 가자!'); return lunaMenu(); }
   if (hitTrain()) { if (P_.pos.distanceTo(new THREE.Vector3(20, BASE + 1, 93)) > 9) return say('기차역으로 가까이 가자!'); return worldMap(); }
   const dsp = hitDisplay(); if (dsp) { const ben = villagers.find(v => v.v.id === 'ben'); if (P_.pos.distanceTo(new THREE.Vector3(53, BASE + 1, 14)) > 7) return say('빵집 안으로 들어가자!'); return orderItem(ben, VSHOP.ben.find(s_ => s_.k === dsp)); }
-  const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : vl.v.id === 'leo' ? talkLeo(vl) : talkVillager(vl); }
+  const vl = hitVillager(); if (vl) { if (vl.b.pos.distanceTo(P_.pos) > 6) return say('조금 더 가까이 가자!'); return vl.v.id === 'jenny' ? talkJenny(vl) : NBF[vl.v.id] ? talkNB(vl.v.id, vl) : talkVillager(vl); }
   const an = holdBlock ? null : hitAnimal(); if (an) return tapAnimal(an);
   const held = holding();
   pickWater = held === 'bucket'; pickPlace = !!(held && B[held]); const h = pick(); pickWater = pickPlace = false; window.__lastAct = { h: h && [h.x, h.y, h.z, h.id, h.n.join(''), +h.dist.toFixed(1)], held, mode };
@@ -702,7 +702,12 @@ function action(sx, sy, hold) {
   if (h.dist > 6.5) return say('조금 더 가까이 가자!');
   if (h.id === B.pot) return potMenu(h);
   if ((h.id === B.gate || h.id === B.gateo) && !hold) return toggleGate(h);
-  if (DOORS.has(h.id) && !hold) return toggleDoor(h);
+  if (DOORS.has(h.id) && !hold) {
+    if (MEADOW && JF.mode === 'visit' && JF.vk === 'home' && jenA && jenA.b.pos.distanceTo(new THREE.Vector3(h.x + .5, h.y, h.z + .5)) < 3.5) return jfVisitTap();   // 🚪 제니가 문 밖에서 똑똑
+    if (MEADOW) { const kn = NB_IDS.find(id => NBF[id].st && NBF[id].st.mode === 'knock' && NBF[id].A.b.pos.distanceTo(new THREE.Vector3(h.x + .5, h.y, h.z + .5)) < 3.5); if (kn) return nbKnockAnswer(kn); }
+    if (MEADOW && friendDoorTap(h)) return;
+    return toggleDoor(h);
+  }
   if (h.id === B.chest && !hold) return chestMenu(h);
   if (h.id === B.bed && !hold) return useBed(h);
   if (FURNID.has(h.id) && !hold) return furnTap(h);
@@ -1518,7 +1523,7 @@ const reqSentence = (r, f) => VREQ.frames[f == null ? r.f : f].replace('{X}', re
 function tickVillagers(dt) {
   for (const a of villagers) {
     if (a.v.id === 'jenny') { tickJenny(a, dt); continue; }
-    if (a.v.id === 'leo') { tickLeo(a, dt); continue; }
+    if (NBF[a.v.id]) { tickNB(a, dt); continue; }
     const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
     if (dp < 3.5 || g.paused) { a.b.vel.x = a.b.vel.z = 0; if (dp < 3.5) a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
     else {
@@ -2249,7 +2254,7 @@ function castFx(text) {
 const SPX = { float: 0, fall: 0, frog: 0, big: 0, bigS: 1, ghost: 0, freeze: 0, dance: 0, way: 0, wayT: 0, flyB: 0, rain: 0 };
 let spxBflies = [], spxRainbow = null, spxGhostOn = false;
 function spxNear(r) { const out = []; villagers.forEach(a => { if (a.m.visible && a.b.pos.distanceTo(P_.pos) < r) out.push(a.m); }); animals.forEach(a => { if (a.b.pos.distanceTo(P_.pos) < r) out.push(a.m); }); if (typeof students !== 'undefined' && !MEADOW) students.forEach(s => { if (s.m.visible && s.m.position.distanceTo(P_.pos) < r) out.push(s.m); }); return out; }
-function spxFriendSay(t) { if (leoA && leoA.m.visible && leoA.b.pos.distanceTo(P_.pos) < 10) { leoSay(t); leoTalk(t); return; } if (MEADOW && jenA && jenA.m.visible && jenA.b.pos.distanceTo(P_.pos) < 10) { jenBubble(t); jspeak(t); } }
+function spxFriendSay(t) { for (const id of NB_IDS) { const A = NBF[id].A; if (A && A.m.visible && A.b.pos.distanceTo(P_.pos) < 10) { nbSay(id, t); nbTalk(id, t); return; } } if (MEADOW && jenA && jenA.m.visible && jenA.b.pos.distanceTo(P_.pos) < 10) { jenBubble(t); jspeak(t); } }
 function spxWayTarget() {
   if (MEADOW && S.guide) return [S.guide.x, S.guide.z, S.guide.name];
   if (MEADOW && S.home3d) return [S.home3d[0], S.home3d[2], '🏠 지오 집'];
@@ -3623,6 +3628,7 @@ const PROT_M = [
   { k: 'mia', ko: 'Mia 미용실', b: [28, 38, 16, 25], y: [BASE, BASE + 5], rule: 'goneMia', gone: '🚚 Mia 미용실은 이사 갔어요', c: [33, 20.5] },
   { k: 'playKids', ko: '키즈카페', b: [63, 79, 136, 146], y: [BASE, BASE + 7] },
   { k: 'playLeo', ko: '레오네 집·축구장', b: [58, 82, 148, 167], y: [BASE, BASE + 6] },
+  { k: 'playSop', ko: '소피네 집·그림 정원', b: [36, 56, 141, 165], y: [BASE, BASE + 6] },
   { k: 'playground', ko: '놀이터', b: [40, 56, 124, 138], y: [BASE, BASE + 2], rule: 'gonePlay', gone: '🚧 놀이터는 수리 중이에요', c: [48.5, 131] }
 ];
 const PROT_R = { magic: [
@@ -3633,7 +3639,7 @@ const PROT_R = { magic: [
   { k: 'chest', ko: '마법 상자', b: [66, 66, 50, 50], y: [BASE + 1, BASE + 1] },
   { k: 'station', ko: '마법역', b: [1, 30, 91, 96], y: [BASE, BASE + 5] }, ...magicPlusProt()] };
 const isGone = p => !!(p.rule && R()[p.rule]);
-const protList = () => (MEADOW ? PROT_M.filter(p => (!p.k.startsWith('play') || EXT) && (p.k !== 'playKids' || kidsOpen()) && (p.k !== 'playLeo' || leoHere())) : (PROT_R[REGION] || []));
+const protList = () => (MEADOW ? PROT_M.filter(p => (!p.k.startsWith('play') || EXT) && (p.k !== 'playKids' || kidsOpen()) && (p.k !== 'playLeo' || leoHere()) && (p.k !== 'playSop' || nbHere('sop'))) : (PROT_R[REGION] || []));
 function protAt(x, y, z) { for (const p of protList()) { if (isGone(p)) continue; const [x0, x1, z0, z1] = p.b; if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && y >= p.y[0] && y <= p.y[1]) return p; } return null; }
 function clearGone() {   // 이사 간 건물 자리는 빈 풀밭으로 (지오가 쓸 수 있어요)
   protList().filter(isGone).forEach(p => { const [x0, x1, z0, z1] = p.b; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { for (let y = BASE + 1; y < SY; y++) setRaw(x, y, z, 0); setRaw(x, BASE, z, B.grass); } });
@@ -3661,127 +3667,300 @@ function genExt() {
   [[55, 117], [61, 117], [55, 121], [61, 121]].forEach(([x, z]) => { setRaw(x, BASE + 1, z, B.log); setRaw(x, BASE + 2, z, B.torch); });
   genPlayground();
   if (kidsOpen()) genKids();
-  leoArrive(); if (leoHere()) genLeo();
+  nbArrive(); genNB();
 }
 Object.assign(DLG, {"Hi! I'm Leo. I just moved here. I love soccer!": [["Hi! I'm Leo.", "안녕! 나는 레오야."], ["I just moved here.", "나 막 여기로 이사 왔어."], ["I love soccer!", "나는 축구를 정말 좋아해!"]], "Nice to meet you too! Do you like soccer?": [["Nice to meet you too!", "나도 만나서 반가워!"], ["Do you like", "너 좋아해?"], ["soccer?", "축구"]], "Hi, Jio! What do you want to do?": [["Hi, Jio!", "안녕, 지오!"], ["What", "무엇을"], ["do you want to do?", "하고 싶어?"]], "Hi, Jio! Do you want to play soccer?": [["Hi, Jio!", "안녕, 지오!"], ["Do you want to play", "놀고 싶어?"], ["soccer?", "축구하면서"]], "Hi, Jio! Thanks for inviting me!": [["Hi, Jio!", "안녕, 지오!"], ["Thanks", "고마워"], ["for inviting me!", "나를 초대해 줘서!"]], "Hi, Jio! Let's play!": [["Hi, Jio!", "안녕, 지오!"], ["Let's play!", "같이 놀자!"]], "I have to go home now. See you!": [["I have to go home", "나 집에 가야 해"], ["now.", "이제"], ["See you!", "또 만나!"]], "Yes! Penalty kicks!": [["Yes!", "좋아!"], ["Penalty kicks!", "승부차기!"]], "Okay! Let's go!": [["Okay!", "좋아!"], ["Let's go!", "가자!"]], "Bye, Jio! See you later!": [["Bye, Jio!", "안녕, 지오!"], ["See you later!", "나중에 또 봐!"]], "You win, Jio! Good game!": [["You win, Jio!", "네가 이겼어, 지오!"], ["Good game!", "잘했어, 좋은 경기였어!"]], "I win! Good game, Jio!": [["I win!", "내가 이겼다!"], ["Good game, Jio!", "좋은 경기였어, 지오!"]], "It's a tie! Good game!": [["It's a tie!", "비겼어!"], ["Good game!", "좋은 경기였어!"]], "I'm playing soccer!": [["I'm playing", "나는 놀고 있어"], ["soccer!", "축구하면서"]], "I'm going home now.": [["I'm going home", "나 집에 가고 있어"], ["now.", "이제"]], "Let's play soccer!": [["Let's play", "같이 하자"], ["soccer!", "축구"]], "Here, have an apple!": [["Here,", "자,"], ["have an apple!", "사과 먹어!"]], "Sorry, I have no more apples.": [["Sorry,", "미안해,"], ["I have no more", "나 더 없어"], ["apples.", "사과가"]], "Let's kick the ball!": [["Let's kick", "같이 차자"], ["the ball!", "공을"]], "Good night, Jio!": [["Good night, Jio!", "잘 자, 지오!"]]});   // ⚽ 레오 대화 직독직해
-// ───────── ⚽ 레오: 축구를 좋아하는 새 친구 (키즈카페가 열린 다음 접속에 이사 와요) · 집 앞 축구장 ─────────
-const LV = { id: 'leo', name: 'Leo', ko: '친구 레오', voice: 'leo_', x: 69.5, z: 154.5, box: [62, 78, 150.5, 158.5] }, LDOOR = [69.5, 160.3], LSPOT = [75.5, 154.5], LGOAL = 80;
-const leoHere = () => EXT && (g.TEST || !!(S.leo && S.leo.d));
-const leoTalk = t => g.speak(t, false, 'leo_');
-let leoA = null, leoBall = null, leoBub = null, leoSayT = 0, LPK = null;
-const LF = { mode: 'home', greetD: '', comeT: 0, folT: 0 };
-function leoArrive() { if (!g.TEST && !S.leo && EXT && S.kids && S.kids.wel && kidsOpen()) { S.leo = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); } }
-function genLeo() {
-  const Y = BASE + 1;
-  for (let x = 58; x <= 82; x++) for (let z = 148; z <= 167; z++) { for (let y = Y; y < Y + 12; y++) setRaw(x, y, z, 0); setRaw(x, BASE, z, B.grass); }
-  // ⚽ 축구장 (동서로 길게) · 흰 선 · 양쪽 골대
-  for (let x = 60; x <= 80; x++) for (let z = 149; z <= 159; z++) { const line = x === 60 || x === 80 || z === 149 || z === 159 || x === 70 || (Math.hypot(x - 70, z - 154) > 2.2 && Math.hypot(x - 70, z - 154) < 3.1); setRaw(x, BASE, z, line ? B.wool : ((x >> 1) % 2 ? B.grass : B.moss || B.grass)); }
-  [60, 80].forEach(gx => { [152, 156].forEach(z => { setRaw(gx, Y, z, B.wool); setRaw(gx, Y + 1, z, B.wool); }); for (let z = 152; z <= 156; z++) setRaw(gx, Y + 2, z, B.wool); });
-  // 🏠 레오네 집 (파란 벽 · 주황 지붕 · 문은 축구장 쪽)
-  for (let x = 64; x <= 74; x++) for (let z = 161; z <= 166; z++) {
-    setRaw(x, BASE, z, B.wood); const edge = x === 64 || x === 74 || z === 161 || z === 166;
-    if (edge) for (let y = 0; y < 4; y++) { const win = y >= 1 && y <= 2 && (z === 161 && (x === 66 || x === 72) || (x === 64 || x === 74) && z === 163); setRaw(x, Y + y, z, win ? B.glass : y === 3 ? B.wool : B.wool_b); }
-    setRaw(x, Y + 4, z, B.wool_r);
+// ───────── 🧭 친구 길찾기: 벽은 돌아가고 · 문은 열고 지나가서 닫고 · 지오 눈앞에서는 순간이동 안 해요 ─────────
+const navSolid = id => solid(id) && !DOORS.has(id);
+const navStand = (x, y, z) => { const b = get(x, y - 1, z), f = get(x, y, z); return solid(b) && !fenceHi(b) && !DOORS.has(b) && !navSolid(f) && !isWater(f) && !navSolid(get(x, y + 1, z)); };
+function navFloorY(x, z, y0) { for (let d = 0; d <= 4; d++) { if (navStand(x, y0 - d, z)) return y0 - d; if (d && navStand(x, y0 + d, z)) return y0 + d; } return null; }
+function navPath(sx, sy, sz, tx, tz, max = 4500) {
+  const K = (x, y, z) => (x * 128 + y) * 512 + z, came = new Map(), gS = new Map(), heap = [];
+  const h = (x, z) => Math.abs(x - tx) + Math.abs(z - tz);
+  const push = n => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].f <= heap[i].f) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < heap.length && heap[a].f < heap[m].f) m = a; if (b < heap.length && heap[b].f < heap[m].f) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
+  const k0 = K(sx, sy, sz); gS.set(k0, 0); push({ x: sx, y: sy, z: sz, f: h(sx, sz), k: k0 });
+  let best = { k: k0, h: h(sx, sz), x: sx, y: sy, z: sz }, n = 0;
+  while (heap.length && n++ < max) {
+    const c = pop(), gc = gS.get(c.k);
+    const hc = h(c.x, c.z); if (hc < best.h) best = { k: c.k, h: hc, x: c.x, y: c.y, z: c.z };
+    if (hc <= 1) { best = { k: c.k, h: hc, x: c.x, y: c.y, z: c.z }; break; }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = c.x + dx, nz = c.z + dz; let ny = null;
+      if (navStand(nx, c.y, nz)) ny = c.y;
+      else if (navStand(nx, c.y + 1, nz) && !navSolid(get(c.x, c.y + 2, c.z))) ny = c.y + 1;
+      else if (!navSolid(get(nx, c.y, nz)) && !navSolid(get(nx, c.y + 1, nz))) { for (let d = 1; d <= 3; d++) if (navStand(nx, c.y - d, nz)) { ny = c.y - d; break; } }
+      if (ny === null) continue;
+      const nk = K(nx, ny, nz), ng = gc + 1 + (DOORS.has(get(nx, ny, nz)) ? .6 : 0) + (ny > c.y ? .4 : 0);
+      if (gS.has(nk) && gS.get(nk) <= ng) continue;
+      gS.set(nk, ng); came.set(nk, c); push({ x: nx, y: ny, z: nz, f: ng + h(nx, nz) * 1.2, k: nk });
+    }
   }
-  for (let x = 63; x <= 75; x++) { setRaw(x, Y + 4, 160, B.wool_r); setRaw(x, Y + 4, 167, B.wool_r); }
-  setRaw(69, Y, 161, B.door); setRaw(69, Y + 1, 161, B.doort); setRaw(68, Y + 2, 160, B.torch); setRaw(70, Y + 2, 160, B.torch);
+  const out = []; let k = best.k, cur = best; while (k !== k0) { out.push({ x: cur.x, y: cur.y, z: cur.z }); const p = came.get(k); if (!p) break; cur = p; k = p.k; }
+  out.reverse(); out.done = best.h <= 1; return out;
 }
-function makeLeo() {
-  const root = new THREE.Group(), skin = lam(0xE9C19A), hair = lam(0x3B2616), shirt = lam(0x2F7BE8);
-  const face = faceTexture(P => { P('#E9C19A', 0, 0, 16, 16); P('#3B2616', 0, 0, 16, 3); P('#3B2616', 0, 3, 2, 2); P('#3B2616', 14, 3, 2, 2); P('#fff', 3, 7, 3, 3); P('#2B1B10', 4, 8, 2, 2); P('#fff', 10, 7, 3, 3); P('#2B1B10', 10, 8, 2, 2); P('#C0645A', 6, 12, 4, 1); P('#E89A80', 2, 11, 2, 1); P('#E89A80', 12, 11, 2, 1); });
+function navHidden(p) {   // 지오 화면에 안 보이는 곳인가요?
+  const d = p.distanceTo(P_.pos); if (d > 24) return true;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); const v = p.clone().sub(camera.position); return v.normalize().dot(dir) < .35;
+}
+function navDoor(x, y, z, open) { const id = get(x, y, z); if (!(id === B.door || id === B.dooro)) return false; setRaw(x, y, z, open ? B.dooro : B.door); if (DOORS.has(get(x, y + 1, z))) setRaw(x, y + 1, z, open ? B.doorot : B.doort); dirty(x, z); relightAt(x, z); return true; }
+function navTo(a, tx, tz, sp, dt) {   // 남은 거리를 돌려줘요
+  const N = a.nav || (a.nav = { path: null, i: 0, tg: null, re: 0, chk: 0, lp: a.b.pos.clone(), stuck: 0, doors: [] });
+  const p = a.b.pos, dT = Math.hypot(tx - p.x, tz - p.z);
+  N.doors = N.doors.filter(d => { d.t += dt; if (d.t > .8 && Math.hypot(p.x - d.x - .5, p.z - d.z - .5) > 1.6 && Math.hypot(P_.pos.x - d.x - .5, P_.pos.z - d.z - .5) > 1.2) { if (get(d.x, d.y, d.z) === B.dooro) navDoor(d.x, d.y, d.z, false); return false; } return true; });
+  if (dT < .45) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); navLegs(a, false); return dT; }
+  N.re -= dt;
+  if (!N.path || N.re <= 0 || !N.tg || Math.hypot(N.tg[0] - tx, N.tg[1] - tz) > 2) {
+    const sx = Math.floor(p.x), sz = Math.floor(p.z), sy = navFloorY(sx, sz, Math.floor(p.y + .05));
+    N.path = sy === null ? [] : navPath(sx, sy, sz, Math.floor(tx), Math.floor(tz)); N.i = 0; N.tg = [tx, tz]; N.re = 3;
+  }
+  let wx = tx, wz = tz, wy = null;
+  if (N.path.length) {
+    while (N.i < N.path.length && Math.hypot(N.path[N.i].x + .5 - p.x, N.path[N.i].z + .5 - p.z) < .4) N.i++;
+    if (N.i < N.path.length) { const w = N.path[N.i]; wx = w.x + .5; wz = w.z + .5; wy = w.y;
+      for (const q of [w, N.path[N.i + 1]]) if (q && get(q.x, q.y, q.z) === B.door && navDoor(q.x, q.y, q.z, true)) { N.doors.push({ x: q.x, y: q.y, z: q.z, t: 0 }); sfx('pop'); } }
+    else if (!N.path.done) N.re = 0;
+  }
+  const dx = wx - p.x, dz = wz - p.z, d = Math.hypot(dx, dz);
+  if (d > .05) { a.b.vel.x = dx / d * sp; a.b.vel.z = dz / d * sp; a.m.rotation.y = Math.atan2(dx, dz); }
+  if (a.b.ground && ((wy !== null && wy > Math.floor(p.y + .05)) || a.b.hitWall)) a.b.vel.y = 7;
+  moveBody(a.b, dt); if (p.y < -5 || collides(p, a.b.w, a.b.h)) p.y += 1;
+  if ((N.chk += dt) > 1.2) { const mv = p.distanceTo(N.lp); N.chk = 0; N.lp.copy(p);
+    if (mv < .3) { N.stuck++; N.re = 0; if (N.stuck >= 3 && navHidden(p) && N.path.length) { const w = N.path[Math.min(N.path.length - 1, N.i + 2)]; p.set(w.x + .5, w.y + .01, w.z + .5); N.stuck = 0; } }
+    else N.stuck = 0; }
+  a.m.position.copy(p); navLegs(a, true); return dT;
+}
+function navLegs(a, mv) { const t = performance.now() / 160; (a.m.userData.legs || []).forEach((l, i) => l.rotation.x = mv ? Math.sin(t + i * Math.PI) * .6 : 0); }
+function navSpawnNear(r = 20) {   // 지오 화면 밖, 걸어올 수 있는 곳
+  for (let k = 0; k < 24; k++) { const ang = Math.random() * Math.PI * 2, x = Math.floor(P_.pos.x + Math.sin(ang) * r), z = Math.floor(P_.pos.z + Math.cos(ang) * r), y = navFloorY(x, z, groundY(x, z) + 1);
+    if (y === null) continue; const v = new THREE.Vector3(x + .5, y + .01, z + .5); if (navHidden(v)) return v; }
+  return null;
+}
+// 🏠 지오가 집 안에 있나요? (머리 위에 지붕이 있고 근처에 문이 있으면) → 문 밖에서 똑똑
+function jioDoorOut() {
+  const px = Math.floor(P_.pos.x), py = Math.floor(P_.pos.y + .05), pz = Math.floor(P_.pos.z);
+  let roof = false; for (let y = py + 2; y < py + 8; y++) if (solid(get(px, y, pz))) { roof = true; break; } if (!roof) return null;
+  let best = null;
+  for (let x = px - 10; x <= px + 10; x++) for (let z = pz - 10; z <= pz + 10; z++) for (let y = py - 1; y <= py + 1; y++) {
+    const id = get(x, y, z); if (!(id === B.door || id === B.dooro)) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ox = x + dx, oz = z + dz, sx = x + dx * 3, sz = z + dz * 3; let sky = true; for (let yy = y + 2; yy < y + 9; yy++) if (solid(get(sx, yy, sz))) { sky = false; break; }
+      if (!sky || navSolid(get(ox, y, oz))) continue; const d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { d, door: [x, y, z], out: [ox + dx * 1 + .5, oz + dz * 1 + .5] }; }
+  }
+  return best;
+}
+// ───────── 🏡 이웃 친구들 (레오 ⚽ · 소피 🎨): 자기 집에서 놀고 · 초대받으면 문 앞에서 똑똑 · 바이 하면 문으로 집에 가요 ─────────
+const NBF = {
+  leo: { id: 'leo', key: 'leo', name: 'Leo', ic: '🧒', ko: '친구 레오', voice: 'leo_', door: [69, 161], out: [69.5, 159.4], inn: [69.5, 163.5], area: [62, 78, 150.5, 158.5], house: [64, 74, 161, 166],
+    hobbyKo: '축구', first: "Hi! I'm Leo. I just moved here. I love soccer!", firstR: 'Nice to meet you too! Do you like soccer?', doing: "I'm playing soccer!", play: "Let's play soccer!", play2: "Let's kick the ball!", treat: ['apple', 'Here, have an apple!', 'Sorry, I have no more apples.'] },
+  sop: { id: 'sop', key: 'sop', name: 'Sophie', ic: '👩‍🎨', ko: '친구 소피', voice: 'sop_', door: [45, 157], out: [45.5, 155.4], inn: [45.5, 159.5], area: [39, 53, 145.5, 153.5], house: [40, 50, 157, 162],
+    hobbyKo: '그림', first: "Hi! I'm Sophie. I just moved here. I love painting!", firstR: 'Nice to meet you too! Do you like painting?', doing: "I'm painting a picture!", play: "Let's paint together!", play2: "Let's draw something fun!", treat: ['melon_juice', 'Here, have some juice!', 'Sorry, I have no more juice.'] },
+};
+const NB_IDS = ['leo', 'sop'];
+const nbS = id => S[NBF[id].key];
+const nbHere = id => EXT && (g.TEST || !!(nbS(id) && nbS(id).d));
+const leoHere = () => nbHere('leo');
+const nbTalk = (id, t) => g.speak(t.replace(/ [^\x00-\x7F]+$/, ''), false, NBF[id].voice);
+const leoTalk = t => nbTalk('leo', t);
+let leoA = null, leoBall = null, LPK = null, sopA = null, sopCanvas = null;
+function nbArrive() {
+  if (g.TEST || !EXT) return;
+  if (!S.leo && S.kids && S.kids.wel && kidsOpen()) { S.leo = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); return; }
+  if (S.leo && S.leo.d < today() && !S.sop) { S.sop = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); }   // 🎨 소피는 레오 다음 접속에 바로
+}
+function genNB() {
+  const Y = BASE + 1;
+  const clear = (x0, x1, z0, z1) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { for (let y = Y; y < Y + 12; y++) setRaw(x, y, z, 0); setRaw(x, BASE, z, B.grass); } };
+  const house = (F, wall, trim, roof) => { const [x0, x1, z0, z1] = F.house, [dx, dz] = F.door;
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { setRaw(x, BASE, z, B.wood); const edge = x === x0 || x === x1 || z === z0 || z === z1;
+      if (edge) for (let y = 0; y < 4; y++) { const win = y >= 1 && y <= 2 && ((z === z0 && (x === x0 + 2 || x === x1 - 2)) || ((x === x0 || x === x1) && z === z0 + 2)); setRaw(x, Y + y, z, win ? B.glass : y === 3 ? trim : wall); }
+      setRaw(x, Y + 4, z, roof); }
+    for (let x = x0 - 1; x <= x1 + 1; x++) { setRaw(x, Y + 4, z0 - 1, roof); setRaw(x, Y + 4, z1 + 1, roof); }
+    setRaw(dx, Y, dz, B.door); setRaw(dx, Y + 1, dz, B.doort); setRaw(dx - 1, Y + 2, dz - 1, B.torch); setRaw(dx + 1, Y + 2, dz - 1, B.torch);
+    setRaw(x1 - 1, Y, z1 - 1, B.bed); setRaw(x0 + 1, Y, z1 - 1, B.lamp); setRaw(x0 + 1, Y, z0 + 1, B.flowerpot); };
+  if (nbHere('leo')) {
+    clear(58, 82, 148, 167);
+    for (let x = 60; x <= 80; x++) for (let z = 149; z <= 159; z++) { const line = x === 60 || x === 80 || z === 149 || z === 159 || x === 70 || (Math.hypot(x - 70, z - 154) > 2.2 && Math.hypot(x - 70, z - 154) < 3.1); setRaw(x, BASE, z, line ? B.wool : B.grass); }
+    [60, 80].forEach(gx => { [152, 156].forEach(z => { setRaw(gx, Y, z, B.wool); setRaw(gx, Y + 1, z, B.wool); }); for (let z = 152; z <= 156; z++) setRaw(gx, Y + 2, z, B.wool); });
+    house(NBF.leo, B.wool_b, B.wool, B.wool_r);
+  }
+  if (nbHere('sop')) {   // 🎨 분홍 집 · 이젤 정원 (놀이터 남쪽)
+    clear(36, 56, 141, 165);
+    for (let x = 38; x <= 54; x++) for (let z = 144; z <= 154; z++) { const path = x === 45 || x === 46; setRaw(x, BASE, z, path ? B.cobble : B.grass); }
+    [[39, 144], [41, 144], [50, 144], [53, 144], [38, 149], [54, 149], [39, 154], [53, 154]].forEach(([x, z]) => setRaw(x, Y, z, B.flowerpot));
+    for (let x = 38; x <= 54; x++) { if (x === 45 || x === 46) continue; setRaw(x, Y, 143, B.fence); }
+    house(NBF.sop, B.wool, B.wool_y, B.wool_r);
+    [[42, 156], [48, 156]].forEach(([x, z]) => setRaw(x, Y, z, B.flowerpot));
+  }
+}
+function makeKid(o) {   // 친구 아이 모양 (머리·옷 색만 달라요)
+  const root = new THREE.Group(), skin = lam(o.skin || 0xE9C19A), hair = lam(o.hair), shirt = lam(o.shirt);
+  const face = faceTexture(P => { P('#' + (o.skin || 0xE9C19A).toString(16), 0, 0, 16, 16); P(o.hairC, 0, 0, 16, 3); P(o.hairC, 0, 3, 2, o.long ? 13 : 2); P(o.hairC, 14, 3, 2, o.long ? 13 : 2); P('#fff', 3, 7, 3, 3); P('#2B1B10', 4, 8, 2, 2); P('#fff', 10, 7, 3, 3); P('#2B1B10', 10, 8, 2, 2); P('#C0645A', 6, 12, 4, 1); P('#E89A80', 2, 11, 2, 1); P('#E89A80', 12, 11, 2, 1); });
   const head = box(.5, .5, .5, [hair, hair, hair, skin, new THREE.MeshLambertMaterial({ map: face }), hair]); head.position.y = 1.5;
   const body = box(.46, .55, .3, shirt); body.position.y = .98;
-  const num = makeLabel('10'); num.position.set(0, 1.0, -.2); num.scale.multiplyScalar(.5);
-  const shorts = box(.48, .22, .32, lam(0xFFFFFF)); shorts.position.y = .62;
+  const low = box(o.dress ? .56 : .48, o.dress ? .32 : .22, o.dress ? .38 : .32, lam(o.low)); low.position.y = o.dress ? .58 : .62;
   const al = box(.14, .5, .14, skin); al.geometry.translate(0, -.22, 0); al.position.set(-.31, 1.22, 0); const ar = al.clone(); ar.position.x = .31; root.userData.arm = ar;
   const ll = box(.17, .45, .18, skin); ll.geometry.translate(0, -.2, 0); ll.position.set(-.12, .45, 0); const lr = ll.clone(); lr.position.x = .12; root.userData.legs = [ll, lr];
-  const sh = box(.4, .1, .26, lam(0x2FBF4A)); sh.position.y = .05;
-  root.add(head, body, num, shorts, al, ar, ll, lr, sh);
+  const sh = box(.4, .1, .26, lam(o.shoe)); sh.position.y = .05;
+  root.add(head, body, low, al, ar, ll, lr, sh);
+  if (o.long) { const bk = box(.52, .55, .1, hair); bk.position.set(0, 1.2, -.22); root.add(bk); }
+  if (o.beret) { const bt = box(.56, .1, .56, lam(o.beret)); bt.position.set(.04, 1.78, 0); bt.rotation.z = -.15; root.add(bt); }
+  if (o.extra) o.extra(root);
   const mark = makeLabel('💬'); mark.position.set(0, 2.75, 0); mark.visible = false; root.add(mark); root.userData.mark = mark;
-  const lab = makeLabel('친구 레오 Leo'); lab.position.set(0, 2.15, 0); root.add(lab);
+  const lab = makeLabel(o.label); lab.position.set(0, 2.15, 0); root.add(lab);
   return root;
 }
-function initLeo() {
-  if (!leoHere() || leoA) return;
-  const m = makeLeo(); scene.add(m); m.traverse(o => o.userData.vill = 'leo');
-  leoA = { v: LV, m, b: { pos: new THREE.Vector3(LV.x, BASE + 1.01, LV.z), vel: new THREE.Vector3(), w: .28, h: 1.8, ground: false }, tgt: null, tt: 0 };
-  villagers.push(leoA);
-  leoBall = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), lam(0xFFFFFF)); const sp = new THREE.Mesh(new THREE.SphereGeometry(.225, 6, 4), new THREE.MeshBasicMaterial({ color: 0x222222, wireframe: true })); leoBall.add(sp); leoBall.position.set(LV.x + .6, BASE + 1.22, LV.z); scene.add(leoBall);
-  if (S.leo && S.leo.d === today()) {   // 🚚 이삿날: 트럭
-    const tr = new THREE.Group(), a = (w, h, d, c, x, y, z) => { const b = box(w, h, d, lam(c)); b.position.set(x, y, z); tr.add(b); };
-    a(3.2, 1.6, 1.8, 0xF2F2F2, 0, 1.3, 0); a(1.2, 1.2, 1.8, 0x2F7BE8, 2.2, 1.1, 0); a(.1, .5, 1.4, 0x9FD8FF, 2.82, 1.35, 0); [[-1, -.95], [1, -.95], [2.2, -.95], [-1, .95], [1, .95], [2.2, .95]].forEach(([x, z]) => a(.6, .6, .2, 0x222222, x, .45, z));
-    const lb = makeLabel('🚚 이사 왔어요!'); lb.position.set(0, 2.7, 0); tr.add(lb); tr.position.set(61, BASE + .55, 164); tr.rotation.y = Math.PI / 2; scene.add(tr);
-  }
+const makeLeo = () => makeKid({ hair: 0x3B2616, hairC: '#3B2616', shirt: 0x2F7BE8, low: 0xFFFFFF, shoe: 0x2FBF4A, label: '친구 레오 Leo', extra: r => { const n = makeLabel('10'); n.position.set(0, 1.0, -.2); n.scale.multiplyScalar(.5); r.add(n); } });
+const makeSophie = () => makeKid({ skin: 0xF1CDB0, hair: 0x7A4A22, hairC: '#7A4A22', long: 1, beret: 0xE0457B, shirt: 0xFF9FC8, low: 0xFF9FC8, dress: 1, shoe: 0xFFFFFF, label: '친구 소피 Sophie',
+  extra: r => { const pal = box(.3, .04, .22, lam(0xC98A4A)); pal.position.set(-.42, .95, .12); r.add(pal); [0xFF3B30, 0x0A84FF, 0xFFD60A].forEach((c, i) => { const d = box(.06, .03, .06, lam(c)); d.position.set(-.5 + i * .08, .98, .12); r.add(d); }); } });
+function nbTruck(x, z) {
+  const tr = new THREE.Group(), a = (w, h, d, c, x_, y, z_) => { const b = box(w, h, d, lam(c)); b.position.set(x_, y, z_); tr.add(b); };
+  a(3.2, 1.6, 1.8, 0xF2F2F2, 0, 1.3, 0); a(1.2, 1.2, 1.8, 0x2F7BE8, 2.2, 1.1, 0); a(.1, .5, 1.4, 0x9FD8FF, 2.82, 1.35, 0); [[-1, -.95], [1, -.95], [2.2, -.95], [-1, .95], [1, .95], [2.2, .95]].forEach(([x_, z_]) => a(.6, .6, .2, 0x222222, x_, .45, z_));
+  const lb = makeLabel('🚚 이사 왔어요!'); lb.position.set(0, 2.7, 0); tr.add(lb); tr.position.set(x, BASE + .55, z); tr.rotation.y = Math.PI / 2; scene.add(tr);
 }
-function leoWelcome(then) {   // 🚚 이사 온 날 · 게임을 열자마자 선물로 (한 번만)
-  S.leo.arrive = 0; S.guide = { name: '⚽ 레오네 축구장', x: 70, z: 154 }; g.save(); hud();
-  dogSay(worldOpen() ? '키즈카페 옆에 새 친구가 이사 왔대! 따라와! 멍!' : '새 친구가 이사 왔대! 훈련 끝나면 같이 가 보자! 멍!');
-  giftReveal('🚚 새 친구가 이사 왔어요!', [{ t: 'Leo is your new neighbor!' }, { t: '축구를 좋아하는 친구 레오 Leo 🧒⚽' }, { t: '키즈카페 옆 축구장 집으로 이사 왔대요' }], then);
+function initNB() {
+  NB_IDS.forEach(id => {
+    const F = NBF[id]; if (!nbHere(id) || F.A) return;
+    const m = id === 'leo' ? makeLeo() : makeSophie(); scene.add(m); m.traverse(o => o.userData.vill = id);
+    const sx = (F.area[0] + F.area[1]) / 2, sz = (F.area[2] + F.area[3]) / 2;
+    F.A = { v: { id, name: F.name, ko: F.ko }, m, b: { pos: new THREE.Vector3(sx, BASE + 1.01, sz), vel: new THREE.Vector3(), w: .28, h: 1.8, ground: false }, tgt: null, tt: 0 };
+    F.st = { mode: 'home', greetD: '', comeT: 0, folT: 0, knock: 0, kT: 0, bub: null, sayT: 0 };
+    villagers.push(F.A);
+    const s = nbS(id); if (s && s.d === today()) nbTruck(id === 'leo' ? 61 : 37, id === 'leo' ? 164 : 160);
+  });
+  leoA = NBF.leo.A || null; sopA = NBF.sop.A || null;
+  if (leoA) { leoBall = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), lam(0xFFFFFF)); leoBall.add(new THREE.Mesh(new THREE.SphereGeometry(.225, 6, 4), new THREE.MeshBasicMaterial({ color: 0x222222, wireframe: true }))); leoBall.position.set(70.1, BASE + 1.22, 154.5); scene.add(leoBall); }
+  if (sopA) initEasels();
 }
-function leoSay(t, sec) { if (!leoA) return; if (leoBub) leoA.m.remove(leoBub); leoBub = makeLabel(t); leoBub.position.set(0, 3, 0); leoA.m.add(leoBub); leoSayT = sec || 4; }
-function leoWalk(a, x, z, sp, dt) { const dx = x - a.b.pos.x, dz = z - a.b.pos.z, d = Math.hypot(dx, dz); if (d > .35) { a.b.vel.x = dx / d * sp; a.b.vel.z = dz / d * sp; a.m.rotation.y = Math.atan2(dx, dz); if (a.b.ground && a.b.hitWall) a.b.vel.y = 7; } else a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); if (a.b.pos.y < -5 || collides(a.b.pos, a.b.w, a.b.h)) a.b.pos.y += 1; a.m.position.copy(a.b.pos); const t = performance.now() / 160, mv = d > .35; (a.m.userData.legs || []).forEach((l, i) => l.rotation.x = mv ? Math.sin(t + i * Math.PI) * .6 : 0); return d; }
-function tickLeo(a, dt) {
-  const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z);
-  if (leoSayT > 0 && (leoSayT -= dt) <= 0 && leoBub) { a.m.remove(leoBub); leoBub = null; }
-  if (LPK) return;   // 승부차기 중엔 게임이 움직여요
-  if (isNight()) {   // 🌙 밤엔 집으로
-    if (LF.mode !== 'home') LF.mode = 'home';
-    if (a.m.visible) { if (dp > 26 && Math.hypot(a.b.pos.x - LDOOR[0], a.b.pos.z - LDOOR[1]) > 20) a.b.pos.set(LDOOR[0], BASE + 1.01, LDOOR[1]); if (leoWalk(a, LDOOR[0], LDOOR[1], 2.2, dt) <= .35) { if (dp < 14 && !LF.gn) { LF.gn = 1; leoSay('Good night, Jio! 🌙'); leoTalk('Good night, Jio!'); } a.m.visible = false; leoBall.visible = false; } }
-    return;
-  }
-  if (!a.m.visible) { a.m.visible = true; leoBall.visible = true; LF.gn = 0; a.b.pos.set(LDOOR[0], BASE + 1.01, LDOOR[1]); }
-  const dd = g.day(); if (dd.visitPend === 'leo' && LF.mode === 'home' && !g.paused && worldOpen()) { dd.visitPend = ''; dd.visitGo = (dd.visitGo || 0) + 1; g.save(); leoComeStart('out'); }
-  if (LF.mode === 'coming') {
-    if (dp > 30) { const ang = Math.random() * 6.28; a.b.pos.set(P_.pos.x + Math.sin(ang) * 18, P_.pos.y + 2, P_.pos.z + Math.cos(ang) * 18); while (collides(a.b.pos, a.b.w, a.b.h) && a.b.pos.y < P_.pos.y + 12) a.b.pos.y += 1; }
-    const d = leoWalk(a, P_.pos.x, P_.pos.z, 3.6, dt); leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .5, a.b.pos.y + .22, a.b.pos.z + Math.cos(a.m.rotation.y) * .5);
-    if ((LF.comeT += dt) > 14 && dp > 3) a.b.pos.set(P_.pos.x - 2, P_.pos.y + .5, P_.pos.z - 2);
-    if (dp < 3) { LF.mode = 'follow'; LF.folT = 0; const L = LF.vk === 'home' ? 'Hi, Jio! Thanks for inviting me!' : "Hi, Jio! Let's play!"; leoSay(L + ' ⚽'); leoTalk(L); dogSay('레오가 왔어! 🐶'); }
-    return;
-  }
-  if (LF.mode === 'follow') {   // 같이 다니다가 (4분 지나거나 바이 하면 집으로)
-    const tx = P_.pos.x + Math.sin(yaw) * 2.2, tz = P_.pos.z + Math.cos(yaw) * 2.2;
-    if (dp > 24) a.b.pos.set(tx, P_.pos.y + .5, tz);
-    if (dp > 2.4) leoWalk(a, tx, tz, Math.min(5, 1.5 + dp), dt); else { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(a.b.pos); a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
-    leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .5, a.b.pos.y + .22, a.b.pos.z + Math.cos(a.m.rotation.y) * .5);
-    if ((LF.folT += dt) > 240) { LF.mode = 'home'; leoSay('I have to go home now. See you!'); leoTalk('I have to go home now. See you!'); }
-    return;
-  }
-  // 🏠 평소: 축구장에서 공 몰고 다니기 · 멀리 있으면 걸어서 집 쪽으로
-  const hx = a.b.pos.x, hz = a.b.pos.z; if (hx < 58 || hx > 82 || hz < 147 || hz > 167) { if (dp > 26) a.b.pos.set(LV.x, BASE + 1.01, LV.z); leoWalk(a, LV.x, LV.z, 3, dt); return; }
-  if (dp < 10 && LF.greetD !== today() && !g.paused) { LF.greetD = today(); const L = S.leo && S.leo.met ? 'Hi, Jio! Do you want to play soccer?' : "Hi! I'm Leo. I just moved here!"; leoSay(L + ' ⚽', 5); leoTalk(L); }
-  if (dp < 3.2) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(a.b.pos); a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); a.m.userData.mark.visible = true; return; }
+function nbWelcome(id, then) {   // 🚚 이사 온 날 · 게임을 열자마자 선물로 (한 번만)
+  const F = NBF[id], s = nbS(id); s.arrive = 0; S.guide = id === 'leo' ? { name: '⚽ 레오네 축구장', x: 70, z: 154 } : { name: '🎨 소피네 그림 정원', x: 46, z: 149 }; g.save(); hud();
+  dogSay(worldOpen() ? '새 친구가 이사 왔대! 따라와! 멍!' : '새 친구가 이사 왔대! 훈련 끝나면 같이 가 보자! 멍!');
+  giftReveal('🚚 새 친구가 이사 왔어요!', [{ t: `${F.name} is your new neighbor!` }, { t: id === 'leo' ? '축구를 좋아하는 친구 레오 Leo 🧒⚽' : '그림을 좋아하는 친구 소피 Sophie 👩‍🎨' }, { t: id === 'leo' ? '키즈카페 옆 축구장 집으로 이사 왔대요' : '놀이터 남쪽 그림 정원 집으로 이사 왔대요' }], then);
+}
+const nbArriving = () => NB_IDS.find(id => nbS(id) && nbS(id).arrive);
+function nbSay(id, t, sec) { const F = NBF[id], a = F.A; if (!a) return; if (F.st.bub) a.m.remove(F.st.bub); F.st.bub = makeLabel(t); F.st.bub.position.set(0, 3, 0); a.m.add(F.st.bub); F.st.sayT = sec || 4; }
+const leoSay = (t, s) => nbSay('leo', t, s);
+const nbBusy = id => id === 'leo' ? !!LPK : !!SPAINT;
+function tickNB(a, dt) {
+  const id = a.v.id, F = NBF[id], st = F.st, p = a.b.pos, dp = Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z);
+  if (st.sayT > 0 && (st.sayT -= dt) <= 0 && st.bub) { a.m.remove(st.bub); st.bub = null; }
+  if (nbBusy(id)) return;
+  const toHome = () => { st.mode = 'going'; };
+  if (isNight() && !['going', 'in'].includes(st.mode)) { if (st.mode === 'follow' || st.mode === 'knock' || st.mode === 'coming') { const L = 'I have to go home. Good night, Jio!'; nbSay(id, L + ' 🌙'); nbTalk(id, L); } toHome(); }
   a.m.userData.mark.visible = false;
-  if ((a.tt -= dt) <= 0 || !a.tgt) { a.tt = 2.5 + Math.random() * 3; a.tgt = [62 + Math.random() * 16, 150.5 + Math.random() * 8]; }
-  leoWalk(a, a.tgt[0], a.tgt[1], 2.4, dt);
-  const f = performance.now() / 300; leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .55, BASE + 1.22 + Math.abs(Math.sin(f)) * .05, a.b.pos.z + Math.cos(a.m.rotation.y) * .55); leoBall.rotation.x += dt * 6;
-}
-function leoComeStart(vk) { LF.mode = 'coming'; LF.vk = vk || 'out'; LF.comeT = 0; }
-function leoBye() { LF.mode = 'home'; leoSay('Bye, Jio! See you later! 👋'); leoTalk('Bye, Jio! See you later!'); }
-function talkLeo(a) {
-  if (LPK) return;
-  if (!S.leo) S.leo = { d: today(), met: 0, h: 0 };
-  if (!S.leo.met) {   // 첫 만남
-    leoTalk("Hi! I'm Leo. I just moved here. I love soccer!");
-    g.openModal(`<div class="h2">🧒 Leo</div>${dlgLine("Hi! I'm Leo. I just moved here. I love soccer!")}<div class="row">${dlgBtn()}</div><div id="lvBox"></div>`); dlgBind();
-    g.sayBox($('#lvBox'), { en: 'Nice to meet you, Leo!', ko: '', pron: '', id: 'leo' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { S.leo.met = 1; S.leo.h = 1; g.save(); hearts(a, 8); leoTalk('Nice to meet you too! Do you like soccer?'); setTimeout(() => leoMenu(a, 'Nice to meet you too! Do you like soccer?'), 900); } });
+  if (st.mode === 'in') {   // 🌙 집 안에서 자요 · 아침이면 문으로 나와요
+    a.m.visible = false; if (id === 'leo' && leoBall) leoBall.visible = false;
+    if (!isNight()) { a.m.visible = true; if (leoBall) leoBall.visible = true; p.set(F.inn[0], BASE + 1.01, F.inn[1]); st.mode = 'home'; a.nav = null; }
     return;
   }
-  leoTalk('Hi, Jio! What do you want to do?'); leoMenu(a, 'Hi, Jio! What do you want to do?');
+  if (st.mode === 'going') {   // 🚶 문 앞까지 걸어가서 → 밤이면 문 열고 들어가요
+    if (dp > 26 && navHidden(p) && Math.hypot(p.x - F.out[0], p.z - F.out[1]) > 20) p.set(F.out[0], BASE + 1.01, F.out[1]);
+    if (isNight()) { const ins = Math.hypot(p.x - F.inn[0], p.z - F.inn[1]); if (navTo(a, F.inn[0], F.inn[1], 2.6, dt) < .6 || ins < .8) { if (dp < 14 && st.gn !== today()) { st.gn = today(); } st.mode = 'in'; } }
+    else if (navTo(a, F.out[0], F.out[1], 2.8, dt) < .8) { st.mode = 'home'; a.nav = null; }
+    nbCarry(id, a); return;
+  }
+  const dd = g.day(); if (dd.visitPend === id && st.mode === 'home' && !isNight() && !g.paused && worldOpen()) { dd.visitPend = ''; dd.visitGo = (dd.visitGo || 0) + 1; g.save(); nbComeStart(id, 'out'); }
+  if (st.mode === 'coming') {
+    if (dp > 30) { const v = navSpawnNear(20); if (v) { p.copy(v); a.b.vel.set(0, 0, 0); a.nav = null; } }
+    if (!st.door && (st.comeT += dt) > .1 && !st.dchk) { st.dchk = 1; const d = jioDoorOut(); if (d) st.door = d; }
+    const tx = st.door ? st.door.out[0] : P_.pos.x, tz = st.door ? st.door.out[1] : P_.pos.z;
+    const rest = navTo(a, tx, tz, 3.6, dt); nbCarry(id, a);
+    if (st.door ? rest < .7 : dp < 3) {
+      if (st.door) { st.mode = 'knock'; st.knock = 0; st.kT = 0; dogSay(`누가 왔나 봐! 🚪 ${F.name === 'Leo' ? '레오' : '소피'}다!`); }
+      else { st.mode = 'follow'; st.folT = 0; const L = st.vk === 'home' ? 'Hi, Jio! Thanks for inviting me!' : "Hi, Jio! Let's play!"; nbSay(id, L + ' 👋'); nbTalk(id, L); }
+    }
+    return;
+  }
+  if (st.mode === 'knock') {   // 🚪 문 밖에서 똑똑 (2번까지) · 지오가 "Come in!" 해야 들어와요
+    a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.userData.mark.visible = true;
+    if (!g.paused && (st.kT -= dt) <= 0) {
+      if (st.knock < 2) { st.knock++; st.kT = st.knock >= 2 ? 12 : 8; const L = 'Knock, knock! Can I come in?'; nbSay(id, L + ' 🚪', 3); nbTalk(id, L); sfx('pop'); }
+      else { const L = 'You look busy. See you later!'; nbSay(id, L + ' 👋', 3); nbTalk(id, L); st.door = null; toHome(); }
+    }
+    return;
+  }
+  if (st.mode === 'follow') {   // 같이 다니기 (지오 옆 1~2칸) · 4분 지나면 집으로
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), tx = P_.pos.x - fz * 1.6 - fx * .8, tz = P_.pos.z + fx * 1.6 - fz * .8;
+    if (dp > 26 && navHidden(p)) { const v = navSpawnNear(14); if (v) { p.copy(v); a.nav = null; } }
+    if (Math.hypot(tx - p.x, tz - p.z) > 1 && dp > 1.8) navTo(a, tx, tz, Math.min(5.5, 2 + dp * .8), dt);
+    else { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z); navLegs(a, false); }
+    nbCarry(id, a);
+    if ((st.folT += dt) > 240) { const L = 'I have to go home now. See you!'; nbSay(id, L + ' 👋'); nbTalk(id, L); toHome(); }
+    return;
+  }
+  // 🏡 집(자기 마당)에서 놀기
+  const inA = p.x >= F.area[0] - 1 && p.x <= F.area[1] + 1 && p.z >= F.area[2] - 1 && p.z <= F.area[3] + 1;
+  if (!inA) { if (dp > 26 && navHidden(p)) p.set(F.out[0], BASE + 1.01, F.out[1]); navTo(a, (F.area[0] + F.area[1]) / 2, (F.area[2] + F.area[3]) / 2, 2.8, dt); nbCarry(id, a); return; }
+  if (dp < 10 && st.greetD !== today() && !g.paused) { st.greetD = today(); const L = nbS(id) && nbS(id).met ? `Hi, Jio! ${F.play}` : F.first.split('. ').slice(0, 2).join('. ') + '!'; nbSay(id, L + (id === 'leo' ? ' ⚽' : ' 🎨'), 5); nbTalk(id, L); }
+  if (dp < 3.2) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z); a.m.userData.mark.visible = true; navLegs(a, false); nbCarry(id, a); return; }
+  if (id === 'sop') return sopHobby(a, dt);
+  if ((a.tt -= dt) <= 0 || !a.tgt) { a.tt = 2.5 + Math.random() * 3; a.tgt = [F.area[0] + Math.random() * (F.area[1] - F.area[0]), F.area[2] + Math.random() * (F.area[3] - F.area[2])]; }
+  navTo(a, a.tgt[0], a.tgt[1], 2.4, dt);
+  if (id === 'leo' && leoBall) { const f = performance.now() / 300; leoBall.position.set(p.x + Math.sin(a.m.rotation.y) * .55, p.y + .21 + Math.abs(Math.sin(f)) * .05, p.z + Math.cos(a.m.rotation.y) * .55); leoBall.rotation.x += dt * 6; }
 }
-function leoMenu(a, line) {
-  const fol = LF.mode === 'follow' || LF.mode === 'coming';
-  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🧒 Leo ${'💙'.repeat(Math.min(5, S.leo.h || 0))}</div>${dlgLine(line)}<div class="row">${dlgBtn()}</div>
-    <div style="display:flex;flex-direction:column;gap:8px;align-items:center"><button class="bk y" id="lmPK" style="min-width:260px;font-size:22px">⚽ 승부차기 하자!</button>${fol ? '<button class="bk" id="lmBye" style="min-width:260px">👋 Bye! (레오 집에 가기)</button>' : '<button class="bk" id="lmGo" style="min-width:260px">🚶 같이 다니자!</button>'}</div>
-    <div class="nav"><button class="bk" id="lmX">◀ 나중에</button><span></span></div>`);
-  dlgBind(); document.querySelector('#box [data-c]').onclick = $('#lmX').onclick = () => g.closeModal();
-  $('#lmPK').onclick = () => { g.openModal(`<div class="h2">⚽ 승부차기</div><div id="lmBox"></div>`); g.sayBox($('#lmBox'), { en: "Let's play soccer!", ko: '', pron: '', id: 'leo' }, { free: true, nextLabel: '◀ 이전', skip: () => leoMenu(a, line), pass: () => { leoTalk('Yes! Penalty kicks!'); setTimeout(leoPKStart, 700); } }); };
-  if ($('#lmBye')) $('#lmBye').onclick = () => { g.closeModal(); leoBye(); };
-  if ($('#lmGo')) $('#lmGo').onclick = () => { g.closeModal(); LF.mode = 'follow'; LF.folT = 0; leoSay("Okay! Let's go! ⚽"); leoTalk("Okay! Let's go!"); };
+function nbCarry(id, a) { if (id === 'leo' && leoBall) { leoBall.visible = a.m.visible; leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .5, a.b.pos.y + .22, a.b.pos.z + Math.cos(a.m.rotation.y) * .5); } }
+function nbComeStart(id, vk) { const st = NBF[id].st; st.mode = 'coming'; st.vk = vk || 'out'; st.comeT = 0; st.door = null; st.dchk = 0; NBF[id].A.nav = null; if (!NBF[id].A.m.visible) { NBF[id].A.m.visible = true; NBF[id].A.b.pos.set(NBF[id].out[0], BASE + 1.01, NBF[id].out[1]); } }
+const leoComeStart = vk => nbComeStart('leo', vk);
+function nbBye(id) { const L = 'Bye, Jio! See you later!'; nbSay(id, L + ' 👋'); nbTalk(id, L); NBF[id].st.mode = 'going'; NBF[id].A.nav = null; }
+function nbKnockAnswer(id) {   // 🚪 똑똑 → 지오가 문을 열고 대답해요
+  const F = NBF[id], st = F.st;
+  g.openModal(`<div class="h2">🚪 똑똑! ${F.ic} ${F.name}</div>${dlgLine('Knock, knock! Can I come in?')}<div class="row">${dlgBtn()}</div><div id="nkBox"></div>`); dlgBind();
+  g.sayBox($('#nkBox'), { en: `Come in, ${F.name}!`, ko: '', pron: '', id: 'invite' }, { free: true, nextLabel: '🙅 Not now', skip: () => { g.closeModal(); const L = 'Okay! See you later, Jio!'; nbSay(id, L + ' 👋'); nbTalk(id, L); st.door = null; st.mode = 'going'; F.A.nav = null; },
+    pass: () => { g.closeModal(); if (st.door) { const [x, y, z] = st.door.door; if (get(x, y, z) === B.door) toggleDoor({ x, y, z, id: B.door }); } st.door = null; st.mode = 'follow'; st.folT = 0; F.A.nav = null; const L = 'Thank you! Wow, your house is so cool!'; nbSay(id, L + ' 🏠', 5); nbTalk(id, L); nbXP(id); } });
+}
+function nbXP(id) { const s = nbS(id); if (!s) return; s.h = Math.min(5, (s.h || 0) + 1); g.save(); }
+function talkNB(id, a) {
+  const F = NBF[id], st = F.st;
+  if (st.mode === 'knock') return nbKnockAnswer(id);
+  if (nbBusy(id)) return;
+  if (!nbS(id)) S[F.key] = { d: today(), met: 0, h: 0 };
+  const s = nbS(id);
+  if (!s.met) {   // 첫 만남
+    nbTalk(id, F.first);
+    g.openModal(`<div class="h2">${F.ic} ${F.name}</div>${dlgLine(F.first)}<div class="row">${dlgBtn()}</div><div id="lvBox"></div>`); dlgBind();
+    g.sayBox($('#lvBox'), { en: `Nice to meet you, ${F.name}!`, ko: '', pron: '', id: id }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { s.met = 1; s.h = 1; g.save(); hearts(a, 8); nbTalk(id, F.firstR); setTimeout(() => nbMenu(id, F.firstR), 900); } });
+    return;
+  }
+  const L = 'Hi, Jio! What do you want to do?'; nbTalk(id, L); nbMenu(id, L);
+}
+const talkLeo = a => talkNB('leo', a);
+function nbMenu(id, line) {
+  const F = NBF[id], st = F.st, fol = st.mode === 'follow' || st.mode === 'coming', s = nbS(id);
+  const playBtn = id === 'leo' ? '⚽ 승부차기 하자!' : '🎨 같이 그림 그리자!';
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">${F.ic} ${F.name} ${(id === 'leo' ? '💙' : '💗').repeat(Math.min(5, s.h || 0))}</div>${dlgLine(line)}<div class="row">${dlgBtn()}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center"><button class="bk y" id="nmPlay" style="min-width:260px;font-size:22px">${playBtn}</button>${fol ? `<button class="bk" id="nmBye" style="min-width:260px">👋 Bye! (${F.name} 집에 가기)</button>` : '<button class="bk" id="nmGo" style="min-width:260px">🚶 같이 다니자!</button>'}</div>
+    <div class="nav"><button class="bk" id="nmX">◀ 나중에</button><span></span></div>`);
+  dlgBind(); document.querySelector('#box [data-c]').onclick = $('#nmX').onclick = () => g.closeModal();
+  $('#nmPlay').onclick = () => { g.openModal(`<div class="h2">${playBtn}</div><div id="nmBox"></div>`); g.sayBox($('#nmBox'), { en: F.play, ko: '', pron: '', id }, { free: true, nextLabel: '◀ 이전', skip: () => nbMenu(id, line), pass: () => { if (id === 'leo') { leoTalk('Yes! Penalty kicks!'); setTimeout(leoPKStart, 700); } else { nbTalk('sop', 'Yay! Come to my easel!'); setTimeout(sopPaintStart, 700); } } }); };
+  if ($('#nmBye')) $('#nmBye').onclick = () => { g.closeModal(); nbBye(id); };
+  if ($('#nmGo')) $('#nmGo').onclick = () => { g.closeModal(); st.mode = 'follow'; st.folT = 0; F.A.nav = null; nbSay(id, "Okay! Let's go! 🎈"); nbTalk(id, "Okay! Let's go!"); };
+}
+// 🚪 지오가 친구 집 문을 누르면: 친구가 있으면 똑똑 → "Come in!" · 없거나 밤이면 잠겨 있어요
+function friendDoorOf(x, y, z) {
+  for (const id of NB_IDS) { const F = NBF[id]; if (F.A && x === F.door[0] && z === F.door[1] && Math.abs(y - (BASE + 1)) <= 1) return id; }
+  if (MEADOW && jenA && x === 94 && z === 88 && Math.abs(y - Y0) <= 1) return 'jen';
+  return null;
+}
+function insideHouse(id) { if (id === 'jen') return P_.pos.x > 89 && P_.pos.x < 99 && P_.pos.z > 82 && P_.pos.z < 88; const h = NBF[id].house; return P_.pos.x > h[0] && P_.pos.x < h[1] && P_.pos.z > h[2] && P_.pos.z < h[3]; }
+function friendDoorTap(h) {   // true = 여기서 처리했어요
+  const id = friendDoorOf(h.x, h.y, h.z); if (!id) return false;
+  const bot = (h.id === B.door || h.id === B.dooro) ? h.y : h.y - 1; if (get(h.x, bot, h.z) !== B.door) return false;   // 열린 문은 그냥 닫아요
+  if (insideHouse(id)) return false;   // 안에서 나갈 때는 그냥 열어요
+  const name = id === 'jen' ? 'Jenny' : NBF[id].name, open = () => toggleDoor({ x: h.x, y: bot, z: h.z, id: B.door });
+  const withMe = id === 'jen' ? JF.mode === 'follow' : NBF[id].st.mode === 'follow';
+  const fSay = (L, e) => { if (id === 'jen') { jfSay(L + (e || '')); } else { nbSay(id, L + (e || '')); nbTalk(id, L); } };
+  if (withMe) { open(); fSay('Come in! This is my house!', ' 🏠'); return true; }
+  const away = id === 'jen' ? (isNight() || JF.mode !== 'home' || !jenA.m.visible) : (isNight() || NBF[id].st.mode !== 'home');
+  if (away) { dogSay(isNight() ? `${name}는 자고 있나 봐. 밤엔 조용히! 🌙` : '아무도 없나 봐. 문이 잠겼어 🔒'); sfx('pop'); return true; }
+  g.openModal(`<div class="h2">🚪 ${name}네 집</div><div id="fdBox"></div>`);
+  g.sayBox($('#fdBox'), { en: 'Knock, knock! Can I come in?', ko: '', pron: '', id: 'invite' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { g.closeModal(); sfx('pop');
+    setTimeout(() => { open(); fSay(`Sure! Come in, Jio!`, ' 🏠'); if (id === 'jen') { JF.mode = 'follow'; } else { NBF[id].st.mode = 'follow'; NBF[id].st.folT = 0; NBF[id].A.nav = null; } }, 700); } });
+  return true;
 }
 // ⚽ 승부차기: 지오 3번 차고 · 레오 3번 차고 (왼쪽·가운데·오른쪽을 영어로 골라요)
+const LSPOT = [75.5, 154.5], LGOAL = 80;
 function leoPKStart() {
   g.closeModal(); if (!leoA) return;
-  LPK = { i: 0, jio: 0, leo: 0 }; LF.mode = 'home';
+  LPK = { i: 0, jio: 0, leo: 0 }; NBF.leo.st.mode = 'home';
   dogSay('⚽ 승부차기! 지오가 먼저 차! 🐶');
   setTimeout(leoPKTurn, 600);
 }
@@ -3837,6 +4016,81 @@ function leoPKEnd() {
   leoTalk(L); leoSay(L + ' 🤝', 5); hearts(leoA, 8);
   if (jio > leo) { g.give('cookie', 1); paintHot(); }
   giftReveal(jio > leo ? '⚽ 승부차기 승리!' : jio < leo ? '⚽ 승부차기 끝!' : '⚽ 무승부!', [{ t: `지오 ${jio} : ${leo} 레오` }, { t: L }].concat(jio > leo ? [{ t: '쿠키 1개', img: g.img('cookie') }] : []), () => {});
+}
+Object.assign(DLG, {"Hi! I'm Sophie. I just moved here. I love painting!": [["Hi! I'm Sophie.", "안녕! 나는 소피야."], ["I just moved here.", "나 막 여기로 이사 왔어."], ["I love painting!", "나는 그림 그리기를 정말 좋아해!"]], "Nice to meet you too! Do you like painting?": [["Nice to meet you too!", "나도 만나서 반가워!"], ["Do you like", "너 좋아해?"], ["painting?", "그림 그리기를"]], "Let's paint together!": [["Let's paint", "그림 그리자"], ["together!", "같이"]], "Let's draw something fun!": [["Let's draw", "그리자"], ["something fun!", "재미있는 걸"]], "I'm painting a picture!": [["I'm painting", "나는 그리고 있어"], ["a picture!", "그림을"]], "Here, have some juice!": [["Here,", "자,"], ["have some juice!", "주스 마셔!"]], "Sorry, I have no more juice.": [["Sorry,", "미안해,"], ["I have no more", "나 더 없어"], ["juice.", "주스가"]], "Knock, knock! Can I come in?": [["Knock, knock!", "똑똑!"], ["Can I come in?", "들어가도 돼?"]], "Thank you! Wow, your house is so cool!": [["Thank you!", "고마워!"], ["Wow,", "우와,"], ["your house is so cool!", "너희 집 정말 멋지다!"]], "What a beautiful picture! You are a great artist!": [["What a beautiful picture!", "정말 예쁜 그림이다!"], ["You are", "너는"], ["a great artist!", "멋진 화가야!"]], "Can you paint a red heart?": [["Can you paint", "그려 줄 수 있어?"], ["a red heart?", "빨간 하트를"]], "Can you paint a red star?": [["Can you paint", "그려 줄 수 있어?"], ["a red star?", "빨간 별을"]], "Can you paint a red circle?": [["Can you paint", "그려 줄 수 있어?"], ["a red circle?", "빨간 동그라미를"]], "Can you paint a red square?": [["Can you paint", "그려 줄 수 있어?"], ["a red square?", "빨간 네모를"]], "Can you paint a red triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a red triangle?", "빨간 세모를"]], "Can you paint a blue heart?": [["Can you paint", "그려 줄 수 있어?"], ["a blue heart?", "파란 하트를"]], "Can you paint a blue star?": [["Can you paint", "그려 줄 수 있어?"], ["a blue star?", "파란 별을"]], "Can you paint a blue circle?": [["Can you paint", "그려 줄 수 있어?"], ["a blue circle?", "파란 동그라미를"]], "Can you paint a blue square?": [["Can you paint", "그려 줄 수 있어?"], ["a blue square?", "파란 네모를"]], "Can you paint a blue triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a blue triangle?", "파란 세모를"]], "Can you paint a yellow heart?": [["Can you paint", "그려 줄 수 있어?"], ["a yellow heart?", "노란 하트를"]], "Can you paint a yellow star?": [["Can you paint", "그려 줄 수 있어?"], ["a yellow star?", "노란 별을"]], "Can you paint a yellow circle?": [["Can you paint", "그려 줄 수 있어?"], ["a yellow circle?", "노란 동그라미를"]], "Can you paint a yellow square?": [["Can you paint", "그려 줄 수 있어?"], ["a yellow square?", "노란 네모를"]], "Can you paint a yellow triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a yellow triangle?", "노란 세모를"]], "Can you paint a green heart?": [["Can you paint", "그려 줄 수 있어?"], ["a green heart?", "초록 하트를"]], "Can you paint a green star?": [["Can you paint", "그려 줄 수 있어?"], ["a green star?", "초록 별을"]], "Can you paint a green circle?": [["Can you paint", "그려 줄 수 있어?"], ["a green circle?", "초록 동그라미를"]], "Can you paint a green square?": [["Can you paint", "그려 줄 수 있어?"], ["a green square?", "초록 네모를"]], "Can you paint a green triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a green triangle?", "초록 세모를"]], "Can you paint a pink heart?": [["Can you paint", "그려 줄 수 있어?"], ["a pink heart?", "분홍 하트를"]], "Can you paint a pink star?": [["Can you paint", "그려 줄 수 있어?"], ["a pink star?", "분홍 별을"]], "Can you paint a pink circle?": [["Can you paint", "그려 줄 수 있어?"], ["a pink circle?", "분홍 동그라미를"]], "Can you paint a pink square?": [["Can you paint", "그려 줄 수 있어?"], ["a pink square?", "분홍 네모를"]], "Can you paint a pink triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a pink triangle?", "분홍 세모를"]], "Can you paint a purple heart?": [["Can you paint", "그려 줄 수 있어?"], ["a purple heart?", "보라 하트를"]], "Can you paint a purple star?": [["Can you paint", "그려 줄 수 있어?"], ["a purple star?", "보라 별을"]], "Can you paint a purple circle?": [["Can you paint", "그려 줄 수 있어?"], ["a purple circle?", "보라 동그라미를"]], "Can you paint a purple square?": [["Can you paint", "그려 줄 수 있어?"], ["a purple square?", "보라 네모를"]], "Can you paint a purple triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a purple triangle?", "보라 세모를"]], "Can you paint a orange heart?": [["Can you paint", "그려 줄 수 있어?"], ["a orange heart?", "주황 하트를"]], "Can you paint a orange star?": [["Can you paint", "그려 줄 수 있어?"], ["a orange star?", "주황 별을"]], "Can you paint a orange circle?": [["Can you paint", "그려 줄 수 있어?"], ["a orange circle?", "주황 동그라미를"]], "Can you paint a orange square?": [["Can you paint", "그려 줄 수 있어?"], ["a orange square?", "주황 네모를"]], "Can you paint a orange triangle?": [["Can you paint", "그려 줄 수 있어?"], ["a orange triangle?", "주황 세모를"]]});   // 🎨 소피 대화 직독직해
+// ───────── 🎨 소피와 그림 그리기: "Can you paint a red heart?" → 맞는 그림 고르기 → "I painted a red heart." → 이젤에 그려져요 ─────────
+const PCOL = { red: ['#E5333D', '빨간'], blue: ['#2F7BE8', '파란'], yellow: ['#FFD21F', '노란'], green: ['#3DBB4A', '초록'], pink: ['#FF7FB8', '분홍'], purple: ['#9B5CE0', '보라'], orange: ['#FF9020', '주황'] };
+const PSHP = { heart: '하트', star: '별', circle: '동그라미', square: '네모', triangle: '세모' };
+const EASELS = [[42.5, 148.5], [46, 147.5], [49.5, 148.5]];   // 가운데가 지오 이젤
+let SPAINT = null, easelTex = null, easelCv = null;
+function drawShape(c, col, shp, cx, cy, r) {
+  c.fillStyle = PCOL[col][0]; c.strokeStyle = '#222'; c.lineWidth = Math.max(2, r * .08); c.beginPath();
+  if (shp === 'circle') c.arc(cx, cy, r, 0, Math.PI * 2);
+  else if (shp === 'square') c.rect(cx - r * .85, cy - r * .85, r * 1.7, r * 1.7);
+  else if (shp === 'triangle') { c.moveTo(cx, cy - r); c.lineTo(cx + r, cy + r * .8); c.lineTo(cx - r, cy + r * .8); c.closePath(); }
+  else if (shp === 'star') { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); }
+  else if (shp === 'heart') { c.moveTo(cx, cy + r * .9); c.bezierCurveTo(cx - r * 1.5, cy - r * .1, cx - r * .6, cy - r * 1.2, cx, cy - r * .4); c.bezierCurveTo(cx + r * .6, cy - r * 1.2, cx + r * 1.5, cy - r * .1, cx, cy + r * .9); }
+  c.fill(); c.stroke();
+}
+function paintCanvas(pic, cv) {   // pic = [[색, 모양], …] 최대 3개
+  const c = cv.getContext('2d'); c.fillStyle = '#FFFDF5'; c.fillRect(0, 0, cv.width, cv.height); c.strokeStyle = '#C98A4A'; c.lineWidth = 8; c.strokeRect(4, 4, cv.width - 8, cv.height - 8);
+  const W = cv.width, pos = [[W * .27, W * .32], [W * .73, W * .32], [W * .5, W * .7]];
+  (pic || []).forEach(([col, shp], i) => drawShape(c, col, shp, pos[i][0], pos[i][1], W * .17));
+}
+function initEasels() {
+  const mk = (x, z, mine) => { const gq = new THREE.Group(), wd = lam(0x9A6634); [[-.35, 0], [.35, 0]].forEach(([dx]) => { const l = box(.08, 1.9, .08, wd); l.position.set(dx, .95, .1); l.rotation.x = -.12; gq.add(l); }); const bl = box(.08, 1.6, .08, wd); bl.position.set(0, .8, -.25); bl.rotation.x = .35; gq.add(bl);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; paintCanvas(mine ? (S.sop && S.sop.pic) : [['blue', 'circle'], ['yellow', 'star'], ['green', 'triangle']].slice(0, 1 + ((x * 7) | 0) % 3), cv);
+    const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; const pnl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, .05), [wd, wd, wd, wd, new THREE.MeshLambertMaterial({ map: tex }), wd]); pnl.position.set(0, 1.35, .16); pnl.rotation.x = -.12; gq.add(pnl);
+    gq.position.set(x, BASE + 1, z); gq.rotation.y = Math.PI; scene.add(gq); gq.traverse(o => o.userData.easel = mine ? 'mine' : 'sop'); if (mine) { easelTex = tex; easelCv = cv; const lb = makeLabel('🎨 지오의 이젤'); lb.position.set(0, 2.4, 0); gq.add(lb); } };
+  EASELS.forEach(([x, z], i) => mk(x, z, i === 1));
+}
+function sopHobby(a, dt) {   // 소피 혼자 놀기: 자기 이젤 앞에서 그림 그리다가 · 가끔 꽃 보러 가요
+  const t = performance.now() / 1000;
+  if ((a.tt -= dt) <= 0 || !a.tgt) { a.tt = 6 + Math.random() * 5; a.tgt = Math.random() < .65 ? [EASELS[0][0], EASELS[0][1] - 1.2, 'paint'] : [39.5 + Math.random() * 13, 145.5 + Math.random() * 7, 'walk']; }
+  if (navTo(a, a.tgt[0], a.tgt[1], 2.2, dt) < .5 && a.tgt[2] === 'paint') { a.m.rotation.y = 0; a.m.userData.arm.rotation.x = -1.4 + Math.sin(t * 7) * .35; if (Math.random() < dt * 3) puff(new THREE.Vector3(EASELS[0][0] + (Math.random() - .5) * .6, BASE + 2.3, EASELS[0][1] - .2), 'spark'); }
+  else a.m.userData.arm.rotation.x = 0;
+}
+const sopSay = (t, s) => nbSay('sop', t, s);
+const sopTalk = t => nbTalk('sop', t);
+function sopPaintStart() {
+  g.closeModal(); if (!sopA) return;
+  const cols = Object.keys(PCOL), shps = Object.keys(PSHP), used = new Set(), ask = [];
+  const cs = g.shuf(cols.slice()), ss = g.shuf(shps.slice()); for (let i = 0; i < 3; i++) ask.push([cs[i], ss[i]]);
+  SPAINT = { i: 0, ask, pic: [] }; NBF.sop.st.mode = 'home';
+  const Y = BASE + 1.01; P_.pos.set(EASELS[1][0], Y, EASELS[1][1] - 1.6); P_.vel.set(0, 0, 0); yaw = Math.PI;
+  sopA.b.pos.set(EASELS[1][0] + 1.3, Y, EASELS[1][1] - 1.2); sopA.m.position.copy(sopA.b.pos); sopA.m.rotation.y = -.6; sopA.m.visible = true;
+  paintCanvas([], easelCv); easelTex.needsUpdate = true;
+  setTimeout(sopPaintTurn, 500);
+}
+function sopPaintTurn() {
+  if (!SPAINT) return;
+  if (SPAINT.i >= 3) return sopPaintEnd();
+  const [col, shp] = SPAINT.ask[SPAINT.i], q = `Can you paint a ${col} ${shp}?`;
+  const cols = Object.keys(PCOL), shps = Object.keys(PSHP), opts = [[col, shp]];
+  while (opts.length < 3) { const o = Math.random() < .5 ? [cols[Math.floor(Math.random() * cols.length)], shp] : [col, shps[Math.floor(Math.random() * shps.length)]]; if (!opts.some(x => x[0] === o[0] && x[1] === o[1])) opts.push(o); }
+  g.shuf(opts);
+  sopTalk(q); sopSay(q + ' 🎨', 6);
+  const card = (o, k) => { const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d'); c.fillStyle = '#FFFDF5'; c.fillRect(0, 0, 96, 96); drawShape(c, o[0], o[1], 48, 50, 30); return `<button class="bk" data-pt="${k}" style="padding:4px;min-width:110px"><img src="${cv.toDataURL()}" style="width:90px;height:90px"></button>`; };
+  g.openModal(`<div class="h2">🎨 ${SPAINT.i + 1} / 3</div>${dlgLine(q)}<div class="row"><button class="bk" id="ptHear">🔊 다시 듣기</button>${dlgBtn()}</div><p class="note">소피가 말한 그림을 골라요</p><div class="row">${opts.map(card).join('')}</div>
+    <div class="nav"><button class="bk" id="ptQ">◀ 그만하기</button><span></span></div>`);
+  dlgBind(); $('#ptHear').onclick = () => sopTalk(q);
+  $('#ptQ').onclick = () => { SPAINT = null; g.closeModal(); sopSay('Okay! Next time! 🎨'); sopTalk('Okay! Next time!'); };
+  document.querySelectorAll('#box [data-pt]').forEach(b => b.onclick = () => {
+    const o = opts[+b.dataset.pt];
+    if (o[0] !== col || o[1] !== shp) { sopTalk('Hmm, look again!'); b.disabled = true; b.style.opacity = .4; return; }
+    const en = `I painted a ${col} ${shp}.`;
+    g.openModal(`<div class="h2">🎨 ${SPAINT.i + 1} / 3</div><div id="ptBox"></div>`);
+    g.sayBox($('#ptBox'), { en, ko: '', pron: '', id: 'sop' }, { free: true, nextLabel: '◀ 이전', skip: sopPaintTurn, pass: () => { g.closeModal();
+      SPAINT.pic.push([col, shp]); paintCanvas(SPAINT.pic, easelCv); easelTex.needsUpdate = true; swingT = .4; sfx('ding');
+      for (let k = 0; k < 10; k++) puff(new THREE.Vector3(EASELS[1][0] + (Math.random() - .5) * .8, BASE + 2.3 + Math.random() * .5, EASELS[1][1] - .3), 'spark');
+      const R_ = g.shuf(['Wow! Beautiful!', 'Great job, Jio!', 'I love it!'])[0]; sopTalk(R_); sopSay(R_ + ' 💗', 3); hearts(sopA, 4);
+      SPAINT.i++; setTimeout(sopPaintTurn, 1800); } });
+  });
+}
+function sopPaintEnd() {
+  const pic = SPAINT.pic; SPAINT = null; S.sop.pic = pic; S.sop.paint = (S.sop.paint || 0) + 1; nbXP('sop'); g.give('painting', 1); paintHot(); g.save();
+  const L = 'What a beautiful picture! You are a great artist!'; sopTalk(L); sopSay(L + ' 🖼', 6); hearts(sopA, 8);
+  giftReveal('🖼 지오의 그림 완성!', [{ t: L }, { t: '그림 액자 1개 — 집에 걸 수 있어요', img: g.img('painting') }, { t: '지오 이젤에 그림이 남아 있어요 🎨' }], () => {});
 }
 // ───────── 🧸 키즈카페 (놀이 동네 · 축구장 옆) — 제니 마을이 완성된 다음 날 문을 열어요 ─────────
 const KC = { x0: 63, x1: 79, z0: 136, z1: 146 }, KDOOR = [70, 72];
@@ -5112,7 +5366,7 @@ function tickTour(a, dt, dp) {
   JB.tour = null; return false;
 }
 // ───────── 📮 친구 초대: 지오 집 근처에서 초대 목록 → 이름 → 영어로 초대 → 친구가 걸어와서 똑똑 ─────────
-const FRIENDS = [{ id: 'jen', name: 'Jenny', ic: '👧', ok: () => !!(jen() && jen().met && jenA) }, { id: 'leo', name: 'Leo', ic: '🧒', ok: () => !!(S.leo && S.leo.met && leoA) }];   // 소피가 이사 오면 여기에 추가
+const FRIENDS = [{ id: 'jen', name: 'Jenny', ic: '👧', ok: () => !!(jen() && jen().met && jenA) }, { id: 'leo', name: 'Leo', ic: '🧒', ok: () => !!(S.leo && S.leo.met && leoA) }, { id: 'sop', name: 'Sophie', ic: '👩‍🎨', ok: () => !!(S.sop && S.sop.met && sopA) }];
 function tickInvite() {
   let b = $('#invBtn'); if (!b) { b = document.createElement('button'); b.id = 'invBtn'; b.className = 'bk'; b.style.cssText = 'position:fixed;right:12px;top:214px;z-index:5;font:400 18px Jua;min-height:52px;display:none'; b.textContent = '📮 친구 초대'; b.onclick = inviteOpen; document.body.appendChild(b); }
   const near = MEADOW && S.home3d && Math.hypot(P_.pos.x - S.home3d[0], P_.pos.z - S.home3d[2]) < 12;
@@ -5131,12 +5385,12 @@ function inviteSay(id) {
   g.openModal(`<div class="h2">📮 ${f.ic} ${f.name} 초대하기</div><div id="ivBox"></div>`);
   g.sayBox($('#ivBox'), { en: line, ko: '', pron: '', id: 'invite' }, { free: true, nextLabel: '◀ 이전', skip: inviteOpen, pass: () => {
     let r, go = false;
-    const leo = id === 'leo', busy = leo ? ['follow', 'coming'].includes(LF.mode) || !!LPK : ['follow', 'visit', 'snow', 'coming'].includes(JF.mode);
+    const nb = NBF[id], busy = nb ? ['follow', 'coming', 'knock'].includes(nb.st.mode) || nbBusy(id) : ['follow', 'visit', 'snow', 'coming'].includes(JF.mode);
     if (isNight()) r = "It's late. Let's play tomorrow!";
     else if (busy) r = "I'm already here, Jio!";
     else { r = "Sure! I'm coming!"; go = true; }
-    (leo ? leoTalk : jspeak)(r); g.openModal(`<div class="h2">${f.ic} ${f.name}</div>${dlgLine(r)}<div class="row">${dlgBtn()}</div><div class="nav"><span></span><button class="bk g" id="ivOk">좋아! ▶</button></div>`);
-    dlgBind(); $('#ivOk').onclick = () => { g.closeModal(); if (go) { if (leo) { leoComeStart('home'); dogSay('레오가 오고 있어! 🐶'); } else { jfComeStart('home'); dogSay('제니가 오고 있어! 🐶'); } } };
+    nb ? nbTalk(id, r) : jspeak(r); g.openModal(`<div class="h2">${f.ic} ${f.name}</div>${dlgLine(r)}<div class="row">${dlgBtn()}</div><div class="nav"><span></span><button class="bk g" id="ivOk">좋아! ▶</button></div>`);
+    dlgBind(); $('#ivOk').onclick = () => { g.closeModal(); if (go) { if (nb) { nbComeStart(id, 'home'); dogSay(`${id === 'leo' ? '레오' : '소피'}가 오고 있어! 🐶`); } else { jfComeStart('home'); dogSay('제니가 오고 있어! 🐶'); } } };
   } });
 }
 // ───────── ❓ 지오가 먼저 말 걸기: 친구 가까이 가면 ❓ 단추 → 짧은 말 고르기 → 소리 내어 말하기 → 친구가 상황에 맞게 대답 ─────────
@@ -5146,7 +5400,7 @@ let askWho = null;
 function askTarget() {
   if (g.paused || !worldOpen()) return null;
   if (MEADOW && jenA && jen() && jenA.m.visible && JF.mode !== 'hide' && jenA.b.pos.distanceTo(P_.pos) < 4.5) return { k: 'jen', name: 'Jenny' };
-  if (MEADOW && leoA && leoA.m.visible && S.leo && S.leo.met && !LPK && leoA.b.pos.distanceTo(P_.pos) < 4.5) return { k: 'leo', name: 'Leo' };
+  if (MEADOW) for (const id of NB_IDS) { const F = NBF[id]; if (F.A && F.A.m.visible && nbS(id) && nbS(id).met && !nbBusy(id) && F.st.mode !== 'knock' && F.A.b.pos.distanceTo(P_.pos) < 4.5) return { k: id, name: F.name }; }
   if (!MEADOW && REGION === 'magic' && typeof students !== 'undefined') { const s = students.find(s => s.m.visible && s.m.position.distanceTo(P_.pos) < 4.5 && !(s.act && s.act.k === 'fly' && s.st2.ph === 'fly' && phaseNow() !== 'night')); if (s) return { k: 'stu', s, name: s.st.n }; }
   return null;
 }
@@ -5175,14 +5429,14 @@ function askReply(w, i) {
     if (i === 3) { if (night) line = "Me too, but it's bedtime!"; else { line = "Let's play hide-and-seek!"; act = () => jfHideStart(); } }
     if (i === 4) { line = 'Bye, Jio! See you later!'; if (JF.mode === 'follow' || JF.mode === 'visit' || JF.mode === 'snow' || JF.mode === 'coming') { if (JF.mode === 'snow') jfSnowEnd(true); JF.mode = 'home', JF.goHome = 1; } }
     jspeak(line);
-  } else if (w.k === 'leo') {
-    const night = isNight();
-    if (i === 0) line = night ? "I'm going home now." : LF.mode === 'follow' ? "I'm playing with you!" : "I'm playing soccer!";
-    if (i === 1) { if (night) line = "It's late. Let's play tomorrow!"; else { line = "Let's play soccer!"; act = leoPKStart; } }
-    if (i === 2) { if (!d.ask.lapple) { d.ask.lapple = 1; g.give('apple', 1); paintHot(); line = 'Here, have an apple!'; } else line = 'Sorry, I have no more apples.'; }
-    if (i === 3) { if (night) line = "Me too, but it's bedtime!"; else { line = "Let's kick the ball!"; act = leoPKStart; } }
-    if (i === 4) { line = 'Bye, Jio! See you later!'; if (LF.mode === 'follow' || LF.mode === 'coming') LF.mode = 'home'; }
-    leoTalk(line);
+  } else if (NBF[w.k]) {
+    const night = isNight(), F = NBF[w.k], go = w.k === 'leo' ? leoPKStart : sopPaintStart, tr = F.treat;
+    if (i === 0) line = night ? "I'm going home now." : F.st.mode === 'follow' ? "I'm playing with you!" : F.doing;
+    if (i === 1) { if (night) line = "It's late. Let's play tomorrow!"; else { line = F.play; act = go; } }
+    if (i === 2) { if (!d.ask['t_' + w.k]) { d.ask['t_' + w.k] = 1; g.give(tr[0], 1); paintHot(); line = tr[1]; } else line = tr[2]; }
+    if (i === 3) { if (night) line = "Me too, but it's bedtime!"; else { line = F.play2; act = go; } }
+    if (i === 4) { line = 'Bye, Jio! See you later!'; if (['follow', 'coming', 'knock'].includes(F.st.mode)) { F.st.mode = 'going'; F.A.nav = null; } }
+    nbTalk(w.k, line);
   } else {
     const s = w.s;
     const ph = phaseNow();
@@ -5194,8 +5448,8 @@ function askReply(w, i) {
     spk(s, line); if (i === 1 && act) { s.wave = 2.2; for (let k = 0; k < 8; k++) puff(s.m.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'spark'); }
   }
   g.save();
-  g.openModal(`<div class="h2">${w.k === 'jen' ? '👧' : w.k === 'leo' ? '🧒' : '🧙'} ${w.name}</div>${dlgLine(line)}<div class="row"><button class="bk" id="akHear">🔊 다시 듣기</button>${dlgBtn()}</div><div class="nav"><button class="bk" id="akBack">◀ 다른 말 하기</button><button class="bk g" id="akOk">${act ? '좋아! ▶' : '닫기'}</button></div>`);
-  $('#akHear').onclick = () => w.k === 'jen' ? jspeak(line) : w.k === 'leo' ? leoTalk(line) : spk(w.s, line); dlgBind(); $('#akBack').onclick = askOpen; $('#akOk').onclick = () => { g.closeModal(); if (act) act(); };
+  g.openModal(`<div class="h2">${w.k === 'jen' ? '👧' : NBF[w.k] ? NBF[w.k].ic : '🧙'} ${w.name}</div>${dlgLine(line)}<div class="row"><button class="bk" id="akHear">🔊 다시 듣기</button>${dlgBtn()}</div><div class="nav"><button class="bk" id="akBack">◀ 다른 말 하기</button><button class="bk g" id="akOk">${act ? '좋아! ▶' : '닫기'}</button></div>`);
+  $('#akHear').onclick = () => w.k === 'jen' ? jspeak(line) : NBF[w.k] ? nbTalk(w.k, line) : spk(w.s, line); dlgBind(); $('#akBack').onclick = askOpen; $('#akOk').onclick = () => { g.closeModal(); if (act) act(); };
 }
 // ───────── 👧 제니 = 진짜 친구: 혼자 놀기 · 반응 · 초대하면 따라오기 · 🙈 숨바꼭질 · 🚪 놀러 오기 ─────────
 const JF = { mode: 'home', act: null, actT: 4, greetD: '', hide: null, hideT: 0, giggleT: 0, reactT: 0, visitD: '' };
@@ -5279,11 +5533,11 @@ function jfFound() {
   g.openModal(`<div class="h2">🎉 찾았다!</div><div id="jfBox"></div>`);
   g.sayBox($('#jfBox'), { en: 'I found you!', ko: '', pron: '', id: 'jen' }, { free: true, nextLabel: '닫기', skip: () => g.closeModal(), pass: () => { g.closeModal(); jfSay('You found me! Ha ha! 😆', 4); jenXP('hide'); const d = g.day(); d.wMis = (d.wMis || 0) + 1; checkBonus(); g.save(); } });
 }
-function jfComeStart(vk) { JF.mode = 'coming'; JF.vk = vk || 'out'; JF.comeT = 0; JF.goHome = 0; if (JB.phase !== 'work') JB.phase = 'work'; }
+function jfComeStart(vk) { JF.mode = 'coming'; JF.vk = vk || 'out'; JF.comeT = 0; JF.goHome = 0; JF.dchk = 0; JF.door = null; if (jenA) jenA.nav = null; if (JB.phase !== 'work') JB.phase = 'work'; }
 function jfVisitTap() {
   const home = JF.vk === 'home';
   g.openModal(`<div class="h2">${home ? '🚪 똑똑! 제니가 놀러 왔어요' : '👋 제니가 놀러 왔어요'}</div><p style="font:400 20px Jua">Jenny: "${home ? 'Knock, knock! Can I come in?' : 'Hi, Jio! Can I play with you?'}"</p><div id="jfBox"></div>`);
-  g.sayBox($('#jfBox'), { en: home ? 'Come in, Jenny!' : "Sure! Let's play!", ko: '', pron: '', id: 'jen' }, { free: true, nextLabel: '◀ 나중에', skip: () => { g.closeModal(); JF.mode = 'home', JF.goHome = 1; jfSay('Okay! See you later, Jio! 👋', 3); }, pass: () => { g.closeModal(); JF.mode = 'follow'; jfSay(home ? 'Wow! Your house is so cool! 🏠' : 'Yay! 🎈', 5); jenXP('visit'); } });
+  g.sayBox($('#jfBox'), { en: home ? 'Come in, Jenny!' : "Sure! Let's play!", ko: '', pron: '', id: 'jen' }, { free: true, nextLabel: '◀ 나중에', skip: () => { g.closeModal(); JF.mode = 'home', JF.goHome = 1; jfSay('Okay! See you later, Jio! 👋', 3); }, pass: () => { g.closeModal(); if (JF.door) { const [x, y, z] = JF.door.door; if (get(x, y, z) === B.door) toggleDoor({ x, y, z, id: B.door }); } JF.door = null; JF.mode = 'follow'; if (jenA) jenA.nav = null; jfSay(home ? 'Wow! Your house is so cool! 🏠' : 'Yay! 🎈', 5); jenXP('visit'); } });
 }
 // tickJenny 맨 앞에서 불러요. true를 돌려주면 원래 움직임(집 짓기·어슬렁)은 건너뛰어요
 function tickJenFriend(a, dt) {
@@ -5292,9 +5546,8 @@ function tickJenFriend(a, dt) {
   if (JF.mode === 'home' && JF.goHome) {   // 🏠 같이 놀다가 헤어지면: 걸어서 집으로: 걸어서 돌아가요 (멀리서 안 보이면 바로 도착)
     const dx = JV.x - a.b.pos.x, dz = JV.z - a.b.pos.z, d = Math.hypot(dx, dz);
     if (d > 8) {
-      if (dp > 22) { a.b.pos.set(JV.x, Y0 + .01, JV.z); a.b.vel.set(0, 0, 0); a.m.position.copy(a.b.pos); return true; }
-      a.b.vel.x = dx / d * 3; a.b.vel.z = dz / d * 3; a.m.rotation.y = Math.atan2(dx, dz); if (a.b.ground && a.b.hitWall) a.b.vel.y = 7;
-      moveBody(a.b, dt); if (a.b.pos.y < -5 || collides(a.b.pos, a.b.w, a.b.h)) a.b.pos.y += 1; a.m.position.copy(a.b.pos);
+      if (dp > 22 && navHidden(a.b.pos)) { a.b.pos.set(JV.x, Y0 + .01, JV.z); a.b.vel.set(0, 0, 0); a.m.position.copy(a.b.pos); a.nav = null; return true; }
+      navTo(a, JV.x, JV.z, 3, dt);   // 🧭 벽은 돌아서 · 문으로 나가요
       if (jenSayT > 0 && (jenSayT -= dt) <= 0 && jenBub) { a.m.remove(jenBub); jenBub = null; }
       a.m.userData.mark.visible = false; return true;
     }
@@ -5306,10 +5559,12 @@ function tickJenFriend(a, dt) {
     if (JF.hideT > 60 && (JF.hideT % 20) < dt) dogSay(`킁킁… 제니는 ${dirKo(a.b.pos)} 쪽에 있는 것 같아! 🐶`);
     return true;
   }
-  if (JF.mode === 'coming') {   // 걸어서 지오에게 (멀면 안 보이는 곳까지 순간이동 후 걸어와요)
-    if (dp > 30) { const ang = Math.random() * Math.PI * 2; a.b.pos.set(P_.pos.x + Math.sin(ang) * 18, P_.pos.y + 2, P_.pos.z + Math.cos(ang) * 18); while (collides(a.b.pos, a.b.w, a.b.h) && a.b.pos.y < P_.pos.y + 12) a.b.pos.y += 1; a.b.vel.set(0, 0, 0); }
-    const dx = P_.pos.x - a.b.pos.x, dz = P_.pos.z - a.b.pos.z;
-    if (dp > 3.2) { a.b.vel.x = dx / dp * 3.4; a.b.vel.z = dz / dp * 3.4; if (a.b.ground && a.b.hitWall) a.b.vel.y = 7; a.m.rotation.y = Math.atan2(dx, dz); moveBody(a.b, dt); if (a.b.pos.y < -5) a.b.pos.set(P_.pos.x + 2, P_.pos.y + .5, P_.pos.z + 2); a.m.position.copy(a.b.pos); if ((JF.comeT += dt) > 12) a.b.pos.set(P_.pos.x - dx / dp * 3, P_.pos.y + .5, P_.pos.z - dz / dp * 3); return true; }
+  if (JF.mode === 'coming') {   // 🧭 걸어서 지오에게 (멀면 지오 화면 밖에서 나타나 걸어와요) · 지오가 집 안이면 문 밖에서 똑똑
+    if (dp > 30) { const v = navSpawnNear(20); if (v) { a.b.pos.copy(v); a.b.vel.set(0, 0, 0); a.nav = null; } }
+    if (!JF.dchk) { JF.dchk = 1; JF.door = jioDoorOut(); }
+    const tx = JF.door ? JF.door.out[0] : P_.pos.x, tz = JF.door ? JF.door.out[1] : P_.pos.z, rest = navTo(a, tx, tz, 3.4, dt);
+    if (JF.door ? rest > .7 : dp > 3.2) return true;
+    JF.vk = JF.door ? 'home' : 'out';
     JF.mode = 'visit'; JF.knock = 0; JF.giggleT = 0; JF.waitT = 0; dogSay(JF.vk === 'home' ? '누가 왔나 봐! 🚪 제니다!' : '제니가 놀러 왔어! 🐶');
   }
   if (JF.mode === 'visit') {   // 똑똑은 2번까지 · 그래도 대답이 없으면 혼자 집으로
@@ -5334,10 +5589,9 @@ function tickJenFriend(a, dt) {
   }
   if (JF.mode === 'follow') {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), tx = P_.pos.x - fz * 1.6 - fx * .8, tz = P_.pos.z + fx * 1.6 - fz * .8, dx = tx - a.b.pos.x, dz = tz - a.b.pos.z, d = Math.hypot(dx, dz);
-    if (dp > 26) { a.b.pos.set(tx, P_.pos.y + .3, tz); a.b.vel.set(0, 0, 0); }
-    else if (d > .8) { const sp = Math.min(5.5, 1.5 + d * 1.2); a.b.vel.x = dx / d * sp; a.b.vel.z = dz / d * sp; a.m.rotation.y = Math.atan2(dx, dz); if (a.b.ground && a.b.hitWall) a.b.vel.y = 7; }
-    else { a.b.vel.x = a.b.vel.z = 0; a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); }
-    moveBody(a.b, dt); if (a.b.pos.y < -5 || collides(a.b.pos, a.b.w, a.b.h)) a.b.pos.set(tx, P_.pos.y + .5, tz); a.m.position.copy(a.b.pos);
+    if (dp > 26 && navHidden(a.b.pos)) { const v = navSpawnNear(14); if (v) { a.b.pos.copy(v); a.b.vel.set(0, 0, 0); a.nav = null; } }
+    if (d > .9 && dp > 1.8) navTo(a, tx, tz, Math.min(5.5, 2 + dp * .8), dt);   // 🧭 벽은 돌아서 따라와요
+    else { a.b.vel.x = a.b.vel.z = 0; a.m.rotation.y = Math.atan2(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z); moveBody(a.b, dt); a.m.position.copy(a.b.pos); }
     if (jenSayT > 0 && (jenSayT -= dt) <= 0 && jenBub) { a.m.remove(jenBub); jenBub = null; }
     a.m.userData.mark.visible = false; return true;
   }
@@ -6080,5 +6334,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { SPX, SPX_FN, castSpell, learnMenu, SPELLS, leo: () => ({ leoA, LF, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);

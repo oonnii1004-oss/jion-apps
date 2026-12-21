@@ -109,7 +109,7 @@ function render() {
         ${v.wait && !v.stop ? `<p class="note">${v.mode === 'mom' && v.gift < v.n ? '다음 회차는 엄마가 선물을 보내야 열려요. 지오에게는 "할 일을 잘하면 선물이 올지도 몰라"라고만 보여요.' : `다음 회차: ${hm(v.openAt)} 이후 언제든지`}</p>` : ''}
         ${v.stop ? '<p class="note">오늘은 여기까지로 정했어요</p>' : v.n < v.max ? `<div class="row">${v.mode === 'mom' && v.gift < v.n ? '<button class="bk y" id="vgS">🎁 다음 회차 선물 보내기</button>' : v.mode === 'mom' ? '<span class="note">🎁 선물 보냄</span>' : ''}<button class="bk" id="vsS">오늘은 여기까지</button></div>` : ''}</div>`; })() : ''}
       <div class="card"><div class="h2">📮 친구 보내기</div><p class="note">고른 친구가 지오가 있는 곳으로 찾아가 "Hi, Jio! Can I play with you?" 하고 말을 걸어요. 지오 화면에는 엄마가 보냈다는 말이 나오지 않아요. 밤에는 아침까지 기다렸다가 가요.</p>
-      <div class="row">${(st.friends || []).map(f => `<button class="bk y" data-vf="${f}">${{ jen: '👧 Jenny', leo: '🧒 Leo' }[f] || f}</button>`).join('') || '<span class="note">아직 이사 온 친구가 없어요</span>'}</div>
+      <div class="row">${(st.friends || []).map(f => `<button class="bk y" data-vf="${f}">${{ jen: '👧 Jenny', leo: '🧒 Leo', sop: '👩‍🎨 Sophie' }[f] || f}</button>`).join('') || '<span class="note">아직 이사 온 친구가 없어요</span>'}</div>
       <p class="note">${st.visitPend ? '📮 가는 중이에요 (지오가 월드에 있을 때 도착해요)' : ''}${st.visitGo ? ` 오늘 ${st.visitGo}번 보냈어요` : ''}</p></div>
       ${etCard()}
       <div class="card"><div class="h2">⏹ 지금 끝내기</div><p class="note">누르면 태블릿에 노을 마무리 화면이 뜨고 오늘 월드가 잠겨요. 훈련장은 열려 있어요.</p>
