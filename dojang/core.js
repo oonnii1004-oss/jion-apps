@@ -80,6 +80,9 @@ const DG51 = (() => {
 /* 차시 이름: 5-1은 '1단원 · 정주연 2차시', 나머지는 'n차시' */
 const dg51What = n => { const e = DG51[n]; if (!e) return `${n}차시`; return e[0] ? `${e[0]}단원 · ${e[1]} ${e[2]}차시` : e[3].replace('단꿈e ', ''); };
 const dg51Sub = n => { const e = DG51[n]; if (!e) return ''; return (e[0] ? e[3] : '') + (e[4] ? ` · 교재 p.${e[4]}` : ''); };
+/* 단원평가·성취도 평가 차시: 단꿈노트 1회독 칸을 만들지 않음 · 4-2는 앱 차시 번호 기준 (8 = 12/21 2학기 성취도 평가 1~3단원) */
+const DG42_TEST = { 8: '2학기 성취도 평가 (1~3단원)' };
+const isTestCh = (id, ch) => (id === 'dg51' && /평가/.test((DG51[ch] || [])[3] || '')) || (id === 'dg42' && !!DG42_TEST[ch]);
 const chName = (id, ch) => id === 'dg51' ? dg51What(ch) : `${ch}차시`;
 const LINES = [
   { id: 'math', name: '수학 강의 · 단꿈e', tag: '수학', items: ['dg42', 'dg51'],
@@ -370,7 +373,7 @@ function compute(s, upto, opt) {
       if (d2) P2.splice(P2.indexOf(n2), 1);
       if (d3) P3.splice(P3.indexOf(n3), 1);
     }
-    if (mt && ITEMS[mt.id].note && !(mt.id === 'dg51' && /평가/.test((DG51[mt.from] || [])[3] || '')) && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k), lec: k });
+    if (mt && ITEMS[mt.id].note && !isTestCh(mt.id, mt.from) && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k), lec: k });
     Object.values(p.line).forEach(x => {
       const add = future ? x.amt : x.id === 'dj3' && isVac(k) ? (Number(c.dj3) || 0) + (Number(c.dj3b) || 0) : (c[x.id] != null ? Number(c[x.id]) : 0);   /* 방학 독해 2지문은 둘 다 진도에 */
       if (!add) return; prog[x.id] += add; const it = ITEMS[x.id];
@@ -396,6 +399,7 @@ function tasksFor(s, k, comp) {
     if (line.id === 'hk') { sub = HK_TITLE[x.from] || ''; what = `${x.from}강`; }
     if (line.id === 'chubi') { what = `${SHORT_ITEM[x.id]} ${x.from}회차`; sub = '40분 수업 → 쉬고 → 이어서'; }
     if (line.id === 'math') sub = '강의 듣고 앱 문제까지';
+    if (x.id === 'dg42' && DG42_TEST[x.from]) { what = DG42_TEST[x.from]; sub = '혼자 풀고 틀린 건 ☆'; }
     if (x.id === 'dg51') { const e = DG51[x.from] || [], test = /평가/.test(e[3] || ''); what = dg51What(x.from); sub = [dg51Sub(x.from), test ? '혼자 풀고 틀린 건 ☆' : '강의 듣고 문제까지'].filter(Boolean).join(' · '); }
     if (line.id === 'dj') { const L = n => n <= 6 ? ['기술', n] : ['적용', n - 6], a = L(x.from), b = L(x.to);
       what = x.from === x.to ? `${a[0]} ${a[1]}회` : a[0] === b[0] ? `${a[0]} ${a[1]}~${b[1]}회` : `${a[0]} ${a[1]}회 · ${b[0]} ${b[1]}회`; }
