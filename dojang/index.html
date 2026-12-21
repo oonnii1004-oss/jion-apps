@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211310"></script>
+<script src="core.js?v=2612211330"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -553,31 +553,45 @@ function ooAsk(T, all) {
   o.querySelector('#oop').onclick = () => { o.remove(); Sync.set(`days/${T}/part/oo`, Date.now()); toast('△ 표시해 뒀어. 남은 과목 하고 다시 눌러 줘!'); };
 }
 
-/* ---------- 단꿈노트 회독별 체크: 지오가 ⑦②①을 하나씩 직접 기록 (2026-12-21) ----------
-   회독 하나 끝 → (처음 10번은) "노트 맨 위에 ② 12/21 적었어?" → 체크 · 셋 다 하면 칸에 ⭕ · 못 한 회독은 다음 노트 날로 */
+/* ---------- 단꿈노트 회독별 체크 + 노트 사진 (2026-12-21) ----------
+   회독 하나 끝 → 📷 노트 사진(장수 제한 없음, 1장 이상 꼭) → 그 회독 ✅ · 셋 다 하면 칸에 ⭕ · 못 한 회독은 다음 노트 날로
+   사진은 기록과 다른 칸(<코드>_ph/날짜/회독)에 — 엄마 리모컨 '날짜별 확인'에서 봄 */
+const PH_TIP = { n1: '틀린 문제에 ☆, 노트 맨 위에 ① 날짜가 보이게 찍어 줘', n2: '다시 푼 ☆ 문제: 맞으면 ☆ 위에 ○, 또 틀리면 ☆ 하나 더 · 맨 위 ② 날짜도 보이게', n3: '다시 푼 ☆ 문제: 맞으면 ☆ 위에 ○, 또 틀리면 ☆ 하나 더 · 맨 위 ⑦ 날짜도 보이게' };
+function shrinkPhoto(file) {   /* 긴 변 1280px · JPEG 0.6 → 약 150KB */
+  return new Promise((ok, no) => { const r = new FileReader(); r.onerror = no; r.onload = () => { const im = new Image(); im.onerror = no; im.onload = () => {
+    const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.6)); }; im.src = r.result; }; r.readAsDataURL(file); });
+}
 function noteAsk(T, doCheck) {
   const s = Sync.state, t = tasksFor(s, T, compute(s, T)).find(x => x.id === 'note'); if (!t || !t.parts) { doCheck(); return; }
-  const md = `${Number(T.slice(5, 7))}/${Number(T.slice(8))}`, nr = (s.days[T] || {}).nr || {};
+  const md = `${Number(T.slice(5, 7))}/${Number(T.slice(8))}`;
   const o = document.createElement('div'); o.className = 'ov';
+  const nrOf = () => ((Sync.state.days[T] || {}).nr || {}), npOf = () => ((Sync.state.days[T] || {}).np || {});
+  let shoot = null;   /* 지금 사진 찍는 중인 회독 */
   const draw = () => {
-    const P = t.parts.map(p => Object.assign({}, p, { done: !!(((Sync.state.days[T] || {}).nr || {})[p.key]) }));
-    o.innerHTML = `<div class="card" style="text-align:left"><p class="gtalk" style="margin:0 0 4px;text-align:center">📒 오늘 단꿈노트 회독</p><p style="font-size:15px;color:var(--soft);margin:0 0 14px;text-align:center">하나 끝낼 때마다 눌러서 기록해! (⑦ → ② → ① 순서)</p>
-      <div style="display:grid;gap:10px">${P.map(p => `<button class="btn" data-nk="${p.key}" style="text-align:left;${p.done ? '' : 'background:#fff;color:var(--ink);border:1px solid var(--line)'}">${p.done ? '✅' : '⬜'} <b>${p.mark}</b> ${esc(p.label)}<br><small style="opacity:.75">${esc(p.how)}</small></button>`).join('')}</div>
+    const nr = nrOf(), np = npOf();
+    const P = t.parts.map(p => Object.assign({}, p, { done: !!nr[p.key], n: Number(np[p.key]) || 0 }));
+    if (shoot) { const p = P.find(z => z.key === shoot);
+      o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 6px">📷 ${p.mark} ${esc(p.label)}</p><p style="font-size:15px;color:var(--soft);margin:0 0 12px">${esc(PH_TIP[p.key])}</p>
+        <p style="font-size:18px;margin:0 0 12px">${p.n ? `사진 <b>${p.n}장</b> 올렸어 ✅` : '아직 사진이 없어'}</p>
+        <label class="btn" style="display:inline-block;cursor:pointer">📷 ${p.n ? '한 장 더 찍기' : '사진 찍기'}<input type="file" accept="image/*" capture="environment" id="phin" style="display:none"></label>
+        ${p.n ? `<br><button class="btn" id="phok" style="margin-top:10px;background:#E1F5EE;color:#085041;border:1px solid #5DCAA5">✅ 다 찍었어 · ${p.mark} 끝!</button>` : ''}
+        <br><button class="btn" id="phx" style="margin-top:10px;background:none;color:var(--soft)">뒤로</button><p id="phst" style="font-size:14px;color:var(--soft);margin:8px 0 0"></p></div>`;
+      o.querySelector('#phin').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; const st = o.querySelector('#phst'); st.textContent = '사진 올리는 중… ⏳';
+        try { const data = await shrinkPhoto(f), r = await fetch(Sync.phURL(`${T}/${p.key}`), { method: 'POST', body: JSON.stringify({ at: Date.now(), img: data }) });
+          if (!r.ok) throw new Error(r.status); Sync.set(`days/${T}/np/${p.key}`, p.n + 1); setTimeout(draw, 80); }
+        catch (err) { st.textContent = '사진이 안 올라갔어 😢 인터넷을 확인하고 다시 찍어 줘'; } };
+      const ok = o.querySelector('#phok'); if (ok) ok.onclick = () => { Sync.set(`days/${T}/nr/${p.key}`, Date.now()); shoot = null;
+        if (p.key !== 'n1') toast('다시 푼 ☆ 문제는 회독 칸에도 ○ 표시 잊지 마!');
+        setTimeout(() => { const left = t.parts.filter(z => !nrOf()[z.key]); if (!left.length) { o.remove(); toast('오늘 회독 끝! 노트 날짜 줄이 하나씩 쌓이고 있어 📒'); doCheck(); } else draw(); }, 80); };
+      o.querySelector('#phx').onclick = () => { shoot = null; draw(); };
+      return; }
+    o.innerHTML = `<div class="card" style="text-align:left"><p class="gtalk" style="margin:0 0 4px;text-align:center">📒 오늘 단꿈노트 회독</p><p style="font-size:15px;color:var(--soft);margin:0 0 14px;text-align:center">하나 끝낼 때마다 노트 사진을 찍어 기록해! (⑦ → ② → ① 순서 · 맨 위에 ${md} 날짜)</p>
+      <div style="display:grid;gap:10px">${P.map(p => `<button class="btn" data-nk="${p.key}" style="text-align:left;${p.done ? '' : 'background:#fff;color:var(--ink);border:1px solid var(--line)'}">${p.done ? '✅' : '⬜'} <b>${p.mark}</b> ${esc(p.label)}<br><small style="opacity:.75">${esc(p.how)}${p.n ? ` · 📷 ${p.n}장` : ''}</small></button>`).join('')}</div>
       <button class="btn" id="nkx" style="margin-top:12px;background:none;color:var(--soft);width:100%">닫기</button></div>`;
-    o.querySelectorAll('[data-nk]').forEach(b => b.onclick = () => {
-      const key = b.dataset.nk, p = P.find(z => z.key === key);
-      if (p.done) { Sync.set(`days/${T}/nr/${key}`, null); setTimeout(draw, 50); return; }
-      const fin = () => { Sync.set(`days/${T}/nr/${key}`, Date.now());
-        if (key !== 'n1') toast('다시 푼 ☆ 문제는 회독 칸에 ○ 표시 잊지 마!');
-        setTimeout(() => { const left = t.parts.filter(z => !(((Sync.state.days[T] || {}).nr || {})[z.key])); if (!left.length) { o.remove(); toast('오늘 회독 끝! 노트 날짜 줄이 하나씩 쌓이고 있어 📒'); doCheck(); } else draw(); }, 60); };
-      const n = Number((Sync.state.cfg || {}).nrAsk) || 0;
-      if (n >= 10) { fin(); return; }
-      const q = document.createElement('div'); q.className = 'ov';
-      q.innerHTML = `<div class="card"><div class="gface">📒</div><p class="gtalk" style="margin:10px 0 6px">노트 맨 위에 <b>${p.mark} ${md}</b> 적었어?</p><p style="font-size:15px;color:var(--soft);margin:0 0 14px">이 날짜 줄이 쌓이면 다음에 몇 회독 할 차례인지 노트만 봐도 알 수 있어</p><button class="btn" id="nq1">✏️ 적었어!</button><br><button class="btn" id="nq2" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">아직 · 적고 올게</button></div>`;
-      document.body.appendChild(q);
-      q.querySelector('#nq1').onclick = () => { q.remove(); Sync.set('cfg/nrAsk', n + 1); fin(); };
-      q.querySelector('#nq2').onclick = () => q.remove();
-    });
+    o.querySelectorAll('[data-nk]').forEach(b => b.onclick = () => { const key = b.dataset.nk;
+      if (nrOf()[key]) { Sync.set(`days/${T}/nr/${key}`, null); toast('체크를 풀었어 (사진은 그대로 있어)'); setTimeout(draw, 60); return; }
+      shoot = key; draw(); });
     o.querySelector('#nkx').onclick = () => o.remove();
   };
   draw(); document.body.appendChild(o);
@@ -656,7 +670,7 @@ function pWeek(s, comp, rw, T) {
       days.forEach(k => {
         const tl = k < START ? [] : tasksFor(s, k, big).filter(x => rowOf(x.id) === r.id), t = tl.length ? Object.assign({}, tl[0], { checked: tl.every(x => x.checked) }) : null;   /* 독해 2지문은 둘 다 해야 ⭕ */
         if (!t) { h += `<td></td>`; return; }
-        let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
+        let short = t.what ? t.what.replace(r.id === 'calc' ? '' : 'Day ', r.id === 'calc' ? '' : 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
         if (r.id === 'calc') short = `${SHORT[t.id] || t.id} · ${short}`;   /* 연산 줄: 어떤 책인지 칸마다 (원리셈 4-2 · D1~2) */
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
         if (r.id === 'note' && t.what) short = t.what.split(' · ').map(w => { const m = w.match(/(\d)회독: 단꿈수학 \S+ (\d+)차시/); return m ? `${m[1]}회독 ${m[2]}차시` : w; }).join(' · ');   /* 이번 주 칸: '2회독 7차시' */

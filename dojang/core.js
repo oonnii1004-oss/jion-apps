@@ -247,6 +247,7 @@ const Sync = {
   saveOut(a) { try { localStorage.setItem(this.outKey, JSON.stringify(a)); } catch (e) { } },
   cache() { try { localStorage.setItem(this.cacheKey, JSON.stringify(this.state)); } catch (e) { } },
   url(p) { return DJ_DB + this.code + (p ? '/' + p : '') + '.json'; },
+  phURL(p) { return DJ_DB + this.code + '_ph' + (p ? '/' + p : '') + '.json'; },   /* 단꿈노트 사진: 기록과 다른 칸(같은 dojang 서랍) — 앱은 평소 사진을 안 불러옴 */
   set(p, v) { const op = { p, v, t: Date.now() }; applyOp(this.state, op); const a = this.out(); a.push(op); this.saveOut(a); this.cache(); this.onChange && this.onChange(); this.flush(); },
   async flush() {
     if (!this.code || this._fl) return; this._fl = true;

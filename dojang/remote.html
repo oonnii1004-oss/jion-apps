@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612211310"></script>
+<script src="core.js?v=2612211330"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -85,11 +85,18 @@ function pDays(s, comp, T) {
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s - (x.pm || 0)) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
-      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div></div>
+      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 단꿈노트 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
   $('#page').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = b.dataset.cx; Sync.set(`days/${k}/done`, null); Sync.set(`days/${k}/cx`, Date.now()); toast(`${fmtMD(k)} 황금 도장을 취소했어요`); });
+  $('#page').querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.ph, o = document.createElement('div'); o.className = 'ov'; o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;overflow:auto;padding:16px;color:#fff';
+    o.innerHTML = '<p>불러오는 중…</p>'; document.body.appendChild(o); o.onclick = e => { if (e.target === o || e.target.dataset.cl) o.remove(); };
+    try { const r = await fetch(Sync.phURL(k)), j = await r.json() || {}, MK = { n1: '① 1회독', n2: '② 2회독', n3: '⑦ 3회독' };
+      o.innerHTML = `<button class="b" data-cl="1" style="position:sticky;top:0;float:right">닫기</button><h3 style="margin:0 0 12px">${fmtMD(k)} 단꿈노트 사진</h3>` + ['n3', 'n2', 'n1'].filter(x => j[x]).map(x => `<p style="margin:14px 0 6px"><b>${MK[x]}</b></p>` + Object.values(j[x]).sort((a, b) => a.at - b.at).map(v => `<img src="${v.img}" style="width:100%;border-radius:10px;margin-bottom:8px">`).join('')).join('') || '<p>사진이 없어요</p>';
+    } catch (e) { o.innerHTML = '<p>사진을 못 불러왔어요. 인터넷을 확인해 주세요.</p><button class="b" data-cl="1">닫기</button>'; }
+  });
   $('#page').querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
     const [k, id, amt] = b.dataset.tk.split('|'), on = b.classList.contains('on');
     Sync.set(`days/${k}/c/${id}`, on ? null : Number(amt));
