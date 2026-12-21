@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211330"></script>
+<script src="core.js?v=2612211400"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -314,6 +314,7 @@ function pToday(s, comp, rw, T) {
     if (!on) restAfter(T, id);
     if (on && tx && tx.e) Sync.set(`days/${T}/t/${id}/e`, null);
     Sync.set(`days/${T}/c/${id}`, on ? null : Number(b.dataset.a));
+    if (on && id === 'note') Sync.set(`days/${T}/nr`, null);   /* 단꿈노트 동그라미를 풀면 회독 기록도 함께 비움 */
     if (on && gold(Sync.state, T)) { Sync.set(`days/${T}/done`, null); toast('동그라미를 풀어서 황금 도장도 잠깐 내려놨어'); }
   });
   $('#done').onclick = () => {
@@ -653,7 +654,7 @@ function pWeek(s, comp, rw, T) {
     rows.forEach(r => {
       h += `<tr><td class="n"><span class="tag ${TAGC[r.tag] || 't-f'}">${r.tag}</span>${esc(RNAME[r.id] || SHORT[r.id] || r.id)}</td>`;
       days.forEach(k => {
-        const t = k < START ? null : tasksFor(s, k, big).find(x => rowOf(x.id) === r.id);
+        const tl = k < START ? [] : tasksFor(s, k, big).filter(x => rowOf(x.id) === r.id), t = tl.length ? Object.assign({}, tl[0], { checked: tl.every(x => x.checked) }) : null;   /* 독해 2지문은 둘 다 해야 ⭕ */
         if (!t) { h += `<td></td>`; return; }
         let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';

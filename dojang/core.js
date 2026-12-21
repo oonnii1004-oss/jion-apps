@@ -302,10 +302,10 @@ function compute(s, upto, opt) {
     LINES.forEach(line => {
       const id = curOf(line, k); if (!id) return;
       const it = ITEMS[id]; let a = lineAmt(s, line, k, it);
-      if (HOLI[k] && !HOLI[k].includes(id)) a = 0;
       if (line.catchup && dow(k) === 0 && !(opt.assumeAfter && k > opt.assumeAfter)) {   /* 그 주 밀린 날만큼 일요일에 */
         for (let i = 1; i <= 6; i++) { const d = addD(k, -i); if (d >= START && d >= line.catchup && lineAmt(s, line, d, it) > 0 && !line.items.some(x => (((s.days[d] || {}).c) || {})[x] != null)) a += 1; }
       }
+      if (HOLI[k] && !HOLI[k].includes(id)) a = 0;   /* 설 연휴: 정한 칸만 (일요일 채우기도 안 함) */
       const future = opt.assumeAfter && k > opt.assumeAfter;
       if (future && opt.rate && opt.rate[line.id] && a > 0) a = opt.rate[line.id] * (it.unit === '쪽' ? (it.step || 3) : 1);
       if (it.total) a = Math.min(a, it.total - prog[id]);
@@ -340,7 +340,7 @@ function compute(s, upto, opt) {
     }
     if (mt && ITEMS[mt.id].note && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k), lec: k });
     Object.values(p.line).forEach(x => {
-      const add = future ? x.amt : (c[x.id] != null ? Number(c[x.id]) : 0);
+      const add = future ? x.amt : x.id === 'dj3' && isVac(k) ? (Number(c.dj3) || 0) + (Number(c.dj3b) || 0) : (c[x.id] != null ? Number(c[x.id]) : 0);   /* 방학 독해 2지문은 둘 다 진도에 */
       if (!add) return; prog[x.id] += add; const it = ITEMS[x.id];
       if (it.total && prog[x.id] >= it.total && !done[x.id]) done[x.id] = k;
     });

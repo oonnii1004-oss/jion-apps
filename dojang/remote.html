@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612211330"></script>
+<script src="core.js?v=2612211400"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -93,6 +93,7 @@ function pDays(s, comp, T) {
   $('#page').querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
     const [k, id, amt] = b.dataset.tk.split('|'), on = b.classList.contains('on');
     Sync.set(`days/${k}/c/${id}`, on ? null : Number(amt));
+    if (on && id === 'note') Sync.set(`days/${k}/nr`, null);
     const st = Sync.state, ts = tasksFor(st, k, compute(st, k)), all = ts.length && ts.every(t => t.checked), d = st.days[k] || {};
     if (all && !d.done) { Sync.set(`days/${k}/done`, Date.now()); Sync.set(`days/${k}/mom`, true); toast(`${fmtMD(k)} 체크했어요 · 칸이 다 차서 황금 도장도 찍었어요`); }
     else if (!all && d.done && on) { Sync.set(`days/${k}/done`, null); toast(`${fmtMD(k)} 체크를 풀었어요 · 황금 도장도 내려놨어요`); }
