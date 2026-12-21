@@ -6220,12 +6220,13 @@ function furnTap(h) {
   if (h.id === B.painting) { (S.paint = S.paint || {})[k] = ((S.paint[k] || 0) + 1) % PAINTS.length; fenceDirty = true; g.save(); const p = PAINTS[S.paint[k]]; g.speak(enOf(p)); return say(`새 그림: ${enOf(p)} 🖼`); }
   if (h.id === B.lamp) { const L = S.lampOff = S.lampOff || {}; if (L[k]) delete L[k]; else L[k] = 1; fenceDirty = true; g.save(); relightAt(h.x, h.z); return say(L[k] ? '램프를 껐어' : '램프를 켰어 💡'); }
   if (h.id === B.rug) { (S.rugc = S.rugc || {})[k] = ((S.rugc[k] || 0) + 1) % RUGC.length; fenceDirty = true; g.save(); return say('카펫 색이 바뀌었어!'); }
-  if (h.id === B.dogbed) { dogNap = { x: h.x + .5, y: h.y + .2, z: h.z + .5, t: 25 }; return dogSay('방석이다! 한숨 잘게… Zzz 💤'); }
+  if (h.id === B.dogbed) { dogNap = { x: h.x + .5, y: h.y + .2, z: h.z + .5, t: 60 }; g.speak('Good dog! Take a nap.'); return dogSay('방석이다! 한숨 잘게… Zzz 💤'); }
   if (h.id === B.wardrobe) return wardrobeMenu();
   if (h.id === B.bugjar) return jarMenu(fkey(h.x, h.y, h.z));
   const fx = (kind, n = 8, dy = 1) => { for (let i = 0; i < n; i++) puff(new THREE.Vector3(h.x + .5, h.y + dy, h.z + .5), kind); };
   const tg = (m) => { const M = S[m] = S[m] || {}; if (M[k]) delete M[k]; else M[k] = 1; fenceDirty = true; g.save(); return !!M[k]; };
-  if (h.id === B.sofa || h.id === B.cushion) { P_.pos.set(h.x + .5, h.y + (h.id === B.sofa ? .35 : .1), h.z + .5); P_.vel.set(0, 0, 0); sitting = true; girl.rotation.y = rotOf(h.x, h.y, h.z) * Math.PI / 2; g.speak("It's so comfy!"); return say('푹신해! 🛋 (조이스틱을 밀면 일어나요)'); }
+  if (h.id === B.cushion) { dogNap = { x: h.x + .5, y: h.y + .12, z: h.z + .5, t: 60 }; g.speak('Good dog! Take a nap.'); return dogSay('푹신한 방석이다! 여기서 잘게… Zzz 💤'); }
+  if (h.id === B.sofa) { P_.pos.set(h.x + .5, h.y + (h.id === B.sofa ? .35 : .1), h.z + .5); P_.vel.set(0, 0, 0); sitting = true; girl.rotation.y = rotOf(h.x, h.y, h.z) * Math.PI / 2; g.speak("It's so comfy!"); return say('푹신해! 🛋 (조이스틱을 밀면 일어나요)'); }
   if (h.id === B.tv) { const o = tg('tvOn'); g.speak(o ? "Let's watch TV!" : 'Turn off the TV.'); return say(o ? '📺 만화가 나와요!' : 'TV를 껐어요'); }
   if (h.id === B.curtain) { const o = tg('curtOpen'); g.speak(o ? 'Open the curtains.' : 'Close the curtains.'); return say(o ? '커튼을 열었어요' : '커튼을 쳤어요'); }
   if (h.id === B.fridge) { fx('smoke', 6, 1); g.speak('The fridge is cold!'); return say('🧊 냉장고 안이 시원해요!'); }
@@ -6234,7 +6235,12 @@ function furnTap(h) {
   if (h.id === B.basin) { fx('water', 10, 1); g.speak('Wash your hands!'); return say('🧼 손을 씻어요!'); }
   if (h.id === B.bathtub) { P_.pos.set(h.x + .5, h.y + .2, h.z + .5); P_.vel.set(0, 0, 0); sitting = true; for (let i = 0; i < 14; i++) setTimeout(() => puff(new THREE.Vector3(h.x + .5, h.y + .6, h.z + .5), 'smoke'), i * 120); g.speak('Bath time!'); return say('🛁 보글보글 목욕 시간! (조이스틱을 밀면 나와요)'); }
   if (h.id === B.mirror) { hearts({ b: { pos: P_.pos.clone(), h: 1.2 }, m: girl }, 6); g.speak('You look great, Jio!'); return say('🪞 거울 속 지오, 멋져요!'); }
-  if (h.id === B.bunkbed) { if (solid(get(h.x, h.y + 2, h.z)) || solid(get(h.x, h.y + 3, h.z))) { P_.pos.set(h.x + .5, h.y + .35, h.z + .5); P_.vel.set(0, 0, 0); sitting = true; g.speak('I sleep on the bottom bunk!'); return say('🛏 아래층에 누웠어요! 위층에 오르려면 천장이 더 높아야 해요'); } P_.pos.set(h.x + .5, h.y + 1.35, h.z + .5); P_.vel.set(0, 0, 0); sitting = true; g.speak('I sleep on the top bunk!'); return say('🛏 2층 침대 위층에 올라왔어요! (조이스틱을 밀면 내려와요)'); }
+  if (h.id === B.bunkbed) {   // 🛏 2층 침대: 진짜 침대처럼 잘 수 있어요 (위층 머리 위가 비어 있으면 위층, 아니면 아래층)
+    const top = !solid(get(h.x, h.y + 2, h.z)); P_.pos.set(h.x + .5, h.y + (top ? 1.12 : .3), h.z + .5); P_.vel.set(0, 0, 0); sitting = true;
+    if (jenOwn(h.x, h.y, h.z)) return say('제니 침대야!');
+    S.home3d = [h.x, h.y, h.z]; g.save(); g.speak(top ? 'I sleep on the top bunk!' : 'I sleep on the bottom bunk!');
+    if (isNight()) return sleepNight(h);
+    return say(top ? '🛏 2층 침대 위층에 누웠어요! 이제 🏠 버튼을 누르면 여기로 와요' : '🛏 2층 침대 아래층에 누웠어요! 이제 🏠 버튼을 누르면 여기로 와요'); }
   if (h.id === B.toybox) { const T = [['A teddy bear!', '🧸 곰 인형'], ['A ball!', '⚽ 공'], ['A robot!', '🤖 로봇'], ['A toy car!', '🚗 장난감 자동차'], ['A doll!', '🪆 인형']], t = T[Math.floor(Math.random() * T.length)]; fx('spark', 10, .8); g.speak(t[0]); return say(`${t[1]}이 나왔어요!`); }
   if (h.id === B.chandelier || h.id === B.lights) { const L = S.lampOff = S.lampOff || {}; if (L[k]) delete L[k]; else L[k] = 1; fenceDirty = true; g.save(); relightAt(h.x, h.z); g.speak(L[k] ? 'Turn off the lights.' : 'Turn on the lights.'); return say(L[k] ? '불을 껐어요' : '반짝반짝 불을 켰어요 ✨'); }
   if (h.id === B.fountain) { fx('water', 16, 1); g.speak('Splash!'); return say('⛲ 물이 퐁퐁!'); }
@@ -6757,7 +6763,8 @@ function loop() {
   tickDogAct(dt); moveBody(D_, dt); if (D_.hitWall && D_.ground) D_.vel.y = 8; if (P_.pos.y - D_.pos.y > 1.2 && D_.ground && dd < 3) D_.vel.y = 9;
   if ((dd > 12 && !(dAct && dAct.k === 'stay')) || (!flying && D_.pos.y < P_.pos.y - 4 && !(dAct && dAct.k === 'stay'))) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   magicClamp(D_); dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
-  const dsw = dd > .5 && !dAct ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5; postDogAct();
+  const napping = dogNap && dd < .6; if (napping) { D_.pos.set(dogNap.x, dogNap.y + .01, dogNap.z); D_.vel.set(0, 0, 0); dog.position.copy(D_.pos); dog.scale.y = .72; if ((dogNap.zt = (dogNap.zt || 0) - dt) <= 0) { dogNap.zt = 2.2; const z_ = makeLabel('💤'); z_.position.set(dog.position.x, dog.position.y + 1, dog.position.z); scene.add(z_); setTimeout(() => scene.remove(z_), 1500); } } else if (dog.scale.y !== 1 && !dogNap) dog.scale.y = 1;
+  const dsw = dd > .5 && !dAct && !napping ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5; postDogAct();
   if (!(SPX.freeze > 0)) tickAnimals(dt); tickCrops(dt); if (!(SPX.freeze > 0)) tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickGB(dt); tickStation(dt); tickRegion(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); tickSpellFx(dt); tickNavDoors(dt); tickCart(dt); if (MEADOW) { try { tickGame(dt); } catch (e) { console.error(e); try { gameEnd(true); } catch (e2) { GM = null; CO.f = null; CO.kind = ''; } } } if (fountains.length && Math.random() < dt * 6) fountains.forEach(f => { if (Math.hypot(f[0] - P_.pos.x, f[2] - P_.pos.z) < 24) puff(new THREE.Vector3(f[0], f[1], f[2]), 'water'); }); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
