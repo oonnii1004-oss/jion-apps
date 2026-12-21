@@ -370,7 +370,7 @@ function compute(s, upto, opt) {
       if (d2) P2.splice(P2.indexOf(n2), 1);
       if (d3) P3.splice(P3.indexOf(n3), 1);
     }
-    if (mt && ITEMS[mt.id].note && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k), lec: k });
+    if (mt && ITEMS[mt.id].note && !(mt.id === 'dg51' && /평가/.test((DG51[mt.from] || [])[3] || '')) && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k), lec: k });
     Object.values(p.line).forEach(x => {
       const add = future ? x.amt : x.id === 'dj3' && isVac(k) ? (Number(c.dj3) || 0) + (Number(c.dj3b) || 0) : (c[x.id] != null ? Number(c[x.id]) : 0);   /* 방학 독해 2지문은 둘 다 진도에 */
       if (!add) return; prog[x.id] += add; const it = ITEMS[x.id];
@@ -486,7 +486,7 @@ function marksOf(s, id, ch) {
 const starCount = (s, id, ch) => Object.keys(marksOf(s, id, ch)).length;
 /* 1회독 ☆ 기록을 했는지 (rvd/<책>/<차시> = 기록한 시각) — '기록 안 함'과 '다 맞음(☆ 0개)'을 구분 (2026-12-21) */
 const rvRecorded = (s, id, ch) => !!(((s.rvd || {})[id] || {})[ch]);
-const RV_CUT = '2026-12-15';   /* 이날부터 1회독한 노트는 ☆ 기록이 없으면 2·3회독을 지우지 않고 기록부터 하게 함 (그 전 노트는 예전 규칙) */
+const RV_CUT = '2026-12-22';   /* 2026-12-21 엄마: 그동안 ☆ 기록이 없어 2·3회독을 할 수 없음 → 12/21 강의(4-2 8차시)의 1회독부터 새로 시작. 그 전 노트는 기록 없으면 2·3회독 안 함 */   /* 이날부터 1회독한 노트는 ☆ 기록이 없으면 2·3회독을 지우지 않고 기록부터 하게 함 (그 전 노트는 예전 규칙) */
 const rvSkip = (s, x) => starCount(s, x.id, x.ch) === 0 && (rvRecorded(s, x.id, x.ch) || !x.r1 || x.r1 < RV_CUT);
 function allMarks(s) {
   const L = [], ids = new Set(Object.keys(s.rv || {}).concat(Object.keys(s.rvn || {})));
