@@ -41,7 +41,7 @@ const ITEMS = {
   c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', unit: '쪽', total: 88, base: 0, target: '2027-02-05' },
   w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-21' },
   w44: { id: 'w44', name: '원리셈 4-4 소수', unit: 'Day', total: 28, base: 0, target: '2027-03-15' },
-  rd3: { id: 'rd3', name: '빨강도형 D3', unit: '쪽', total: null, base: 7,   /* 1호 마름모가 8쪽부터 */ target: null, step: 4, sub: 'D2 다음 책 · 하루 4쪽' },
+  rd3: { id: 'rd3', name: '빨강도형 D3', unit: '쪽', total: 95, base: 7,   /* 1호 마름모가 8쪽부터 */ target: null, step: 4, sub: 'D2 다음 책 · 하루 4쪽' },
   rd: { id: 'rd', name: '빨강도형 D2', unit: '쪽', total: 95, base: 17, target: '2027-01-17', step: 4, sub: '하루 4쪽 · 학기엔 주말, 방학엔 매일' },
   dj4: { id: 'dj4', name: '독해력자신감4', unit: '회', total: 36, base: 0, target: null, sub: '독해기술 6회 + 독해적용 30회 · 하루 1지문' },
   dj3: { id: 'dj3', name: '독해력자신감3', unit: '회', total: 36, base: 2, target: '2027-01-16', sub: '독해기술 6회 + 독해적용 30회 · 기술 3회부터' },
