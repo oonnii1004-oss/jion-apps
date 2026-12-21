@@ -627,7 +627,7 @@ function pWeek(s, comp, rw, T) {
         if (!t) { h += `<td></td>`; return; }
         let short = t.what ? t.what.replace('Day ', 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
-        if (r.id === 'note' && t.what) short = t.what.startsWith('1회독') ? (t.what.split(' ')[2] || t.what) : t.what.split(' ')[0];
+        if (r.id === 'note' && t.what) short = t.what.split(' · ').map(w => { const m = w.match(/(\d)회독: 단꿈수학 \S+ (\d+)차시/); return m ? `${m[1]}회독 ${m[2]}차시` : w; }).join(' · ');   /* 이번 주 칸: '2회독 7차시' */
         if (t.checked && k <= T) h += `<td><span class="okv">${esc(short)}</span></td>`;
         else if (k < T) h += `<td><span class="msv">${esc(short)}</span></td>`;
         else h += `<td><span class="fut">${esc(short)}</span></td>`;
