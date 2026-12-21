@@ -210,12 +210,12 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211432"></script>
+<script src="core.js?v=2612211445"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
-const TAGC = { '수학': 't-m', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c' };
-const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const TAGC = { '수학': 't-m', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '글쓰기': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c' };
+const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', mn: '미니논술', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { hw: '스쿨리뷰 등', oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
@@ -726,7 +726,7 @@ function pWeek(s, comp, rw, T) {
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj4: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', rd3: 'rd', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { rd: '빨강도형', chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
-  const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
+  const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'mn', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));   /* 목록에 없는 줄은 맨 아래로 (맨 위로 튀지 않게) */
@@ -816,9 +816,9 @@ function spans(proj) {
 const FL0 = '2026-12-01', FL1 = '2027-12-31';
 const FLROW = [
   { nm: '수학 강의', line: 'math', c: 't-m' }, { nm: '연산', line: 'calc', c: 't-c' }, { nm: '도형', line: 'geo', c: 't-c' },
-  { nm: '독해', line: 'dj', c: 't-f' }, { nm: '추비독', line: 'chubi', c: 't-f' }, { nm: '한국사', line: 'hk', c: 't-h' }, { nm: '한자', line: 'hanja', c: 't-j' }, { nm: '으랏차차', line: 'urr', c: 't-h' },
+  { nm: '독해', line: 'dj', c: 't-f' }, { nm: '미니논술', line: 'mini', c: 't-f' }, { nm: '추비독', line: 'chubi', c: 't-f' }, { nm: '한국사', line: 'hk', c: 't-h' }, { nm: '한자', line: 'hanja', c: 't-j' }, { nm: '으랏차차', line: 'urr', c: 't-h' },
 ];
-const FLSHORT = { w41: '4-1', urk: '한국사', urw: '세계사', dg42: '4-2', dg51: '5-1 →', w42: '4-2', c4: 'C4', w43: '4-3', w44: '4-4', rd: 'D2', rd3: 'D3', dj3: '자신감3', dj4: '자신감4', hk: '강의', ch2: '2권', ch3: '3권', hj4b: '4B', gc: '기출 1-2-7' };
+const FLSHORT = { w41: '4-1', urk: '한국사', urw: '세계사', dg42: '4-2', dg51: '5-1 →', w42: '4-2', c4: 'C4', w43: '4-3', w44: '4-4', rd: 'D2', rd3: 'D3', dj3: '자신감3', dj4: '자신감4', mn: '빙고', hk: '강의', ch2: '2권', ch3: '3권', hj4b: '4B', gc: '기출 1-2-7' };
 const HK_EXAM = '2027-05-23';
 function pFlow(s, comp, rw, T, proj) {
   const sp = spans(proj), N = diffD(FL0, FL1) + 1, X = k => (Math.max(0, Math.min(N, diffD(FL0, k))) / N * 100).toFixed(2) + '%';
