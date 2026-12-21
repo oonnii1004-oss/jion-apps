@@ -3874,7 +3874,7 @@ const nbBusy = id => id === 'leo' ? !!LPK : !!SPAINT;
 function tickNB(a, dt) {
   const id = a.v.id, F = NBF[id], st = F.st, p = a.b.pos, dp = Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z); a.homeOK = st.mode === 'follow' || st.mode === 'going';
   if (st.sayT > 0 && (st.sayT -= dt) <= 0 && st.bub) { a.m.remove(st.bub); st.bub = null; }
-  if (nbBusy(id)) return;
+  if (nbBusy(id) || coHolds(a)) return;
   const toHome = () => { st.mode = 'going'; };
   if (isNight() && !['going', 'in'].includes(st.mode)) { if (st.mode === 'follow' || st.mode === 'knock' || st.mode === 'coming') { const L = 'I have to go home. Good night, Jio!'; nbSay(id, L + ' 🌙'); nbTalk(id, L); } toHome(); }
   a.m.userData.mark.visible = false;
@@ -3931,7 +3931,7 @@ function tickNB(a, dt) {
 function nbCarry(id, a) { if (id === 'leo' && leoBall) { leoBall.visible = a.m.visible; leoBall.position.set(a.b.pos.x + Math.sin(a.m.rotation.y) * .5, a.b.pos.y + .22, a.b.pos.z + Math.cos(a.m.rotation.y) * .5); } }
 function nbComeStart(id, vk) { const st = NBF[id].st; st.mode = 'coming'; st.vk = vk || 'out'; st.comeT = 0; st.door = null; st.dchk = 0; NBF[id].A.nav = null; if (!NBF[id].A.m.visible) { NBF[id].A.m.visible = true; NBF[id].A.b.pos.set(NBF[id].out[0], BASE + 1.01, NBF[id].out[1]); } }
 const leoComeStart = vk => nbComeStart('leo', vk);
-function nbBye(id) { const L = 'Bye, Jio! See you later!'; nbSay(id, L + ' 👋'); nbTalk(id, L); NBF[id].st.mode = 'going'; NBF[id].A.nav = null; }
+function nbBye(id) { if (GM && GM.f.id === id) gameEnd(true); const L = 'Bye, Jio! See you later!'; nbSay(id, L + ' 👋'); nbTalk(id, L); NBF[id].st.mode = 'going'; NBF[id].A.nav = null; }
 function nbKnockAnswer(id) {   // 🚪 똑똑 → 지오가 문을 열고 대답해요
   const F = NBF[id], st = F.st;
   g.openModal(`<div class="h2">🚪 똑똑! ${F.ic} ${F.name}</div>${dlgLine('Knock, knock! Can I come in?')}<div class="row">${dlgBtn()}</div><div id="nkBox"></div>`); dlgBind();
@@ -3958,10 +3958,11 @@ function nbMenu(id, line) {
   const F = NBF[id], st = F.st, fol = st.mode === 'follow' || st.mode === 'coming', s = nbS(id);
   const playBtn = id === 'leo' ? '⚽ 승부차기 하자!' : '🎨 같이 그림 그리자!';
   g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">${F.ic} ${F.name} ${(id === 'leo' ? '💙' : '💗').repeat(Math.min(5, s.h || 0))}</div>${dlgLine(line)}<div class="row">${dlgBtn()}</div>
-    <div style="display:flex;flex-direction:column;gap:8px;align-items:center"><button class="bk y" id="nmPlay" style="min-width:260px;font-size:22px">${playBtn}</button>${fol ? `<button class="bk" id="nmBye" style="min-width:260px">👋 Bye! (${F.name} 집에 가기)</button>` : '<button class="bk" id="nmGo" style="min-width:260px">🚶 같이 다니자!</button>'}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center"><button class="bk y" id="nmPlay" style="min-width:260px;font-size:22px">${playBtn}</button><button class="bk g" id="nmGames" style="min-width:260px;font-size:20px">🎲 다른 놀이 하자!</button>${fol ? `<button class="bk" id="nmBye" style="min-width:260px">👋 Bye! (${F.name} 집에 가기)</button>` : '<button class="bk" id="nmGo" style="min-width:260px">🚶 같이 다니자!</button>'}</div>
     <div class="nav"><button class="bk" id="nmX">◀ 나중에</button><span></span></div>`);
   dlgBind(); document.querySelector('#box [data-c]').onclick = $('#nmX').onclick = () => g.closeModal();
   $('#nmPlay').onclick = () => { g.openModal(`<div class="h2">${playBtn}</div><div id="nmBox"></div>`); g.sayBox($('#nmBox'), { en: F.play, ko: '', pron: '', id }, { free: true, nextLabel: '◀ 이전', skip: () => nbMenu(id, line), pass: () => { if (id === 'leo') { leoTalk('Yes! Penalty kicks!'); setTimeout(leoPKStart, 700); } else { nbTalk('sop', 'Yay! Come to my easel!'); setTimeout(sopPaintStart, 700); } } }); };
+  $('#nmGames').onclick = () => gameMenu(id);
   if ($('#nmBye')) $('#nmBye').onclick = () => { g.closeModal(); nbBye(id); };
   if ($('#nmGo')) $('#nmGo').onclick = () => { g.closeModal(); st.mode = 'follow'; st.folT = 0; F.A.nav = null; nbSay(id, "Okay! Let's go! 🎈"); nbTalk(id, "Okay! Let's go!"); };
 }
@@ -3989,7 +3990,7 @@ function friendDoorTap(h) {   // true = 여기서 처리했어요
 }
 // ⚽ 승부차기: 지오 3번 차고 · 레오 3번 차고 (왼쪽·가운데·오른쪽을 영어로 골라요)
 const LSPOT = [75.5, 154.5], LGOAL = 80;
-function leoPKStart() {
+function leoPKStart() { if (GM) gameEnd(true);
   g.closeModal(); if (!leoA) return;
   LPK = { i: 0, jio: 0, leo: 0 }; NBF.leo.st.mode = 'home';
   dogSay('⚽ 승부차기! 지오가 먼저 차! 🐶');
@@ -4083,7 +4084,7 @@ function sopHobby(a, dt) {   // 소피 혼자 놀기: 자기 이젤 앞에서 �
 }
 const sopSay = (t, s) => nbSay('sop', t, s);
 const sopTalk = t => nbTalk('sop', t);
-function sopPaintStart() {
+function sopPaintStart() { if (GM) gameEnd(true);
   g.closeModal(); if (!sopA) return;
   const cols = Object.keys(PCOL), shps = Object.keys(PSHP), used = new Set(), ask = [];
   const cs = g.shuf(cols.slice()), ss = g.shuf(shps.slice()); for (let i = 0; i < 3; i++) ask.push([cs[i], ss[i]]);
@@ -4144,7 +4145,7 @@ function genKids() {
   [[70, 141], [72, 141], [70, 143], [72, 143]].forEach(([x, z]) => { setRaw(x, Y, z, B.fence); setRaw(x, Y + 1, z, B.fence); });
   S.rot = S.rot || {}; setRaw(77, Y, 140, B.dtable); setRaw(76, Y, 140, B.chair); S.rot[fkey(76, Y, 140)] = 1; setRaw(78, Y, 140, B.chair); S.rot[fkey(78, Y, 140)] = 3;   // 🍪 간식 코너
 }
-let kidsM = [], kBalls = [], kTrain = null, kRosy = null, kTramp = null, kSnack = null, kFlow = 0, kGame = null, kJumps = 0, kTrainRide = null;
+let kidsM = [], kBalls = [], kTrain = null, kRosy = null, kTramp = null, kSnack = null, kFlow = 0, kGame = null, kJumps = 0, kTrainRide = null, kHintT = 5;
 const KCOL = { red: 0xE5333D, blue: 0x3F7FE0, yellow: 0xFFD21F, green: 0x4CB84A, pink: 0xFF8FB8, purple: 0x9A5FD8, orange: 0xFF9A2E };
 const rspeak = t => g.speak(t, false, 'rosy_');
 function kidsInit() {
@@ -4218,16 +4219,22 @@ function tickKids(dt) {
   if (!kFlow && !g.paused && kidsS().tk !== today() && inKids() && P_.pos.z > KC.z0 + 1.2) { P_.pos.z = KC.z0 + 1.1; kidsEntry(); }
   // 트램펄린
   const dT = Math.hypot(P_.pos.x - 76.8, P_.pos.z - 144.2);
-  if (dT < 1.25 && P_.pos.y < Y + .3 && P_.vel.y <= 0 && kidsS().tk === today()) { P_.vel.y = 12.5; kJumps++; kTramp.scale.y = .5; sfx('pop'); if (kJumps <= 10) g.speak(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][kJumps - 1]); else if (kJumps === 11) g.speak('Wow!'); }
+  if (dT < 1.25 && P_.pos.y < Y + .3 && P_.vel.y <= 0 && kidsS().tk === today()) { P_.vel.y = 12.5; kJumps++; kTramp.scale.y = .5; sfx('pop');
+    if (!CO.f) { const cf = coFriend(9); if (cf) { coStart(cf, 'tramp'); coSay("Let's jump together! 🤸", 2); } }
+    const tw = CO.f && CO.kind === 'tramp'; if (tw) CO.n = kJumps;
+    if (kJumps <= 10) setTimeout(() => tw && CO.f ? CO.f.talk(NUMEN[kJumps - 1]) : g.speak(NUMEN[kJumps - 1]), tw && kJumps === 1 ? 900 : 0); else if (kJumps === 11) { if (tw) coSay('Wow! We jumped ten times! 🎉', 3); else g.speak('Wow!'); } }
   if (dT > 2.5) kJumps = 0; kTramp.scale.y += (1 - kTramp.scale.y) * Math.min(1, dt * 8);
   // 정글짐 꼭대기 → 미끄럼틀
   if (!ride && P_.pos.y > Y + 2.8 && P_.pos.x > 72.9 && P_.pos.x < 74 && P_.pos.z > 141.7 && P_.pos.z < 143.3) {
     g.speak('Wheee!'); const s0 = new THREE.Vector3(73.2, Y + 3, 142.5), s1 = new THREE.Vector3(76.6, Y, 142.5);
     ride = { T: 0, len: 1.3, eq: 'kslide', f: tt => { const k = tt / 1.3; P_.pos.lerpVectors(s0, s1, k * k); girl.rotation.y = Math.PI / 2; } };
+    if (!CO.f) { const cf = coFriend(10); if (cf) { coStart(cf, 'trail'); CO.weeAt = .1; CO.wee = 0; } }
   }
   // 미니 기차
   const tr = kTrain.userData; tr.a += dt * (kTrainRide ? 1.3 : .5); const tx = 66 + Math.cos(tr.a) * 1.8, tz = 138.8 + Math.sin(tr.a) * 1.05; kTrain.position.set(tx, BASE + 1.02, tz); kTrain.rotation.y = -tr.a - Math.PI / 2;
   if (kTrainRide) { kTrainRide.t += dt; P_.pos.set(tx, BASE + 1.3, tz); P_.vel.set(0, 0, 0); girl.rotation.y = kTrain.rotation.y; if (kTrainRide.t > 12) { kTrainRide = null; P_.pos.set(66, BASE + 1.05, 140.6); say('🚂 Toot toot! 다시 타고 싶으면 기차를 톡!'); } }
+  // 🔴 공 찾기 놀이: 같이 온 친구가 가끔 찾는 색 공을 가리켜 줘요
+  if (kGame && (kHintT -= dt) <= 0) { kHintT = 7; const cf = coFriend(9); if (cf) { const b = kBalls.find(o => o.userData.c === kGame.c); if (b) { for (let i = 0; i < 8; i++) puff(b.position.clone().add(new THREE.Vector3(0, .4, 0)), 'spark'); const L = `Look! A ${kGame.c} ball!`; cf.bub(L + ' 👀', 3); cf.talk(L); } } }
   // 볼풀: 들어가면 공이 출렁
   if (P_.pos.x > 64.8 && P_.pos.x < 68.2 && P_.pos.z > 141.8 && P_.pos.z < 145.2) kBalls.forEach(b => { if (b.position.distanceTo(P_.pos) < 1.1 && Math.random() < dt * 6) b.position.y = BASE + .15 + Math.random() * .9; });
 }
@@ -4235,6 +4242,195 @@ function kidsWelcome(then) {
   kidsS().wel = 1; g.save();
   dogSay('놀이 동네에 키즈카페가 생겼대! 같이 가 보자! 멍!');
   giftReveal('🧸 놀이 동네에 키즈카페가 문을 열었어요!', [{ t: '볼풀 · 정글짐 미끄럼틀 · 트램펄린 · 미니 기차 · 간식 코너' }, { t: '제니에게 "같이 놀자!" 하고 함께 가 봐요 🎈' }], then);
+}
+// ───────── 🤝 같이 놀기: 따라다니는 친구가 놀이기구를 진짜 같이 타요 (트램펄린 · 미끄럼틀 · 그네 · 시소 · 정글짐) ─────────
+function coFriend(r = 10) {
+  if (MEADOW && jenA && jenA.m.visible && JF.mode === 'follow' && jenA.b.pos.distanceTo(P_.pos) < r) return { a: jenA, id: 'jen', talk: t => jspeak(t), bub: (t, s) => { jenBubble(t); jenSayT = s || 3; } };
+  for (const id of NB_IDS) { const F = NBF[id]; if (F.A && F.A.m.visible && F.st.mode === 'follow' && F.A.b.pos.distanceTo(P_.pos) < r) return { a: F.A, id, talk: t => nbTalk(id, t), bub: (t, s) => nbSay(id, t, s) }; }
+  return null;
+}
+const CO = { f: null, kind: '', trail: [], T: 0, n: 0 };
+const coHolds = a => !!(CO.f && CO.f.a === a);
+const coSay = (t, s) => { if (!CO.f) return; CO.f.bub(t, s); CO.f.talk(t.replace(/ [^\x00-\x7F]+$/, '')); };
+function coStart(f, kind) { CO.f = f; CO.kind = kind; CO.trail = []; CO.T = 0; CO.n = 0; f.a.b.vel.set(0, 0, 0); f.a.nav = null; }
+function coEnd(line) { if (!CO.f) return; const a = CO.f.a; if (line) coSay(line, 3); a.b.vel.set(0, 0, 0); a.nav = null; a.m.rotation.x = 0; CO.f = null; CO.kind = ''; CO.trail = []; }
+function coPlace(p, ry) { const a = CO.f.a; a.b.pos.copy(p); a.b.vel.set(0, 0, 0); a.m.position.copy(p); if (ry != null) a.m.rotation.y = ry; }
+const NUMEN = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+function tickCoPlay(dt) {
+  if (!CO.f) return;
+  const a = CO.f.a;
+  if (!a.m.visible) return coEnd();
+  if (CO.kind === 'tramp') {   // 🤸 트램펄린: 지오 맞은편에서 같이 뛰어요
+    const Y = BASE + 1, cx = 76.8, cz = 144.2, dx = P_.pos.x - cx, dz = P_.pos.z - cz, d = Math.hypot(dx, dz) || 1;
+    coPlace(new THREE.Vector3(cx - dx / d * .7, Y + Math.max(0, P_.pos.y - Y) + .01, cz - dz / d * .7), Math.atan2(dx, dz));
+    a.m.userData.arm.rotation.x = P_.pos.y > Y + .6 ? -2.6 : 0;
+    if (Math.hypot(P_.pos.x - cx, P_.pos.z - cz) > 2.5) { a.m.userData.arm.rotation.x = 0; coEnd(CO.n >= 3 ? 'That was so much fun! 🤸' : null); }
+    return;
+  }
+  if (CO.kind === 'trail') {   // 🛝 미끄럼틀·정글짐: 지오가 간 길을 0.8초 뒤에 똑같이 따라와요
+    CO.T += dt; const tt = CO.T - .8, tr = CO.trail;
+    if (!tr.length || tt < 0) return;
+    let i = 0; while (i < tr.length - 1 && tr[i + 1].T < tt) i++;
+    const s = tr[i]; coPlace(new THREE.Vector3(s.p.x, s.p.y, s.p.z + .5), s.ry);
+    if (!CO.wee && tt > (CO.weeAt || .9)) { CO.wee = 1; coSay('Wheee! 🎉', 2); }
+    if (!ride && tt > tr[tr.length - 1].T) { a.b.pos.x += 1; a.m.position.copy(a.b.pos); coEnd(g.shuf(['Again! Again!', "Let's do it again!", 'That was fun!'])[0]); }
+    return;
+  }
+  if (CO.kind === 'game' && !GM) return coEnd();
+  // 'ride' (그네·시소): startRide 안에서 직접 움직여요
+}
+function coRecord() { if (CO.f && CO.kind === 'trail' && ride) CO.trail.push({ T: CO.T, p: P_.pos.clone(), ry: girl.rotation.y }); }
+// ───────── 🎲 친구와 놀이: 🏃 술래잡기 · 🙈 지오가 숨기 · 🚦 무궁화꽃 · 🙋 Simon says · ⚽ 패스 · ⚽ 1:1 축구 ─────────
+function friendObj(id) {
+  if (id === 'jen') return jenA ? { a: jenA, id, name: 'Jenny', talk: t => jspeak(t), bub: (t, s) => { jenBubble(t); jenSayT = s || 3; } } : null;
+  const F = NBF[id]; return F && F.A ? { a: F.A, id, name: F.name, talk: t => nbTalk(id, t), bub: (t, s) => nbSay(id, t, s) } : null;
+}
+const GAMES = {
+  tag: { ic: '🏃', ko: '술래잡기', en: "Let's play tag!", r: "Okay! I'm it! Run!" },
+  hide: { ic: '🙈', ko: '숨바꼭질 (지오가 숨기)', en: "Let's play hide-and-seek!", r: "Okay! I'll count to ten. Go hide!" },
+  rlgl: { ic: '🚦', ko: '무궁화꽃이 피었습니다', en: "Let's play red light, green light!", r: "Okay! Come to me! Don't move on red light!" },
+  simon: { ic: '🙋', ko: 'Simon says', en: "Let's play Simon says!", r: 'Okay! Listen carefully!' },
+  pass: { ic: '⚽', ko: '패스 주고받기', en: "Let's pass the ball!", r: 'Okay! Pass it to me!', only: 'leo' },
+  match: { ic: '🥅', ko: '1:1 축구', en: "Let's play a soccer game!", r: 'Okay! First to three goals wins!', only: 'leo' },
+};
+let GM = null;
+function gameMenu(id) {
+  const f = friendObj(id); if (!f) return;
+  if (isNight()) return g.toast('밤엔 놀이하기 어두워요 🌙');
+  const last = ((id === 'jen' ? jen() : nbS(id)) || {}).lastG;
+  const ks = Object.keys(GAMES).filter(k => !GAMES[k].only || GAMES[k].only === id);
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🎲 ${f.name}와(과) 뭐 하고 놀까?</div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${ks.map(k => `<button class="bk ${k === last ? 'y' : ''}" data-gm="${k}" style="min-width:280px;font-size:20px">${GAMES[k].ic} ${GAMES[k].ko}${k === last ? ' ⭐ 지난번 놀이' : ''}</button>`).join('')}</div>
+    <div class="nav"><button class="bk" id="gmX">◀ 이전</button><span></span></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#gmX').onclick = () => id === 'jen' ? jenMenu(jenA) : nbMenu(id, 'Hi, Jio! What do you want to do?');
+  document.querySelectorAll('#box [data-gm]').forEach(b => b.onclick = () => {
+    const k = b.dataset.gm, G = GAMES[k];
+    g.openModal(`<div class="h2">${G.ic} ${G.ko}</div><div id="gmBox"></div>`);
+    g.sayBox($('#gmBox'), { en: G.en, ko: '', pron: '', id: 'game' }, { free: true, nextLabel: '◀ 이전', skip: () => gameMenu(id), pass: () => {
+      g.closeModal(); const st = id === 'jen' ? jen() : nbS(id); if (st) { st.lastG = k; g.save(); }
+      f.talk(G.r); f.bub(G.r + ' ' + G.ic, 4); setTimeout(() => gameStart(k, f), 1200);
+    } });
+  });
+}
+function gameStart(k, f) {
+  if (f.id === 'jen') JF.mode = 'follow'; else { NBF[f.id].st.mode = 'follow'; NBF[f.id].st.folT = 0; }
+  if (GM) gameEnd(true);
+  coStart(f, 'game'); GM = { k, f, t: 0, n: 0, j: 0 };
+  if (k === 'tag') { GM.it = 'f'; GM.cool = 2; dogSay('도망가! 친구가 술래야! 🏃'); }
+  if (k === 'hide') { GM.ph = 'count'; GM.c = 0; GM.ct = 0; GM.spot = f.a.b.pos.clone(); dogSay('친구가 10까지 세는 동안 숨어! 🙈'); }
+  if (k === 'rlgl') { const d = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); GM.home = P_.pos.clone(); const tp = P_.pos.clone().addScaledVector(d, -12); const fy = navFloorY(Math.floor(tp.x), Math.floor(tp.z), Math.floor(P_.pos.y)); if (fy !== null) tp.y = fy + .01; else tp.copy(P_.pos).add(new THREE.Vector3(0, 0, -6)); GM.goal = tp; GM.ph = 'walk'; GM.light = 'green'; GM.lt = 3; dogSay('친구에게 가까이 가면 이겨! 빨간불엔 멈춰! 🚦'); }
+  if (k === 'simon') { GM.round = 0; GM.score = 0; setTimeout(simonRound, 600); }
+  if (k === 'pass') { GM.passes = 0; setTimeout(passRound, 400); }
+  if (k === 'match') matchStart();
+}
+function gameEnd(quiet, line) {
+  if (!GM) return; const f = GM.f;
+  if (GM.k === 'match' && leoBall) { GM.mball = null; }
+  f.a.m.scale.set(1, 1, 1); f.a.m.userData.arm.rotation.x = 0;
+  GM = null; coEnd(quiet ? null : line || 'That was fun! Let\'s play again! 🎈');
+  if (f.id === 'jen') { JF.mode = 'follow'; } else { NBF[f.id].st.mode = 'follow'; NBF[f.id].st.folT = 0; }
+}
+function gWin(line, gem) { const d = g.day(); if (gem && !d['gw_' + GM.k]) { d['gw_' + GM.k] = 1; g.give('emerald', 1); paintHot(); } hearts(GM.f.a, 8); sfx('ding'); gameEnd(false, line); }
+function tickGame(dt) {
+  if (!GM) return; const f = GM.f, a = f.a, p = a.b.pos, dp = Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z); GM.t += dt;
+  if (isNight() || !a.m.visible || dp > 45) return gameEnd(false, 'I have to go home now. Bye!');
+  if (GM.k === 'tag') {   // 🏃 술래잡기: 술래가 터치하면 술래가 바뀌어요 (4번 바뀌면 끝)
+    GM.cool -= dt;
+    if (GM.it === 'f') { navTo(a, P_.pos.x, P_.pos.z, 3.6, dt); if (GM.cool <= 0 && dp < 1.2) { GM.n++; GM.it = 'j'; GM.cool = 2.5; f.bub("Tag! You're it! 👉", 2); f.talk("Tag! You're it!"); dogSay('이제 지오가 술래! 잡으러 가! 🏃'); } }
+    else { const dx = p.x - P_.pos.x, dz = p.z - P_.pos.z, d = Math.hypot(dx, dz) || 1; if (GM.cool > 1.5) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); } else navTo(a, p.x + dx / d * 4, p.z + dz / d * 4, 3.3, dt);
+      if (GM.cool <= 0 && dp < 1.3) { GM.n++; GM.it = 'f'; GM.cool = 2.5; f.bub('Oh no! You got me! 😆', 2); f.talk('Oh no! You got me!'); } }
+    if (GM.n >= 4 || GM.t > 120) return gWin('Phew! I\'m tired! Good game! 🏃', true);
+    return;
+  }
+  if (GM.k === 'hide') {   // 🙈 지오가 숨고 친구가 찾아요
+    if (GM.ph === 'count') { a.b.vel.set(0, 0, 0); moveBody(a.b, dt); a.m.position.copy(p); a.m.userData.arm.rotation.x = -2.6;
+      if ((GM.ct -= dt) <= 0) { GM.ct = 1; GM.c++; if (GM.c <= 10) { f.talk(NUMEN[GM.c - 1]); f.bub(`${GM.c}… 🙈`, 1); } else { GM.ph = 'seek'; GM.st = 0; GM.wp = null; a.m.userData.arm.rotation.x = 0; f.talk('Ready or not, here I come!'); f.bub('Ready or not, here I come! 👀', 3); } }
+      return; }
+    GM.st += dt; const r = Math.max(2, 14 - GM.st * .3);
+    if (!GM.wp || Math.hypot(GM.wp[0] - p.x, GM.wp[1] - p.z) < 1 || (GM.wt = (GM.wt || 0) - dt) <= 0) { GM.wt = 6; const ang = Math.random() * 6.28; GM.wp = GM.st > 40 ? [P_.pos.x, P_.pos.z] : [P_.pos.x + Math.sin(ang) * r, P_.pos.z + Math.cos(ang) * r]; if (Math.random() < .4) { const L = g.shuf(['Where are you?', 'Are you here?', 'Hmm…'])[0]; f.bub(L + ' 🔍', 2); if (L !== 'Hmm…') f.talk(L); } }
+    navTo(a, GM.wp[0], GM.wp[1], 2.6, dt);
+    if (dp < 2.6) { f.bub('Found you! 😆', 3); f.talk('Found you!'); hearts(a, 6); gameEnd(true); setTimeout(() => { const ff = friendObj(f.id); if (ff) { ff.bub("Let's play again! 🎈", 3); ff.talk("Let's play again!"); } }, 2000); return; }
+    if (GM.st > 75) { f.talk('I give up! Where are you?'); f.bub('I give up! Where are you? 🤷', 4); gWin('You are so good at hiding! 🙈', true); }
+    return;
+  }
+  if (GM.k === 'rlgl') {   // 🚦 무궁화꽃: 초록불엔 걷고 빨간불엔 멈춰요 · 친구에게 닿으면 지오 승
+    const gx = GM.goal; if (Math.hypot(p.x - gx.x, p.z - gx.z) > .8 && GM.ph === 'walk') { if (GM.t > 8) { p.copy(gx); a.m.position.copy(p); } else { navTo(a, gx.x, gx.z, 3.5, dt); return; } }
+    if (GM.ph === 'walk') { GM.ph = 'play'; f.talk('Green light!'); f.bub('🟢 Green light!', 2); a.m.rotation.y = Math.atan2(gx.x - P_.pos.x, gx.z - P_.pos.z); }
+    a.b.vel.set(0, 0, 0); moveBody(a.b, dt); a.m.position.copy(p);
+    const face = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z);
+    a.m.rotation.y = GM.light === 'red' ? face : face + Math.PI;
+    GM.lt -= dt;
+    if (GM.lt <= 0) { GM.light = GM.light === 'green' ? 'red' : 'green'; GM.lt = GM.light === 'green' ? 2 + Math.random() * 2.5 : 2.2; GM.grace = .6; const L = GM.light === 'green' ? 'Green light!' : 'Red light!'; f.talk(L); f.bub((GM.light === 'green' ? '🟢 ' : '🔴 ') + L, 2); }
+    if (GM.light === 'red' && (GM.grace -= dt) <= 0 && Math.hypot(P_.vel.x, P_.vel.z) > .3) { f.talk('I saw you move! Go back!'); f.bub('I saw you move! Go back! 👀', 3); P_.pos.copy(GM.home); P_.vel.set(0, 0, 0); GM.light = 'green'; GM.lt = 2.5; }
+    if (dp < 1.6) return gWin('You got me! You win! 🎉', true);
+    if (GM.t > 150) gameEnd(false);
+    return;
+  }
+  if (GM.k === 'match') return matchTick(dt);
+  if (GM.k === 'simon' || GM.k === 'pass') { const own = document.querySelector('#box #smQ, #box #psBox'); GM.lost = own ? 0 : (GM.lost || 0) + dt; if (GM.lost > 10) return gameEnd(false); }
+  a.b.vel.set(0, 0, 0); moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z);
+}
+// 🙋 Simon says: "Simon says ~!"일 때만 따라 해요
+const SIMON = [['jump', '🦘 Jump', 'Jump!'], ['clap', '👏 Clap', 'Clap your hands!'], ['up', '🙌 Hands up', 'Hands up!'], ['spin', '🔄 Turn around', 'Turn around!'], ['sit', '🧎 Sit down', 'Sit down!']];
+function simonRound() {
+  if (!GM || GM.k !== 'simon') return; const f = GM.f;
+  if (GM.round >= 6) { const L = GM.score >= 5 ? 'Wow! You are a Simon says champion!' : 'Good job! Let\'s play again!'; f.talk(L); g.closeModal(); return GM.score >= 5 ? gWin(L + ' 🏆', true) : gameEnd(false, L + ' 🙋'); }
+  const c = SIMON[Math.floor(Math.random() * SIMON.length)], simon = Math.random() < .65, line = simon ? `Simon says ${c[2].charAt(0).toLowerCase() + c[2].slice(1)}` : c[2];
+  GM.round++; f.talk(line); f.bub(line + ' 🙋', 4);
+  g.openModal(`<div class="h2">🙋 Simon says ${GM.round} / 6 · ⭐ ${GM.score}</div>${dlgLine(line)}<div class="row"><button class="bk" id="smH">🔊 다시 듣기</button></div><p class="note">"Simon says"가 있으면 따라 하고, 없으면 가만히!</p>
+    <div class="row" style="flex-wrap:wrap">${SIMON.map(s => `<button class="bk" data-sm="${s[0]}" style="font-size:18px">${s[1]}</button>`).join('')}<button class="bk y" data-sm="none" style="font-size:18px">🧍 가만히</button></div>
+    <div class="nav"><button class="bk" id="smQ">◀ 그만하기</button><span></span></div>`);
+  $('#smH').onclick = () => f.talk(line); $('#smQ').onclick = () => { g.closeModal(); gameEnd(false); };
+  document.querySelectorAll('#box [data-sm]').forEach(b => b.onclick = () => {
+    if (!GM) return g.closeModal(); const pick = b.dataset.sm, ok = simon ? pick === c[0] : pick === 'none'; g.closeModal();
+    if (pick === 'jump' && P_.ground) P_.vel.y = 8.6; if (pick === 'spin') { let k = 0; const iv = setInterval(() => { girl.rotation.y += .5; if (++k > 12) clearInterval(iv); }, 40); } if (pick === 'up' || pick === 'clap') swingT = .5;
+    if (ok) { GM.score++; sfx('ding'); const L = g.shuf(['Good job!', 'Yes! Great!', 'You got it!'])[0]; f.talk(L); f.bub(L + ' ⭐', 2); }
+    else { const L = simon ? 'Oops! Simon said it!' : "Oops! I didn't say Simon says!"; f.talk(L); f.bub(L + ' 😆', 3); }
+    setTimeout(simonRound, 2600);
+  });
+}
+// ⚽ 패스 주고받기: 지오 "Here you go!" → 레오 "Nice pass!" → 레오가 다시 패스 → 5번
+function passRound() {
+  if (!GM || GM.k !== 'pass' || !leoA) return; const f = GM.f;
+  if (GM.passes >= 5) { g.closeModal(); return gWin('Five passes! We are a great team! ⚽', true); }
+  const fromP = P_.pos.clone(), toP = leoA.b.pos.clone();
+  g.openModal(`<div class="h2">⚽ 패스 ${GM.passes + 1} / 5</div>${dlgLine('Pass the ball to me!')}<div id="psBox"></div>`); f.talk('Pass the ball to me!');
+  g.sayBox($('#psBox'), { en: 'Here you go!', ko: '', pron: '', id: 'leo' }, { free: true, nextLabel: '◀ 그만하기', skip: () => { g.closeModal(); gameEnd(false); }, pass: () => {
+    g.closeModal(); sfx('pop'); kickBall(fromP, toP, () => { if (!GM) return; GM.passes++; const L = 'Nice pass! ' + ['One pass!', 'Two passes!', 'Three passes!', 'Four passes!', 'Five passes!'][GM.passes - 1]; f.talk(L); f.bub(L + ' ⚽', 2);
+      setTimeout(() => kickBall(leoA.b.pos.clone(), P_.pos.clone(), () => setTimeout(passRound, 500)), 1600); });
+  } });
+}
+function kickBall(a0, b0, done) { if (!leoBall) return done(); const t0 = performance.now(), dur = 800; leoBall.visible = true;
+  const st = () => { const k = Math.min(1, (performance.now() - t0) / dur); leoBall.position.set(a0.x + (b0.x - a0.x) * k, a0.y + .22 + Math.sin(k * Math.PI) * .5, a0.z + (b0.z - a0.z) * k); leoBall.rotation.x += .3; if (k < 1) requestAnimationFrame(st); else done(); }; st(); }
+// 🥅 1:1 축구: 축구장에서 공을 몰고 골대에 넣어요 (지오 → 동쪽 골대 · 레오 → 서쪽 골대) · 3골 먼저
+function matchStart() {
+  const Y = BASE + 1.01; P_.pos.set(66, Y, 154.5); yaw = -Math.PI / 2; leoA.b.pos.set(74, Y, 154.5); leoA.m.position.copy(leoA.b.pos);
+  GM.ball = { p: new THREE.Vector3(70, BASE + 1.22, 154.5), v: new THREE.Vector3() }; GM.jio = 0; GM.leo = 0; GM.kick = 0; GM.ko = 1.5;
+  leoBall.visible = true; dogSay('공을 몰고 동쪽 골대(오른쪽)에 넣어! 레오는 반대쪽! ⚽'); GM.f.talk("Kick off!"); GM.f.bub('Kick off! ⚽', 2);
+}
+function matchTick(dt) {
+  if (GM.over) { leoA.b.vel.set(0, 0, 0); moveBody(leoA.b, dt); leoA.m.position.copy(leoA.b.pos); return; }
+  const a = leoA, B_ = GM.ball, Y = BASE + 1.22; GM.ko -= dt;
+  // 지오가 공에 닿으면 차요 (걷는 방향으로)
+  const jd = Math.hypot(P_.pos.x - B_.p.x, P_.pos.z - B_.p.z), mv = Math.hypot(P_.vel.x, P_.vel.z);
+  if (jd < .75 && GM.ko <= 0) { const dx = B_.p.x - P_.pos.x, dz = B_.p.z - P_.pos.z, d = Math.hypot(dx, dz) || 1; B_.v.set(dx / d * (4 + mv * 1.1), 0, dz / d * (4 + mv * 1.1)); sfx('pop'); }
+  // 레오: 공 뒤로 돌아가서 서쪽 골대 쪽으로 차요 (지오보다 조금 느려요)
+  const tgx = B_.p.x + .6, tgz = B_.p.z + (154.5 - B_.p.z) * -.15; navTo(a, tgx, tgz, 3.4, dt);
+  const ld = Math.hypot(a.b.pos.x - B_.p.x, a.b.pos.z - B_.p.z); if (ld < .8 && GM.ko <= 0 && (GM.kick -= dt) <= 0) { GM.kick = .8; const dz = 154.5 + (Math.random() - .5) * 3 - B_.p.z; B_.v.set(-6, 0, dz * 1.2); sfx('pop'); }
+  // 공 굴러가기 · 경기장 벽에 튕겨요
+  B_.p.addScaledVector(B_.v, dt); B_.v.multiplyScalar(Math.pow(.35, dt)); B_.p.y = Y;
+  if (B_.p.z < 149.6) { B_.p.z = 149.6; B_.v.z *= -.7; } if (B_.p.z > 159.4) { B_.p.z = 159.4; B_.v.z *= -.7; }
+  const inGoal = B_.p.z > 152 && B_.p.z < 157;
+  if (B_.p.x > 80.2 && inGoal) return matchGoal('jio'); if (B_.p.x < 60.8 && inGoal) return matchGoal('leo');
+  if (B_.p.x > 80.2) { B_.p.x = 80.2; B_.v.x *= -.7; } if (B_.p.x < 60.8) { B_.p.x = 60.8; B_.v.x *= -.7; }
+  leoBall.position.copy(B_.p); leoBall.rotation.x += B_.v.length() * dt * 3;
+  if (GM.t > 240) { const L = GM.jio > GM.leo ? 'Time is up! You win!' : GM.jio < GM.leo ? 'Time is up! I win!' : "Time is up! It's a tie!"; GM.f.talk(L); gameEnd(false, L + ' ⚽'); }
+}
+function matchGoal(who) {
+  GM[who]++; sfx('ding'); const nw = n => NUMW[n] || String(n), sc = `${nw(GM.jio)[0].toUpperCase() + nw(GM.jio).slice(1)} to ${nw(GM.leo)}!`;
+  const L = who === 'jio' ? 'Goal! Nice shot, Jio!' : 'Goal! Yes!'; GM.f.talk(L); GM.f.bub(L + ' ⚽', 2); say(`⚽ 지오 ${GM.jio} : ${GM.leo} 레오`); setTimeout(() => g.speak(sc), 1600);
+  if (GM.jio >= 3 || GM.leo >= 3) { const win = GM.jio >= 3; GM.over = 1; GM.ball.v.set(0, 0, 0); setTimeout(() => { if (!GM) return; if (win) gWin('You win! Good game, Jio! 🏆', true); else gameEnd(false, 'I win! Good game, Jio! 🤝'); }, 2600); GM.ko = 99; return; }
+  GM.ball.p.set(70, BASE + 1.22, 154.5); GM.ball.v.set(0, 0, 0); GM.ko = 2; P_.pos.set(66, BASE + 1.01, 154.5); leoA.b.pos.set(74, BASE + 1.01, 154.5); leoA.nav = null;
 }
 // ───────── 🛝 놀이터 (초원 집터 동남쪽) ─────────
 const PG = { id: 'playground', name: '🛝 놀이터', x: 48, z: 131, r: 9 };
@@ -4307,7 +4503,9 @@ function pgTap(eq) {
 }
 function splash() { sfx('pop'); g.wordSay('Splash!'); P_.vel.y = 5; for (let i = 0; i < 12; i++) { const p = new THREE.Vector3(P_.pos.x + (Math.random() - .5), P_.pos.y + .1, P_.pos.z + (Math.random() - .5)); puff(p, 'smoke'); } }
 function startRide(eq) {
-  const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), friend = JF.mode === 'follow' && jenA && jenA.b.pos.distanceTo(P_.pos) < 14;
+  const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), cf = CO.f ? null : coFriend(14), friend = !!cf && (eq === 'swing' || eq === 'seesaw');
+  if (cf) { coStart(cf, friend ? 'ride' : 'trail'); CO.wee = 0; CO.weeAt = eq === 'slide' ? 1.6 : 2.2; }
+  const fa = cf && cf.a;
   let T = 0, len = 0, f;
   if (eq === 'slide') { const s = pgSlide, sled = env().snow > .3; let sm = null; if (sled) { sm = box(.7, .1, .45, lam(0xE5333D)); scene.add(sm); }
     len = 3.4; f = t => { if (t < 1) { P_.pos.copy(s.lad).add(V(0, ease(t) * 2.15, 0)); yaw = -Math.PI / 2; } else if (t < 1.4) P_.pos.copy(s.top).add(V(-.6 + (t - 1) * 1.5, 0, 0)); else if (t < 2.6) { const k = (t - 1.4) / 1.2; P_.pos.lerpVectors(s.top, s.low, k); if (Math.random() < .3) puff(P_.pos, sled ? 'smoke' : 'spark'); } else P_.pos.copy(s.low).add(V((t - 2.6) * 1.2, -.24, 0));
@@ -4315,13 +4513,13 @@ function startRide(eq) {
       if (t > 1.6 && t < 3.3) { const k = Math.max(0, Math.min(1, (t - 2.0) / 1.2)); D_.pos.lerpVectors(s.top, s.low, k); D_.vel.set(0, 0, 0); } };
     setTimeout(() => g.speak(sled ? 'Wheee!' : PG_EQ.slide.wee), 1500); ride = { f, len, end: () => { if (sm) scene.remove(sm); } }; }
   if (eq === 'swing') { const piv = pgSwing[0]; len = 6; const pw = piv.getWorldPosition(new THREE.Vector3());
-    f = t => { const a = Math.sin(t * 2.6) * Math.min(.7, .2 + t * .15) * (t > 5 ? (6 - t) : 1); piv.rotation.x = a; const p = V(0, -2.05, 0).applyAxisAngle(V(1, 0, 0), a).add(pw); P_.pos.set(p.x, p.y - .55, p.z); yaw = Math.PI; girl.rotation.y = 0; if (friend) { jenA.b.pos.set(pw.x, BASE + 1.01, pw.z - 1.4); jenA.b.vel.set(0, 0, 0); jenA.m.position.copy(jenA.b.pos); jenA.m.rotation.y = 0; jenA.m.userData.arm.rotation.x = -1.4 + Math.sin(t * 2.6) * .4; } else { D_.pos.set(pw.x + .2, BASE + 1.01, pw.z - 1.3); D_.vel.set(0, 0, 0); } };
-    if (friend) setTimeout(() => jfSay('Here we go! Wheee!', 3), 800);
-    setTimeout(() => g.speak(PG_EQ.swing.wee), 2600); ride = { f, len, end: () => { piv.rotation.x = 0; } }; }
+    f = t => { const a = Math.sin(t * 2.6) * Math.min(.7, .2 + t * .15) * (t > 5 ? (6 - t) : 1); piv.rotation.x = a; const p = V(0, -2.05, 0).applyAxisAngle(V(1, 0, 0), a).add(pw); P_.pos.set(p.x, p.y - .55, p.z); yaw = Math.PI; girl.rotation.y = 0; if (friend) { const piv2 = pgSwing[1], pw2 = piv2.getWorldPosition(new THREE.Vector3()), a2 = Math.sin(t * 2.6 + .9) * Math.min(.7, .2 + t * .15) * (t > 5 ? (6 - t) : 1); piv2.rotation.x = a2; const p2 = V(0, -2.05, 0).applyAxisAngle(V(1, 0, 0), a2).add(pw2); fa.b.pos.set(p2.x, p2.y - .55, p2.z); fa.b.vel.set(0, 0, 0); fa.m.position.copy(fa.b.pos); fa.m.rotation.y = 0; } else { D_.pos.set(pw.x + .2, BASE + 1.01, pw.z - 1.3); D_.vel.set(0, 0, 0); } };
+    if (friend) { setTimeout(() => coSay('Higher! Higher! 🎈', 3), 900); setTimeout(() => coSay('Wheee!', 2), 3800); }
+    setTimeout(() => g.speak(PG_EQ.swing.wee), 2600); ride = { f, len, end: () => { piv.rotation.x = 0; pgSwing[1].rotation.x = 0; if (CO.kind === 'ride') coEnd('That was fun! 🎈'); } }; }
   if (eq === 'seesaw') { len = 6; f = t => { const a = Math.sin(t * 2.4) * .28 * (t > 5 ? 6 - t : 1); pgSaw.rotation.z = a; pgSaw.updateMatrixWorld(); const L_ = pgSaw.localToWorld(V(-1.75, .15, 0)), R_ = pgSaw.localToWorld(V(1.75, .15, 0));
       P_.pos.set(L_.x, L_.y - .05, L_.z); yaw = -Math.PI / 2; girl.rotation.y = Math.PI / 2;
-      if (friend) { jenA.b.pos.set(R_.x, R_.y - .05, R_.z); jenA.b.vel.set(0, 0, 0); jenA.m.position.copy(jenA.b.pos); jenA.m.rotation.y = -Math.PI / 2; } else { D_.pos.set(R_.x, R_.y, R_.z); D_.vel.set(0, 0, 0); } };
-    setTimeout(() => g.speak(PG_EQ.seesaw.wee), 1200); ride = { f, len, end: () => { pgSaw.rotation.z = 0; } }; }
+      if (friend) { fa.b.pos.set(R_.x, R_.y - .05, R_.z); fa.b.vel.set(0, 0, 0); fa.m.position.copy(fa.b.pos); fa.m.rotation.y = -Math.PI / 2; const up = Math.sin(t * 2.4) > 0; if (up !== CO.up && t > .5) { CO.up = up; coSay(up ? 'Down! ⬇' : 'Up! ⬆', 1); } } else { D_.pos.set(R_.x, R_.y, R_.z); D_.vel.set(0, 0, 0); } };
+    setTimeout(() => g.speak(PG_EQ.seesaw.wee), 1200); ride = { f, len, end: () => { pgSaw.rotation.z = 0; if (CO.kind === 'ride') coEnd('Yay! Again? 🎈'); } }; }
   if (eq === 'gym') { len = 3.6; const st = V(68.9, BASE + 1, 75.5).add(POFF); f = t => { if (t < 1.6) { const k = ease(t / 1.6); P_.pos.set(st.x + k * 1.6, st.y + k * 2.15, st.z); } else if (t < 3) { P_.pos.copy(pgGym); if (t > 2 && t < 2.1) for (let i = 0; i < 10; i++) puff(V(pgGym.x, pgGym.y + 1.6, pgGym.z), 'spark'); } else { const k = (t - 3) / .6; P_.pos.set(pgGym.x + 1.4 * k, pgGym.y - 2.15 * k * k, pgGym.z); } };
     setTimeout(() => g.speak(PG_EQ.gym.wee), 2000); ride = { f, len }; }
   if (eq === 'sand') { len = 2.2; const spot = V(Math.min(79.6 + POFF.x, Math.max(74.4 + POFF.x, P_.pos.x)), BASE + 1, Math.min(77.6 + POFF.z, Math.max(74.4 + POFF.z, P_.pos.z))); f = t => { if (Math.random() < .25) puff(V(spot.x, spot.y + .2, spot.z), 'smoke'); };
@@ -4329,7 +4527,7 @@ function startRide(eq) {
   ride.T = 0; ride.eq = eq;
 }
 function tickRide(dt) {
-  if (!ride) return; ride.T += dt; P_.vel.set(0, 0, 0); ride.f(Math.min(ride.T, ride.len)); if (ride.eq === 'slide' || ride.eq === 'gym') girl.rotation.y = Math.PI / 2;
+  if (!ride) return; ride.T += dt; P_.vel.set(0, 0, 0); ride.f(Math.min(ride.T, ride.len)); coRecord(); if (ride.eq === 'slide' || ride.eq === 'gym') girl.rotation.y = Math.PI / 2;
   if (ride.T >= ride.len) { const r = ride; ride = null; if (r.end) r.end(); P_.pos.y += .02; pgStamp(); }
 }
 function pgStamp() {
@@ -4343,7 +4541,7 @@ function pgStamp() {
   $('#psOk').onclick = () => g.closeModal();
 }
 function tickPlayground(dt) {
-  if (!MEADOW || !EXT) return; tickRide(dt); tickKids(dt);
+  if (!MEADOW || !EXT) return; tickRide(dt); tickKids(dt); tickCoPlay(dt);
   const rain = env().w === 'rain'; puddles.forEach(p => p.visible = rain);
 }
 
@@ -5515,7 +5713,7 @@ function jfSnowEnd(quiet) {
   if (quiet) return; did('throw'); hearts(jenA, 8); jfSay('You win! That was so much fun! ❄️', 4); g.give('cookie', 1); paintHot(); g.save();
   giftReveal('❄️ 눈싸움 승리!', [{ t: `제니를 ${JF.hits}번 맞혔어요! (지오는 ${JF.got || 0}번 맞았어요)` }, { t: '쿠키 1개', img: g.img('cookie') }], () => {});
 }
-function jfBye() {
+function jfBye() { if (GM) gameEnd(true);
   g.openModal(`<div class="h2">👋 제니 집에 보내기</div><div id="jfBox"></div>`);
   g.sayBox($('#jfBox'), { en: 'Bye, Jenny!', ko: '', pron: '', id: 'jen' }, { free: true, nextLabel: '◀ 이전', skip: () => jenMenu(jenA), pass: () => { g.closeModal(); JF.mode = 'home', JF.goHome = 1; jfSay('Bye, Jio! See you later! 👋'); hud(); } });
 }
@@ -5542,7 +5740,7 @@ function findHideSpot() {
   const sp = HIDE_SPOTS.map(([x, z]) => ({ x: x + .5, z: z + .5, d: Math.hypot(x - ex, z - ez) })).filter(q => q.d > 12 && q.d < 40).sort((a, b) => a.d - b.d)[0] || { x: JV.x, z: JV.z };
   return { x: sp.x, y: height(Math.floor(sp.x), Math.floor(sp.z)) + 1, z: sp.z };
 }
-function jfHideStart() {
+function jfHideStart() { if (GM) gameEnd(true);
   const turns = [{ j: "Okay! Close your eyes and count to ten!", cards: [{ en: "Let's play hide-and-seek!" }] }];
   jspeak("Okay! Close your eyes and count to ten!");
   g.openModal(`<div class="h2">🙈 숨바꼭질 · Hide-and-Seek</div><p style="font:400 20px Jua">Jenny: "Okay! Close your eyes and count to ten!"</p><div id="jfBox"></div>`);
@@ -5572,6 +5770,7 @@ function jfVisitTap() {
 }
 // tickJenny 맨 앞에서 불러요. true를 돌려주면 원래 움직임(집 짓기·어슬렁)은 건너뛰어요
 function tickJenFriend(a, dt) {
+  if (coHolds(a)) { if (jenSayT > 0 && (jenSayT -= dt) <= 0 && jenBub) { a.m.remove(jenBub); jenBub = null; } return true; }   // 🤝 같이 노는 중
   a.homeOK = JF.mode === 'follow' || !!JF.goHome;
   const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z), t = performance.now() / 1000;
   if (isNight() && (JF.mode === 'follow' || JF.mode === 'visit')) { JF.mode = 'home', JF.goHome = 1; jfSay('I have to go home. Good night, Jio! 🌙', 4); }
@@ -5755,13 +5954,13 @@ function jenMenu(a) {
   g.openModal(`<button class="bk close" data-c="1">✕</button>${jTop()}
     <p class="note">${nx != null ? `다음 하트까지 💛 ${nx - (jen().xp || 0)} · 하루에 대화·부탁·선물 한 번씩 하트가 차요` : '제니와 단짝 친구예요! 💛'}</p>
     <div class="row"><button class="bk g" id="jTalk">🗣 이야기하기</button><button class="bk y" id="jHelp">🤝 제니 부탁</button><button class="bk" id="jGift">🎁 선물하기</button></div>
-    <div class="row">${JF.mode === 'follow' ? '<button class="bk" id="jfBye">👋 Bye, Jenny! (집에 보내기)</button>' : '<button class="bk g" id="jfGo">🎈 같이 놀자!</button>'}<button class="bk b" id="jfHide">🙈 숨바꼭질</button></div><div class="row"><button class="bk y" id="jDeco">🏠 꾸미기 아이디어</button></div>
+    <div class="row">${JF.mode === 'follow' ? '<button class="bk" id="jfBye">👋 Bye, Jenny! (집에 보내기)</button>' : '<button class="bk g" id="jfGo">🎈 같이 놀자!</button>'}<button class="bk b" id="jfHide">🙈 숨바꼭질</button></div><div class="row"><button class="bk g" id="jGames">🎲 다른 놀이 하자!</button><button class="bk y" id="jDeco">🏠 꾸미기 아이디어</button></div>
     <div id="jGifts"></div><div class="row"><button class="bk" id="jBye">닫기</button></div>`);
   if ($('#jfGo')) $('#jfGo').onclick = () => snowOn() && !isNight() ? jfSnowInvite() : jfInvite(); if ($('#jfBye')) $('#jfBye').onclick = jfBye; $('#jfHide').onclick = () => isNight() ? g.toast('밤엔 숨바꼭질하기 어두워요 🌙') : jfHideStart();
   const close = () => g.closeModal();
   document.querySelector('#box [data-c]').onclick = close; $('#jBye').onclick = close;
   $('#jTalk').onclick = () => { if (jen().talk === today()) { const tops = J_TOPIC.filter(q => q.lv <= jHearts()), tp = g.shuf(tops)[0]; jenConvo([{ j: tp.j, cards: tp.c.map(en => ({ en, r: tp.r })) }], () => jenMenu(a)); } else talkJenny(a); };
-  $('#jHelp').onclick = () => talkVillager(a); $('#jDeco').onclick = jenDecoTip;
+  $('#jHelp').onclick = () => talkVillager(a); $('#jDeco').onclick = jenDecoTip; $('#jGames').onclick = () => gameMenu('jen');
   $('#jGift').onclick = () => {
     $('#jGifts').innerHTML = foods.length ? `<p class="note">제니에게 줄 음식을 골라요</p><div class="row">${foods.map(k => `<button class="bk" data-jg="${k}" style="min-height:56px"><img src="${g.img(k)}" style="width:36px;height:36px;image-rendering:pixelated;vertical-align:middle"> ${S.inv[k]}</button>`).join('')}</div>` : '<p class="note">가방에 음식이 없어요 🍎</p>';
     document.querySelectorAll('#box [data-jg]').forEach(b => b.onclick = () => { const k = b.dataset.jg; S.inv[k]--; g.save(); paintHot(); close(); jspeak('Wow, thank you so much!'); jenBubble('Wow, thank you so much! 💕'); jenXP('gift'); });
@@ -6388,7 +6587,7 @@ function loop() {
   if ((dd > 12 && !(dAct && dAct.k === 'stay')) || (!flying && D_.pos.y < P_.pos.y - 4 && !(dAct && dAct.k === 'stay'))) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   magicClamp(D_); dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 && !dAct ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5; postDogAct();
-  if (!(SPX.freeze > 0)) tickAnimals(dt); tickCrops(dt); if (!(SPX.freeze > 0)) tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickGB(dt); tickStation(dt); tickRegion(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); tickSpellFx(dt); tickNavDoors(dt); if (fountains.length && Math.random() < dt * 6) fountains.forEach(f => { if (Math.hypot(f[0] - P_.pos.x, f[2] - P_.pos.z) < 24) puff(new THREE.Vector3(f[0], f[1], f[2]), 'water'); }); if (fenceDirty) rebuildFences();
+  if (!(SPX.freeze > 0)) tickAnimals(dt); tickCrops(dt); if (!(SPX.freeze > 0)) tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickGB(dt); tickStation(dt); tickRegion(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); tickSpellFx(dt); tickNavDoors(dt); if (MEADOW) { try { tickGame(dt); } catch (e) { console.error(e); try { gameEnd(true); } catch (e2) { GM = null; CO.f = null; CO.kind = ''; } } } if (fountains.length && Math.random() < dt * 6) fountains.forEach(f => { if (Math.hypot(f[0] - P_.pos.x, f[2] - P_.pos.z) < 24) puff(new THREE.Vector3(f[0], f[1], f[2]), 'water'); }); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen() && MEADOW) {
@@ -6427,5 +6626,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
