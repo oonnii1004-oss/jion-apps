@@ -34,7 +34,7 @@ const ITEMS = {
   dg42: { id: 'dg42', name: '단꿈e 4-2', unit: '차시', total: 20, base: 3, target: '2027-01-20', note: true },
   dg51: { id: 'dg51', name: '단꿈e 5-1', unit: '차시', total: null, base: 0, target: null, note: true, sub: '단원별 3단계 · 1단원은 정주연부터' },
   /* 원리셈 4-1 큰 수의 곱셈: 6주차 × 5일 = 30일 · 4주차 4일까지 함(12/13) → 12/10·12/12 기록 2일 + 그 전 17일 */
-  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 16,   /* 12/13까지 4주 4일(19일째) = 16 + 12/10·12/12·12/13 (2026-12-21 바로잡음) */ target: '2026-12-28', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
+  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 16,   /* 12/13까지 4주 4일(19일째) = 16 + 12/10·12/12·12/13 (2026-12-21 바로잡음) */ target: '2026-12-30', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
   w42: { id: 'w42', name: '원리셈 4-2 나눗셈', unit: 'Day', total: 28, base: 0, target: '2027-01-18' },
   c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', tag: '빨강연산', unit: '쪽', total: 88, base: 0, target: '2027-02-05' },
   w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-21' },
@@ -319,11 +319,11 @@ function compute(s, upto, opt) {
     const future = opt.assumeAfter && k > opt.assumeAfter;
     if (p.note && (future || c.note != null)) {
       const { n1, n2, n3 } = p.note;
-      if (n1) { Q.shift(); P2.push({ id: n1.id, ch: n1.ch, due: addD(k, 1) }); P3.push({ id: n1.id, ch: n1.ch, due: addD(k, 7) }); }
+      if (n1) { Q.shift(); P2.push({ id: n1.id, ch: n1.ch, due: addD(k, 1), r1: k }); P3.push({ id: n1.id, ch: n1.ch, due: addD(k, 7), r1: k }); }
       if (n2) P2.splice(P2.indexOf(n2), 1);
       if (n3) P3.splice(P3.indexOf(n3), 1);
     }
-    if (mt && ITEMS[mt.id].note && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k) });
+    if (mt && ITEMS[mt.id].note && (future || c[mt.id] != null)) Q.push({ id: mt.id, ch: mt.from, from: firstN1(k), lec: k });
     Object.values(p.line).forEach(x => {
       const add = future ? x.amt : (c[x.id] != null ? Number(c[x.id]) : 0);
       if (!add) return; prog[x.id] += add; const it = ITEMS[x.id];
@@ -358,10 +358,10 @@ function tasksFor(s, k, comp) {
   p.fixed.forEach(fid => {
     const f = FIXED.find(z => z.id === fid); let what = '', sub = '';
     if (fid === 'note' && p.note) {
-      const { n1, n2, n3 } = p.note, nm = x => `${SHORT_ITEM[x.id]} ${x.ch}차시`, cnt = x => starCount(s, x.id, x.ch);
+      const { n1, n2, n3 } = p.note, md = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`, nm = x => `단꿈수학 ${SHORT_ITEM[x.id]} ${x.ch}차시` + (x.lec ? ` (${md(x.lec)} 강의)` : x.r1 ? ` (${md(x.r1)}에 처음 쓴 노트)` : ''), cnt = x => starCount(s, x.id, x.ch);
       const star = x => k <= today() ? ` ☆${cnt(x)}개` : ' ☆';
-      const pre = [n3 && `3회독 ${nm(n3)}${star(n3)}`, n2 && `2회독 ${nm(n2)}${star(n2)}`].filter(Boolean);
-      if (n1) { what = `1회독 ${nm(n1)}`; sub = (n1.late ? '지난번 거부터 하자 · ' : '') + (pre.length ? '먼저 ' + pre.join(' → ') : '모르면 ☆'); }
+      const pre = [n3 && `3회독: ${nm(n3)}${star(n3)}`, n2 && `2회독: ${nm(n2)}${star(n2)}`].filter(Boolean);
+      if (n1) { what = `1회독: ${nm(n1)}`; sub = (n1.late ? '지난번 거부터 하자 · ' : '') + (pre.length ? '먼저 ' + pre.join(' → ') : '모르면 ☆'); }
       else { what = pre.join(' · '); sub = n3 ? '알면 ○, 또 틀리면 ☆ 하나 더' : '알면 ☆에 ○, 또 틀리면 ☆☆'; }
       const all = [n3, n2].filter(Boolean);
       if (!n1 && k <= today() && all.every(x => cnt(x) === 0)) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
