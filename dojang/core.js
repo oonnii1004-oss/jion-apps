@@ -222,8 +222,8 @@ function wallet(s, T, comp) {
   const nm = new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 1);
   return { rows, lost, total: WALLET.base - lost, spend: WALLET.base - WALLET.save - lost, payday: `${nm.getMonth() + 1}월 1일` };
 }
-const freshState = () => ({ days: {}, rv: {}, rvn: {}, rvq: {}, wish: {}, cfg: {} });
-function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
+const freshState = () => ({ days: {}, rv: {}, rvn: {}, rvq: {}, rvd: {}, wish: {}, cfg: {} });
+function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.rvd = s.rvd || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
 
 /* 경로 쓰기: 상태 객체에 op 적용 (낙관적 반영) */
 function applyOp(s, op) {
@@ -318,7 +318,7 @@ function compute(s, upto, opt) {
     const mt = p.line.math;
     const futureK = opt.assumeAfter && k > opt.assumeAfter;
     /* 다시 볼 ☆이 하나도 없는 2·3회독은 할 게 없으니 지나간 날엔 저절로 끝 */
-    if (!futureK) [P2, P3].forEach(P => { for (let i = P.length - 1; i >= 0; i--) if (P[i].due <= k && starCount(s, P[i].id, P[i].ch) === 0) P.splice(i, 1); });
+    if (!futureK) [P2, P3].forEach(P => { for (let i = P.length - 1; i >= 0; i--) if (P[i].due <= k && rvSkip(s, P[i])) P.splice(i, 1); });
     let n1 = null, n2 = null, n3 = null;
     if (noteDay(k)) {
       if (Q[0] && Q[0].from <= k) n1 = { ...Q[0], late: Q[0].from < k };
@@ -387,9 +387,9 @@ function tasksFor(s, k, comp) {
       if (n1) { what = `1회독: ${nm(n1)}`; sub = (n1.late ? '지난번 거부터 하자 · ' : '') + (pre.length ? '먼저 ' + pre.join(' → ') : '모르면 ☆'); }
       else { what = pre.join(' · '); sub = n3 ? '알면 ○, 또 틀리면 ☆ 하나 더' : '알면 ☆에 ○, 또 틀리면 ☆☆'; }
       const nr = (s.days[k] || {}).nr || {}, MK = { n1: '①', n2: '②', n3: '⑦' };
-      parts = [['n3', n3, '3회독', '☆ 문제만'], ['n2', n2, '2회독', '☆ 문제만'], ['n1', n1, '1회독', '처음부터 다']].filter(z => z[1]).map(([key, x, nm2, how]) => ({ key, mark: MK[key], label: `${nm2}: ${nm(x)}`, how, done: !!nr[key] || c.note != null }));
+      parts = [['n3', n3, '3회독', '☆ 문제만'], ['n2', n2, '2회독', '☆ 문제만'], ['n1', n1, '1회독', '처음부터 다']].filter(z => z[1]).map(([key, x, nm2, how]) => ({ key, mark: MK[key], label: `${nm2}: ${nm(x)}`, how, id: x.id, ch: x.ch, done: !!nr[key] || c.note != null }));
       const all = [n3, n2].filter(Boolean);
-      if (!n1 && k <= today() && all.every(x => cnt(x) === 0)) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
+      if (!n1 && k <= today() && all.every(x => rvSkip(s, x))) return;   /* 다시 볼 ☆이 하나도 없으면 칸 생략 */
     }
     if ((fid === 'chA' || fid === 'chB') && p.hw) { what = `${SHORT_ITEM[p.hw.id]} ${p.hw.n}회차 ${fid === 'chA' ? '앞부분' : '뒷부분'}`; sub = '풀기 → 채점 → 고치기'; }
     if (fid === 'ani' && dow(k) === 6) what = '보스데이';
@@ -451,6 +451,10 @@ function marksOf(s, id, ch) {
   return out;
 }
 const starCount = (s, id, ch) => Object.keys(marksOf(s, id, ch)).length;
+/* 1회독 ☆ 기록을 했는지 (rvd/<책>/<차시> = 기록한 시각) — '기록 안 함'과 '다 맞음(☆ 0개)'을 구분 (2026-12-21) */
+const rvRecorded = (s, id, ch) => !!(((s.rvd || {})[id] || {})[ch]);
+const RV_CUT = '2026-12-15';   /* 이날부터 1회독한 노트는 ☆ 기록이 없으면 2·3회독을 지우지 않고 기록부터 하게 함 (그 전 노트는 예전 규칙) */
+const rvSkip = (s, x) => starCount(s, x.id, x.ch) === 0 && (rvRecorded(s, x.id, x.ch) || !x.r1 || x.r1 < RV_CUT);
 function allMarks(s) {
   const L = [], ids = new Set(Object.keys(s.rv || {}).concat(Object.keys(s.rvn || {})));
   ids.forEach(id => { const chs = new Set(Object.keys((s.rv || {})[id] || {}).concat(Object.keys((s.rvn || {})[id] || {})));
