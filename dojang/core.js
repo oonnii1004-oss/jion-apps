@@ -34,9 +34,9 @@ const ITEMS = {
   dg42: { id: 'dg42', name: '단꿈e 4-2', unit: '차시', total: 20, base: 3, target: '2027-01-20', note: true },
   dg51: { id: 'dg51', name: '단꿈e 5-1', unit: '차시', total: null, base: 0, target: null, note: true, sub: '단원별 3단계 · 1단원은 정주연부터' },
   /* 원리셈 4-1 큰 수의 곱셈: 6주차 × 5일 = 30일 · 4주차 4일까지 함(12/13) → 12/10·12/12 기록 2일 + 그 전 17일 */
-  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 17, target: '2026-12-28', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
+  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 16,   /* 12/13까지 4주 4일(19일째) = 16 + 12/10·12/12·12/13 (2026-12-21 바로잡음) */ target: '2026-12-28', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
   w42: { id: 'w42', name: '원리셈 4-2 나눗셈', unit: 'Day', total: 28, base: 0, target: '2027-01-18' },
-  c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', unit: '쪽', total: 88, base: 0, target: '2027-02-05' },
+  c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', tag: '빨강연산', unit: '쪽', total: 88, base: 0, target: '2027-02-05' },
   w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-21' },
   w44: { id: 'w44', name: '원리셈 4-4 소수', unit: 'Day', total: 28, base: 0, target: '2027-03-15' },
   rd: { id: 'rd', name: '빨강도형 D2', unit: '쪽', total: 95, base: 17, target: '2027-01-17', step: 4, sub: '하루 4쪽 · 학기엔 주말, 방학엔 매일' },
@@ -58,7 +58,7 @@ const HJ_TITLE = ['', '01 改 고칠 개', '02 選 가릴 선', '03 着 붙을 �
 const LINES = [
   { id: 'math', name: '수학 강의 · 단꿈e', tag: '수학', items: ['dg42', 'dg51'],
     amt: k => k < START ? 0 : k < MATH_DAILY ? ([1, 5].includes(dow(k)) ? 1 : 0) : (isWE(k) ? 0 : 1) },
-  { id: 'calc', name: '연산 · 한 권씩 격파', tag: '연산', items: ['w41', 'w42', 'c4', 'w43', 'w44'],
+  { id: 'calc', name: '연산 · 한 권씩 격파', tag: '원리셈', items: ['w41', 'w42', 'c4', 'w43', 'w44'],
     amt: (k, it) => { if (k < START) return 0; if (!isVac(k) && k >= '2026-12-15' && k < MATH_DAILY && [1, 5].includes(dow(k))) return 0;   /* 학기 중 단꿈수학 날(월·금)은 원리셈 쉼 (2026-12-15) */ const n = isVac(k) ? (isWE(k) ? 1 : 2) : 1; return it.unit === '쪽' ? n * 3 : n; } },
   { id: 'geo', name: '도형 · 빨강도형', tag: '도형', items: ['rd'],
     amt: k => k < START ? 0 : (isVac(k) || isWE(k)) ? 4 : 0 },
@@ -353,7 +353,7 @@ function tasksFor(s, k, comp) {
       what = x.from === x.to ? `${a[0]} ${a[1]}회` : a[0] === b[0] ? `${a[0]} ${a[1]}~${b[1]}회` : `${a[0]} ${a[1]}회 · ${b[0]} ${b[1]}회`; }
     if (line.id === 'dsr') { const u = Math.ceil(x.from / 2); what = `${u} ${DS_TITLE[u] || ''}`; sub = x.from % 2 ? '1차시 · 설쌤의 강독' : '2차시 · 설쌤의 메시지'; }
     if (line.id === 'hanja') { what = HJ_TITLE[x.from] || `${x.from}번`; sub = /정리/.test(what) ? '정리 2쪽' : /맛보기/.test(what) ? '한 권 마지막!' : '하루 4쪽'; }
-    out.push({ id: x.id, name: it.name, what, sub, tag: line.tag, amt: x.amt, checked: c[x.id] != null });
+    out.push({ id: x.id, name: it.name, what, sub, tag: it.tag || line.tag, amt: x.amt, checked: c[x.id] != null });
   });
   p.fixed.forEach(fid => {
     const f = FIXED.find(z => z.id === fid); let what = '', sub = '';
