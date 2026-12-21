@@ -210,12 +210,12 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211210"></script>
+<script src="core.js?v=2612211330"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c' };
-const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { hw: '스쿨리뷰 등', oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
@@ -303,6 +303,7 @@ function pToday(s, comp, rw, T) {
     const id = b.dataset.t, on = b.classList.contains('on');
     if (!on && needStart(T, id)) { toast('먼저 ▶ 시작을 눌러야 동그라미를 칠 수 있어!'); const g = b.querySelector('[data-go]'); if (g) { g.classList.add('nudge'); setTimeout(() => g.classList.remove('nudge'), 1200); } return; }
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
+    if (id === 'note' && !on && !b._ok) { noteAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (PZ_IDS.includes(id) && !on && !b._ok) { pzAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'oo') Sync.set(`days/${T}/part/oo`, null);
     const tx = (((Sync.state.days[T] || {}).t) || {})[id];
@@ -357,7 +358,7 @@ function planView(s, T, comp, plan) {
       else st = `<span class="ok">예정대로 가는 중 · ${hmM(b.end)} 끝</span>`;
     }
     const ddl = b.label === '저녁' && !isWE(T) ? 20 * 60 + 30 : null;
-    h += `<div class="blk ${isCur ? 'cur' : ''} ${b === nxt ? 'nx' : ''}"><div class="bh"><b>${BLOCK_ICON[b.label] || '📌'} ${hmM(b.start)} ${b.label}${b.label === '하교 후' && dow(T) === 2 ? ' · 다 끝내면 자유!' : ''}</b>${isCur ? '<i>지금</i>' : b === nxt ? '<i class="n">다음</i>' : ''}${isCur && ddl && now < ddl ? `<span class="ddl">마감까지 ${Math.floor((ddl - now) / 60) ? Math.floor((ddl - now) / 60) + '시간 ' : ''}${(ddl - now) % 60}분</span>` : ''}</div>${st}<div class="seq">`;
+    h += `<div class="blk ${isCur ? 'cur' : ''} ${b === nxt ? 'nx' : ''}"><div class="bh"><b>${BLOCK_ICON[b.label] || '📌'} ${hmM(b.start)} ${b.label}${(b.label === '하교 후' || (isVac(T) && b.label === '오후')) && dow(T) === 2 ? ' · 다 끝내면 자유!' : ''}</b>${isCur ? '<i>지금</i>' : b === nxt ? '<i class="n">다음</i>' : ''}${isCur && ddl && now < ddl ? `<span class="ddl">마감까지 ${Math.floor((ddl - now) / 60) ? Math.floor((ddl - now) / 60) + '시간 ' : ''}${(ddl - now) % 60}분</span>` : ''}</div>${st}<div class="seq">`;
     let pointed = false;
     b.rows.forEach((r, i) => {
       if (r.gap) { h += `<div class="rs">${hmM(r.at)} ${r.gap}</div>`; return; }
@@ -551,6 +552,35 @@ function ooAsk(T, all) {
   o.querySelector('#oop').onclick = () => { o.remove(); Sync.set(`days/${T}/part/oo`, Date.now()); toast('△ 표시해 뒀어. 남은 과목 하고 다시 눌러 줘!'); };
 }
 
+/* ---------- 단꿈노트 회독별 체크: 지오가 ⑦②①을 하나씩 직접 기록 (2026-12-21) ----------
+   회독 하나 끝 → (처음 10번은) "노트 맨 위에 ② 12/21 적었어?" → 체크 · 셋 다 하면 칸에 ⭕ · 못 한 회독은 다음 노트 날로 */
+function noteAsk(T, doCheck) {
+  const s = Sync.state, t = tasksFor(s, T, compute(s, T)).find(x => x.id === 'note'); if (!t || !t.parts) { doCheck(); return; }
+  const md = `${Number(T.slice(5, 7))}/${Number(T.slice(8))}`, nr = (s.days[T] || {}).nr || {};
+  const o = document.createElement('div'); o.className = 'ov';
+  const draw = () => {
+    const P = t.parts.map(p => Object.assign({}, p, { done: !!(((Sync.state.days[T] || {}).nr || {})[p.key]) }));
+    o.innerHTML = `<div class="card" style="text-align:left"><p class="gtalk" style="margin:0 0 4px;text-align:center">📒 오늘 단꿈노트 회독</p><p style="font-size:15px;color:var(--soft);margin:0 0 14px;text-align:center">하나 끝낼 때마다 눌러서 기록해! (⑦ → ② → ① 순서)</p>
+      <div style="display:grid;gap:10px">${P.map(p => `<button class="btn" data-nk="${p.key}" style="text-align:left;${p.done ? '' : 'background:#fff;color:var(--ink);border:1px solid var(--line)'}">${p.done ? '✅' : '⬜'} <b>${p.mark}</b> ${esc(p.label)}<br><small style="opacity:.75">${esc(p.how)}</small></button>`).join('')}</div>
+      <button class="btn" id="nkx" style="margin-top:12px;background:none;color:var(--soft);width:100%">닫기</button></div>`;
+    o.querySelectorAll('[data-nk]').forEach(b => b.onclick = () => {
+      const key = b.dataset.nk, p = P.find(z => z.key === key);
+      if (p.done) { Sync.set(`days/${T}/nr/${key}`, null); setTimeout(draw, 50); return; }
+      const fin = () => { Sync.set(`days/${T}/nr/${key}`, Date.now());
+        if (key !== 'n1') toast('다시 푼 ☆ 문제는 회독 칸에 ○ 표시 잊지 마!');
+        setTimeout(() => { const left = t.parts.filter(z => !(((Sync.state.days[T] || {}).nr || {})[z.key])); if (!left.length) { o.remove(); toast('오늘 회독 끝! 노트 날짜 줄이 하나씩 쌓이고 있어 📒'); doCheck(); } else draw(); }, 60); };
+      const n = Number((Sync.state.cfg || {}).nrAsk) || 0;
+      if (n >= 10) { fin(); return; }
+      const q = document.createElement('div'); q.className = 'ov';
+      q.innerHTML = `<div class="card"><div class="gface">📒</div><p class="gtalk" style="margin:10px 0 6px">노트 맨 위에 <b>${p.mark} ${md}</b> 적었어?</p><p style="font-size:15px;color:var(--soft);margin:0 0 14px">이 날짜 줄이 쌓이면 다음에 몇 회독 할 차례인지 노트만 봐도 알 수 있어</p><button class="btn" id="nq1">✏️ 적었어!</button><br><button class="btn" id="nq2" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">아직 · 적고 올게</button></div>`;
+      document.body.appendChild(q);
+      q.querySelector('#nq1').onclick = () => { q.remove(); Sync.set('cfg/nrAsk', n + 1); fin(); };
+      q.querySelector('#nq2').onclick = () => q.remove();
+    });
+    o.querySelector('#nkx').onclick = () => o.remove();
+  };
+  draw(); document.body.appendChild(o);
+}
 function hkAsk(T, yes) {
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface">📘</div><p class="gtalk" style="margin:10px 0 16px">틀린 문제, 해설 <b>❶❷❸</b>까지 봤어?<br><span style="font-size:16px;color:var(--soft)">다 맞았으면 응!</span></p><button class="btn" id="hky">응, 다 했어!</button> <button class="btn" id="hkn" style="background:#fff;color:var(--soft);border:1px solid var(--line)">앗, 아직</button></div>`;
@@ -560,7 +590,7 @@ function hkAsk(T, yes) {
 }
 
 /* 예상 시간 맞히기 (국어·수학 문제집만): ▶ 시작 누르면 '몇 분 걸릴 것 같아?' — 내 속도 알기 = 계획 짜기의 기초 */
-const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'dj3', 'note'];   /* 국어·수학 문제집 + 단꿈노트 (2026-12-17) */
+const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'dj3', 'dj3b', 'note'];   /* 국어·수학 문제집 + 단꿈노트 (2026-12-17) */
 function estAsk(id, go) {
   const past = timeStats(Sync.state)[id] || [], avg = past.length >= 3 ? Math.round(past.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, past.length)) : (DUR[id] || 20);
   const opts = [10, 15, 20, 25, 30, 40], near = opts.reduce((a, b) => Math.abs(b - avg) < Math.abs(a - avg) ? b : a);
@@ -608,7 +638,7 @@ function pWeek(s, comp, rw, T) {
   /* 앞으로의 칸은 '오늘 할 일은 다 한다'고 치고 계산 (오늘 칸 자체는 실제 동그라미 그대로) */
   const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: addD(T, -1) });
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
-  const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
+  const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '연산' };
   const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
   const rows = [], seen = {};
