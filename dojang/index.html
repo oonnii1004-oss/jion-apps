@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211615"></script>
+<script src="core.js?v=2612211625"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -901,17 +901,22 @@ function pWish(s, comp, rw, T) {
   const certs = list.filter(w => (w.st === 'ok' && w.kind !== 'goal') || (w.kind === 'goal' && w.reachedAt)).map(w => w.kind === 'goal' ? Object.assign({}, w, { okAt: w.reachedAt }) : w).reverse();
   const g = goalNow(s), p = g ? goalProg(s, g, T) : 0;
   let h = `<div class="ttl"><h2>소원</h2><span>${rw.avail > 0 ? '🎫 보너스 소원권 ' + rw.avail + '장' : ''}</span></div>`;
-  if (!g || g.st === 'redo') {
-    const ex = giftPick(s, 'big', T);
-    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"${g ? esc(g.msg || REDO[g.reason] || REDO.later) : '이번엔 어떤 큰 소원을 향해 달려갈까? 황금 도장 15칸을 채우면 내가 꼭 이뤄 줄게! 가는 길에 깜짝 선물도 숨겨 놨어 ✨'}"</div></div>
-    <p class="legend">예를 들면 이런 거! (눌러서 고르거나 직접 써도 돼)</p><div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <textarea id="gt" maxlength="60" placeholder="나의 큰 소원">${g ? esc(g.text) : ''}</textarea><div class="err" id="ge"></div><button class="btn" id="ggo">🎯 이걸 목표로!</button>`
-      + (g ? `<div class="goal" style="margin-top:12px"><div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
-      <p class="gn">황금 도장 ${p} / ${GOAL_N} · 모은 칸은 그대로 이어져!</p></div>` : '');
+  const ex = giftPick(s, 'big', T);
+  const form = (txt, btn) => `<p class="legend">예를 들면 이런 거! (눌러서 고르거나 직접 써도 돼)</p><div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <textarea id="gt" maxlength="60" placeholder="나의 큰 소원">${esc(txt)}</textarea><div class="err" id="ge"></div><button class="btn" id="ggo">${btn}</button>`;
+  if (!g) {
+    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"이번엔 어떤 큰 소원을 향해 달려갈까? 황금 도장 15칸을 채우면 내가 꼭 이뤄 줄게! 가는 길에 깜짝 선물도 숨겨 놨어 ✨"</div></div>` + form('', '🎯 이걸 목표로!');
   } else {
-    h += `<div class="goal"><div class="gh"><small>${g.st === 'ok' ? '🎯 지금 달려가는 큰 소원' : '🎯 지니가 살펴보는 중인 큰 소원'}</small><b>${esc(g.text)}</b></div>${g.st === 'ok' ? '' : '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 살펴보는 중이야! 마법이 닿으면 이 소원으로 확정돼. 기다리는 동안에도 황금 도장은 차곡차곡 쌓여 ✨"</div></div>'}
+    /* 큰 소원은 지오가 직접 찾아보고 정하는 것 — 10칸 전까지는 언제든 고쳐 쓸 수 있음 (모은 칸은 그대로) · 2026-12-21 */
+    const canEdit = p < 10;
+    h += `<div class="goal"><div class="gh"><small>${g.st === 'ok' ? '🎯 지금 달려가는 큰 소원' : g.st === 'redo' ? '🎯 조금만 더 다듬을 큰 소원' : '🎯 지니가 살펴보는 중인 큰 소원'}</small><b>${esc(g.text)}</b></div>
+      ${g.st === 'pending' ? '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 살펴보는 중이야! 그동안 황금 도장은 계속 모이고 있어 ✨"</div></div>' : ''}
+      ${g.st === 'redo' ? `<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"${esc(g.msg || REDO[g.reason] || REDO.later)}"</div></div>` : ''}
       <div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
       <p class="gn">${p >= GOAL_N ? '다 채웠어! 🌟' : `황금 도장 ${p} / ${GOAL_N} · ${p < 5 ? `🍬 깜짝 선물까지 ${5 - p}칸` : p < 10 ? `🎁 깜짝 선물까지 ${10 - p}칸` : `🌟 큰 소원까지 ${GOAL_N - p}칸`}`}</p></div>`;
+    if (canEdit && g.st === 'redo') h += form(g.text, '🎯 다시 적어서 보내기');
+    else if (canEdit) h += `<details class="gedit" style="margin:8px 0"><summary style="cursor:pointer;color:var(--soft)">✏️ 큰 소원 바꾸기 (10칸 전까지 언제든! 모은 칸은 그대로)</summary>${form(g.text, '🎯 이걸로 바꾸기')}</details>`;
+    else h += `<p class="legend">10칸을 넘었으니 이제 이 소원으로 끝까지 달려가자! 🌟</p>`;
   }
   if (open && open.st === 'pending') h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"선물 소원을 마법 구슬에 담았어. 살펴보는 중이야!"<div style="font:400 17px 'Gowun Dodum';color:#534AB7;margin-top:6px">“${esc(open.text)}”</div></div></div>`;
   else if (open && open.st === 'redo') h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"${esc(open.msg || REDO[open.reason] || REDO.later)}"</div></div><textarea id="wt" maxlength="80" placeholder="다시 적어 줘">${esc(open.text)}</textarea><div class="err" id="we"></div><button class="btn" id="wgo">🌟 다시 빌기</button>`;
@@ -932,9 +937,9 @@ function pWish(s, comp, rw, T) {
   $('#panel').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { $('#gt').value = b.dataset.ex; $('#ge').textContent = ''; });
   const gg = $('#ggo'); if (gg) gg.onclick = () => {
     const t = $('#gt').value.trim(); if (!t) { $('#ge').textContent = '큰 소원을 먼저 적어 줘'; return; }
-    if (g && g.st === 'redo') Sync.set(`wish/${g.id}`, Object.assign({}, Sync.state.wish[g.id], { text: t, st: 'pending', reason: null, seen: true }));
+    if (g) { if (t === g.text && g.st !== 'redo') { $('#ge').textContent = '지금 소원이랑 똑같아!'; return; } Sync.set(`wish/${g.id}`, Object.assign({}, Sync.state.wish[g.id], { text: t, st: 'pending', reason: null, msg: null, seen: true, at2: Date.now() })); }
     else Sync.set(`wish/${Date.now()}${rid(3)}`, { kind: 'goal', text: t, at: Date.now(), from: T, st: 'pending', seen: true });
-    toast('🎯 목표 완성! 이제 황금 도장을 모아 보자!');
+    toast(g ? '🎯 큰 소원을 마법 구슬에 담았어! 모은 칸은 그대로야 ✨' : '🎯 목표 완성! 이제 황금 도장을 모아 보자!');
   };
 }
 
