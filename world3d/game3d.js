@@ -2279,7 +2279,8 @@ const SPX_FN = {
 };
 function spxGhost(on) {
   if (on === spxGhostOn) return; spxGhostOn = on;
-  girl.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (on) { m.userData.gT = m.transparent; m.userData.gO = m.opacity; m.transparent = true; m.opacity = .18; } else { m.transparent = !!m.userData.gT; m.opacity = m.userData.gO == null ? 1 : m.userData.gO; } m.needsUpdate = true; }); });
+  const set = new Set(); girl.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => set.add(m)); });
+  set.forEach(m => { if (on) { if (m.userData.gO == null) { m.userData.gT = m.transparent; m.userData.gO = m.opacity; } m.transparent = true; m.opacity = .18; } else if (m.userData.gO != null) { m.transparent = !!m.userData.gT; m.opacity = m.userData.gO; delete m.userData.gO; delete m.userData.gT; } m.needsUpdate = true; });
 }
 function tickSpellFx(dt) {
   const T = performance.now() / 1000;
@@ -3674,7 +3675,8 @@ Object.assign(DLG, {"Hi! I'm Leo. I just moved here. I love soccer!": [["Hi! I'm
 const navSolid = id => solid(id) && !DOORS.has(id);
 const navStand = (x, y, z) => { const b = get(x, y - 1, z), f = get(x, y, z); return solid(b) && !fenceHi(b) && !DOORS.has(b) && !navSolid(f) && !isWater(f) && !navSolid(get(x, y + 1, z)); };
 function navFloorY(x, z, y0) { for (let d = 0; d <= 4; d++) { if (navStand(x, y0 - d, z)) return y0 - d; if (d && navStand(x, y0 + d, z)) return y0 + d; } return null; }
-function navPath(sx, sy, sz, tx, tz, max = 4500) {
+function navPath(sx, sy, sz, tx, tz, max = 4500, noHome = false) {
+  const hm = noHome && MEADOW && S.home3d ? S.home3d : null;
   const K = (x, y, z) => (x * 128 + y) * 512 + z, came = new Map(), gS = new Map(), heap = [];
   const h = (x, z) => Math.abs(x - tx) + Math.abs(z - tz);
   const push = n => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].f <= heap[i].f) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -3691,6 +3693,7 @@ function navPath(sx, sy, sz, tx, tz, max = 4500) {
       else if (navStand(nx, c.y + 1, nz) && !navSolid(get(c.x, c.y + 2, c.z))) ny = c.y + 1;
       else if (!navSolid(get(nx, c.y, nz)) && !navSolid(get(nx, c.y + 1, nz))) { for (let d = 1; d <= 3; d++) if (navStand(nx, c.y - d, nz)) { ny = c.y - d; break; } }
       if (ny === null) continue;
+      if (hm && DOORS.has(get(nx, ny, nz)) && Math.hypot(nx - hm[0], nz - hm[2]) < 14) continue;   // 🏠 초대받지 않으면 지오 집 문은 안 지나가요
       const nk = K(nx, ny, nz), ng = gc + 1 + (DOORS.has(get(nx, ny, nz)) ? .6 : 0) + (ny > c.y ? .4 : 0);
       if (gS.has(nk) && gS.get(nk) <= ng) continue;
       gS.set(nk, ng); came.set(nk, c); push({ x: nx, y: ny, z: nz, f: ng + h(nx, nz) * 1.2, k: nk });
@@ -3703,22 +3706,23 @@ function navHidden(p) {   // 지오 화면에 안 보이는 곳인가요?
   const d = p.distanceTo(P_.pos); if (d > 24) return true;
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir); const v = p.clone().sub(camera.position); return v.normalize().dot(dir) < .35;
 }
-function navDoor(x, y, z, open) { const id = get(x, y, z); if (!(id === B.door || id === B.dooro)) return false; setRaw(x, y, z, open ? B.dooro : B.door); if (DOORS.has(get(x, y + 1, z))) setRaw(x, y + 1, z, open ? B.doorot : B.doort); dirty(x, z); relightAt(x, z); return true; }
+function navDoor(x, y, z, open) { const id = get(x, y, z); if (!(id === B.door || id === B.dooro)) return false; setRaw(x, y, z, open ? B.dooro : B.door); if (DOORS.has(get(x, y + 1, z))) setRaw(x, y + 1, z, open ? B.doorot : B.doort); fenceDirty = true; dirty(x, z); relightAt(x, z); return true; }
+const NAV_DOORS = [];   // 친구가 연 문: 지나가면 꼭 닫아요 (친구 상태와 상관없이 매 프레임 확인)
+function tickNavDoors(dt) { for (let i = NAV_DOORS.length - 1; i >= 0; i--) { const d = NAV_DOORS[i], p = d.a.b.pos; d.t += dt; const far = !d.a.m.visible || Math.hypot(p.x - d.x - .5, p.z - d.z - .5) > 1.6; if (d.t > .8 && far && Math.hypot(P_.pos.x - d.x - .5, P_.pos.z - d.z - .5) > 1.2) { if (get(d.x, d.y, d.z) === B.dooro) navDoor(d.x, d.y, d.z, false); NAV_DOORS.splice(i, 1); } } }
 function navTo(a, tx, tz, sp, dt) {   // 남은 거리를 돌려줘요
   const N = a.nav || (a.nav = { path: null, i: 0, tg: null, re: 0, chk: 0, lp: a.b.pos.clone(), stuck: 0, doors: [] });
   const p = a.b.pos, dT = Math.hypot(tx - p.x, tz - p.z);
-  N.doors = N.doors.filter(d => { d.t += dt; if (d.t > .8 && Math.hypot(p.x - d.x - .5, p.z - d.z - .5) > 1.6 && Math.hypot(P_.pos.x - d.x - .5, P_.pos.z - d.z - .5) > 1.2) { if (get(d.x, d.y, d.z) === B.dooro) navDoor(d.x, d.y, d.z, false); return false; } return true; });
   if (dT < .45) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); navLegs(a, false); return dT; }
   N.re -= dt;
   if (!N.path || N.re <= 0 || !N.tg || Math.hypot(N.tg[0] - tx, N.tg[1] - tz) > 2) {
     const sx = Math.floor(p.x), sz = Math.floor(p.z), sy = navFloorY(sx, sz, Math.floor(p.y + .05));
-    N.path = sy === null ? [] : navPath(sx, sy, sz, Math.floor(tx), Math.floor(tz)); N.i = 0; N.tg = [tx, tz]; N.re = 3;
+    N.path = sy === null ? [] : navPath(sx, sy, sz, Math.floor(tx), Math.floor(tz), 4500, !a.homeOK); N.i = 0; N.tg = [tx, tz]; N.re = 3;
   }
   let wx = tx, wz = tz, wy = null;
   if (N.path.length) {
     while (N.i < N.path.length && Math.hypot(N.path[N.i].x + .5 - p.x, N.path[N.i].z + .5 - p.z) < .4) N.i++;
     if (N.i < N.path.length) { const w = N.path[N.i]; wx = w.x + .5; wz = w.z + .5; wy = w.y;
-      for (const q of [w, N.path[N.i + 1]]) if (q && get(q.x, q.y, q.z) === B.door && navDoor(q.x, q.y, q.z, true)) { N.doors.push({ x: q.x, y: q.y, z: q.z, t: 0 }); sfx('pop'); } }
+      for (const q of [w, N.path[N.i + 1]]) if (q && get(q.x, q.y, q.z) === B.door && navDoor(q.x, q.y, q.z, true)) { NAV_DOORS.push({ a, x: q.x, y: q.y, z: q.z, t: 0 }); sfx('pop'); } }
     else if (!N.path.done) N.re = 0;
   }
   const dx = wx - p.x, dz = wz - p.z, d = Math.hypot(dx, dz);
@@ -3726,7 +3730,9 @@ function navTo(a, tx, tz, sp, dt) {   // 남은 거리를 돌려줘요
   if (a.b.ground && ((wy !== null && wy > Math.floor(p.y + .05)) || a.b.hitWall)) a.b.vel.y = 7;
   moveBody(a.b, dt); if (p.y < -5 || collides(p, a.b.w, a.b.h)) p.y += 1;
   if ((N.chk += dt) > 1.2) { const mv = p.distanceTo(N.lp); N.chk = 0; N.lp.copy(p);
-    if (mv < .3) { N.stuck++; N.re = 0; if (N.stuck >= 3 && navHidden(p) && N.path.length) { const w = N.path[Math.min(N.path.length - 1, N.i + 2)]; p.set(w.x + .5, w.y + .01, w.z + .5); N.stuck = 0; } }
+    if (mv < .3) { N.stuck++; N.re = 0;
+      if (N.stuck >= 3 && navHidden(p)) { if (N.path.length) { const w = N.path[Math.min(N.path.length - 1, N.i + 2)]; p.set(w.x + .5, w.y + .01, w.z + .5); } else { const fx = Math.floor(tx), fz = Math.floor(tz), fy = navFloorY(fx, fz, groundY(fx, fz) + 1), v = fy === null ? null : new THREE.Vector3(fx + .5, fy + .01, fz + .5); if (v && navHidden(v)) p.copy(v); } N.stuck = 0; }
+      else if (a.b.ground) a.b.vel.y = 7; }
     else N.stuck = 0; }
   a.m.position.copy(p); navLegs(a, true); return dT;
 }
@@ -3765,7 +3771,9 @@ let leoA = null, leoBall = null, LPK = null, sopA = null, sopCanvas = null;
 function nbArrive() {
   if (g.TEST || !EXT) return;
   if (!S.leo && S.kids && S.kids.wel && kidsOpen()) { S.leo = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); return; }
-  if (S.leo && S.leo.d < today() && !S.sop) { S.sop = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); }   // 🎨 소피는 레오 다음 접속에 바로
+  if (S.leo && S.leo.d < today() && !S.sop) {   // 🎨 소피는 레오 다음 접속에 바로 · 그 땅에 지오가 지은 블록은 가방으로 돌려줘요
+    const V = VS(); Object.keys(V).forEach(k => { const [x, y, z] = k.split(',').map(Number); if (x >= 36 && x <= 56 && z >= 141 && z <= 165 && y >= BASE && y <= BASE + 6) { const n = BN[V[k]]; if (n && g.ITEMS[n]) g.give(n, 1); delete V[k]; } });
+    S.sop = { d: today(), met: 0, h: 0, arrive: 1 }; g.save(); }
 }
 function genNB() {
   const Y = BASE + 1;
@@ -3841,7 +3849,7 @@ function nbSay(id, t, sec) { const F = NBF[id], a = F.A; if (!a) return; if (F.s
 const leoSay = (t, s) => nbSay('leo', t, s);
 const nbBusy = id => id === 'leo' ? !!LPK : !!SPAINT;
 function tickNB(a, dt) {
-  const id = a.v.id, F = NBF[id], st = F.st, p = a.b.pos, dp = Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z);
+  const id = a.v.id, F = NBF[id], st = F.st, p = a.b.pos, dp = Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z); a.homeOK = st.mode === 'follow' || st.mode === 'going';
   if (st.sayT > 0 && (st.sayT -= dt) <= 0 && st.bub) { a.m.remove(st.bub); st.bub = null; }
   if (nbBusy(id)) return;
   const toHome = () => { st.mode = 'going'; };
@@ -3853,7 +3861,7 @@ function tickNB(a, dt) {
     return;
   }
   if (st.mode === 'going') {   // 🚶 문 앞까지 걸어가서 → 밤이면 문 열고 들어가요
-    if (dp > 26 && navHidden(p) && Math.hypot(p.x - F.out[0], p.z - F.out[1]) > 20) p.set(F.out[0], BASE + 1.01, F.out[1]);
+    if (dp > 26 && navHidden(p) && Math.hypot(p.x - F.out[0], p.z - F.out[1]) > 20) { p.set(F.out[0], BASE + 1.01, F.out[1]); a.nav = null; }
     if (isNight()) { const ins = Math.hypot(p.x - F.inn[0], p.z - F.inn[1]); if (navTo(a, F.inn[0], F.inn[1], 2.6, dt) < .6 || ins < .8) { if (dp < 14 && st.gn !== today()) { st.gn = today(); } st.mode = 'in'; } }
     else if (navTo(a, F.out[0], F.out[1], 2.8, dt) < .8) { st.mode = 'home'; a.nav = null; }
     nbCarry(id, a); return;
@@ -3861,7 +3869,7 @@ function tickNB(a, dt) {
   const dd = g.day(); if (dd.visitPend === id && st.mode === 'home' && !isNight() && !g.paused && worldOpen()) { dd.visitPend = ''; dd.visitGo = (dd.visitGo || 0) + 1; g.save(); nbComeStart(id, 'out'); }
   if (st.mode === 'coming') {
     if (dp > 30) { const v = navSpawnNear(20); if (v) { p.copy(v); a.b.vel.set(0, 0, 0); a.nav = null; } }
-    if (!st.door && (st.comeT += dt) > .1 && !st.dchk) { st.dchk = 1; const d = jioDoorOut(); if (d) st.door = d; }
+    st.comeT += dt; if ((st.dchk -= dt) <= 0) { st.dchk = 1; const d = jioDoorOut(); if (!!d !== !!st.door) a.nav = null; st.door = d; }
     const tx = st.door ? st.door.out[0] : P_.pos.x, tz = st.door ? st.door.out[1] : P_.pos.z;
     const rest = navTo(a, tx, tz, 3.6, dt); nbCarry(id, a);
     if (st.door ? rest < .7 : dp < 3) {
@@ -3889,7 +3897,7 @@ function tickNB(a, dt) {
   }
   // 🏡 집(자기 마당)에서 놀기
   const inA = p.x >= F.area[0] - 1 && p.x <= F.area[1] + 1 && p.z >= F.area[2] - 1 && p.z <= F.area[3] + 1;
-  if (!inA) { if (dp > 26 && navHidden(p)) p.set(F.out[0], BASE + 1.01, F.out[1]); navTo(a, (F.area[0] + F.area[1]) / 2, (F.area[2] + F.area[3]) / 2, 2.8, dt); nbCarry(id, a); return; }
+  if (!inA) { if (dp > 26 && navHidden(p)) { p.set(F.out[0], BASE + 1.01, F.out[1]); a.nav = null; } navTo(a, (F.area[0] + F.area[1]) / 2, (F.area[2] + F.area[3]) / 2, 2.8, dt); nbCarry(id, a); return; }
   if (dp < 10 && st.greetD !== today() && !g.paused) { st.greetD = today(); const L = nbS(id) && nbS(id).met ? `Hi, Jio! ${F.play}` : F.first.split('. ').slice(0, 2).join('. ') + '!'; nbSay(id, L + (id === 'leo' ? ' ⚽' : ' 🎨'), 5); nbTalk(id, L); }
   if (dp < 3.2) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z); a.m.userData.mark.visible = true; navLegs(a, false); nbCarry(id, a); return; }
   if (id === 'sop') return sopHobby(a, dt);
@@ -5541,6 +5549,7 @@ function jfVisitTap() {
 }
 // tickJenny 맨 앞에서 불러요. true를 돌려주면 원래 움직임(집 짓기·어슬렁)은 건너뛰어요
 function tickJenFriend(a, dt) {
+  a.homeOK = JF.mode === 'follow' || !!JF.goHome;
   const dp = Math.hypot(P_.pos.x - a.b.pos.x, P_.pos.z - a.b.pos.z), t = performance.now() / 1000;
   if (isNight() && (JF.mode === 'follow' || JF.mode === 'visit')) { JF.mode = 'home', JF.goHome = 1; jfSay('I have to go home. Good night, Jio! 🌙', 4); }
   if (JF.mode === 'home' && JF.goHome) {   // 🏠 같이 놀다가 헤어지면: 걸어서 집으로: 걸어서 돌아가요 (멀리서 안 보이면 바로 도착)
@@ -5561,7 +5570,7 @@ function tickJenFriend(a, dt) {
   }
   if (JF.mode === 'coming') {   // 🧭 걸어서 지오에게 (멀면 지오 화면 밖에서 나타나 걸어와요) · 지오가 집 안이면 문 밖에서 똑똑
     if (dp > 30) { const v = navSpawnNear(20); if (v) { a.b.pos.copy(v); a.b.vel.set(0, 0, 0); a.nav = null; } }
-    if (!JF.dchk) { JF.dchk = 1; JF.door = jioDoorOut(); }
+    if ((JF.dchk = (JF.dchk || 0) - dt) <= 0) { JF.dchk = 1; const d = jioDoorOut(); if (!!d !== !!JF.door) a.nav = null; JF.door = d; }
     const tx = JF.door ? JF.door.out[0] : P_.pos.x, tz = JF.door ? JF.door.out[1] : P_.pos.z, rest = navTo(a, tx, tz, 3.4, dt);
     if (JF.door ? rest > .7 : dp > 3.2) return true;
     JF.vk = JF.door ? 'home' : 'out';
@@ -6295,7 +6304,7 @@ function loop() {
   if ((dd > 12 && !(dAct && dAct.k === 'stay')) || (!flying && D_.pos.y < P_.pos.y - 4 && !(dAct && dAct.k === 'stay'))) { const fx_ = Math.floor(P_.pos.x - 1), fz_ = Math.floor(P_.pos.z - 1); D_.pos.set(P_.pos.x - 1, flying ? groundY(fx_, fz_) + .1 : P_.pos.y + .5, P_.pos.z - 1); D_.vel.set(0, 0, 0); }
   magicClamp(D_); dog.position.copy(D_.pos); if (dd > .5) dog.rotation.y = Math.atan2(dx, dz);
   const dsw = dd > .5 && !dAct ? Math.sin(walkT * 1.4 + 1) * .6 : 0; dog.userData.legs.forEach((l, i) => l.rotation.x = i % 2 ? dsw : -dsw); dog.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5; postDogAct();
-  if (!(SPX.freeze > 0)) tickAnimals(dt); tickCrops(dt); if (!(SPX.freeze > 0)) tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickGB(dt); tickStation(dt); tickRegion(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); tickSpellFx(dt); if (fenceDirty) rebuildFences();
+  if (!(SPX.freeze > 0)) tickAnimals(dt); tickCrops(dt); if (!(SPX.freeze > 0)) tickVillagers(dt); jenWorld(dt); tickEnv(dt); tickFlow(dt); tickTips(dt); tickLuck(dt); tickGB(dt); tickStation(dt); tickRegion(dt); tickLife(dt); tickRainSnow(dt); tickRegrow(dt); tickReq(dt); tickFx(dt); tickSpellFx(dt); tickNavDoors(dt); if (fenceDirty) rebuildFences();
   if ((stuckT -= dt) <= 0) { stuckT = .3; autoJ = R().autoJump; const hb = holding(), on = (hb && B[hb] && !MODELED.has(B[hb])) || (P_.ground && stuck()); if (on !== stuckOn) { stuckOn = on; $('#kJ').textContent = on ? '⬆🧱' : '⤒'; $('#kJ').style.fontSize = on ? '22px' : ''; $('#kJ').classList.toggle('on', !!(on && !(hb && B[hb] && !MODELED.has(B[hb])))); } }
   // 처음 다가가면 룽지가 알려줘요
   if ((nearT -= dt) <= 0 && worldOpen() && MEADOW) {
