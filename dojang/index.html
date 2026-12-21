@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211545"></script>
+<script src="core.js?v=2612211615"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -905,7 +905,9 @@ function pWish(s, comp, rw, T) {
     const ex = giftPick(s, 'big', T);
     h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"${g ? esc(g.msg || REDO[g.reason] || REDO.later) : '이번엔 어떤 큰 소원을 향해 달려갈까? 황금 도장 15칸을 채우면 내가 꼭 이뤄 줄게! 가는 길에 깜짝 선물도 숨겨 놨어 ✨'}"</div></div>
     <p class="legend">예를 들면 이런 거! (눌러서 고르거나 직접 써도 돼)</p><div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <textarea id="gt" maxlength="60" placeholder="나의 큰 소원">${g ? esc(g.text) : ''}</textarea><div class="err" id="ge"></div><button class="btn" id="ggo">🎯 이걸 목표로!</button>`;
+    <textarea id="gt" maxlength="60" placeholder="나의 큰 소원">${g ? esc(g.text) : ''}</textarea><div class="err" id="ge"></div><button class="btn" id="ggo">🎯 이걸 목표로!</button>`
+      + (g ? `<div class="goal" style="margin-top:12px"><div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
+      <p class="gn">황금 도장 ${p} / ${GOAL_N} · 모은 칸은 그대로 이어져!</p></div>` : '');
   } else {
     h += `<div class="goal"><div class="gh"><small>${g.st === 'ok' ? '🎯 지금 달려가는 큰 소원' : '🎯 지니가 살펴보는 중인 큰 소원'}</small><b>${esc(g.text)}</b></div>${g.st === 'ok' ? '' : '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 살펴보는 중이야! 마법이 닿으면 이 소원으로 확정돼. 기다리는 동안에도 황금 도장은 차곡차곡 쌓여 ✨"</div></div>'}
       <div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
@@ -977,10 +979,10 @@ function genieCheck(s) {
     o.querySelector('#gq1').onclick = () => { o.remove(); genieShown = false; page = 5; render(); };
     o.querySelector('#gq2').onclick = () => { o.remove(); genieShown = false; };
     return; }
-  if (g && g.st === 'ok') {
+  if (g) {   /* 5칸·10칸 깜짝 선물은 큰 소원이 확정 전(살펴보는 중·다시 쓰기)이어도 나옴 — 칸은 이미 채우고 있으니까 (2026-12-21) */
     const p = goalProg(s, g), stop = [5, 10].find(n => p >= n && !g['s' + n]);
     if (stop) { genieShown = true; stationPop(s, g, stop); return; }
-    if (p >= GOAL_N) { genieShown = true;
+    if (g.st === 'ok' && p >= GOAL_N) { genieShown = true;
       const o = document.createElement('div'); o.className = 'ov';
       o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"우와!! 황금 도장 15칸을 다 채웠어!<br>약속한 큰 소원을 이뤄 줄게 🌟"</p><p style="font:400 20px Jua,sans-serif;color:#534AB7">“${esc(g.text)}”</p><p style="color:var(--soft)">소원 성취 증서가 보관함에 들어갔어! 📜</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
       document.body.appendChild(o);
