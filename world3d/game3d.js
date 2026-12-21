@@ -674,7 +674,7 @@ function action(sx, sy, hold) {
   { const fs = MEADOW && hitFashion(); if (fs) return fashionTap(fs); }
   { const ct = MEADOW && hitCart(); if (ct) return cartTap(ct); }
   { const pg = MEADOW && EXT && hitPG(); if (pg) return pgTap(pg); const kd = MEADOW && EXT && hitKids(); if (kd) return kidsTap(kd); }
-  if (hitDragon()) return dragonTap();
+  if (!(broom && broom.dragon) && hitDragon()) return dragonTap();
   if (!MEADOW && REGION === 'magic') { const mp = hitMagicPlus(); if (mp) return magicPlusTap(mp); const kp = hitKeeper(); if (kp != null) return keeperTap(kp); const yd = hitYard(); if (yd != null) return feedYard(yd); }
   if (REGION === 'sea') { const sk = hitSea(); if (sk) return seaTap(sk); if (holding() === 'rod') { const pt = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(BASE + 1)), new THREE.Vector3()); if (pt && isWater(get(Math.floor(pt.x), BASE, Math.floor(pt.z)))) return fishCast({ x: Math.floor(pt.x), z: Math.floor(pt.z) }); } }
   if (REGION === 'magic') { const th = hitTreasure(); if (th === 'board') return boardTap(); if (th === 'x') return digX(); if (th === 'chest') return thChest.m.position.distanceTo(P_.pos) > 9 ? say('✨ 보물 상자에 더 가까이 가자!') : openThChest(); }
@@ -3523,14 +3523,15 @@ function broomMenu() {
   document.querySelector('#box [data-c]').onclick = $('#bmX').onclick = () => g.closeModal();
   $('#bmLes').onclick = () => broomStart(false); $('#bmFree').onclick = () => broomStart(true);
 }
-function broomStart(free) {
+function broomStart(free, rideDragon) {
   if (broom) return; const M = mg(), guide = !free && !M.broomGuided, D = ringDay();
   g.openModal(`<div class="h2">${free ? '🧹 혼자 날기' : `🎓 비행 수업 · 오늘의 링 ${D.sh.ko}`}</div>${guide ? '<div style="font:400 18px Jua;text-align:left;max-width:380px;margin:0 auto;line-height:1.7">⬆⬇⬅➡ 버튼으로 날아요 (누르면 영어로 말해요)<br>⭕ 반짝이는 링 8개를 모두 통과하면 수업 끝!<br>🛬 <b>Land!</b> 버튼을 누르면 언제든 내려와요</div>' : ''}<div id="brBox"></div>`);
   g.sayBox($('#brBox'), { en: "Let's fly!", ko: '', pron: '', id: 'broom' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => {
     g.closeModal(); if (guide) { M.broomGuided = 1; g.save(); }
-    broom = { t: 0, got: 0, free, ctl: { up: 0, down: 0, left: 0, right: 0 } };
+    broom = { t: 0, got: 0, free, dragon: !!(rideDragon && dragonG), ctl: { up: 0, down: 0, left: 0, right: 0 } };
+    if (broom.dragon) { g.speak(`Let's fly, ${mg().dragon.name}!`); dragonG.scale.setScalar(2); }
     if (!broomMesh) { broomMesh = new THREE.Group(); const st = box(.08, .08, 1.6, lam(0x8A5A2B)); const br = box(.3, .3, .4, lam(0xE8C35A)); br.position.z = -.9; broomMesh.add(st, br); broomMesh.position.set(0, .55, 0); }
-    girl.add(broomMesh); ringM.forEach(r => scene.remove(r)); ringM = [];
+    if (!broom.dragon) girl.add(broomMesh); ringM.forEach(r => scene.remove(r)); ringM = [];
     if (free) { P_.pos.y += 3; }
     else {
       const [x0, y0, z0] = D.pts[0], [x1, , z1] = D.pts[1]; P_.pos.set(x0 - (x1 - x0) * .9, y0 - .6, z0 - (z1 - z0) * .9); yaw = Math.atan2(-(x1 - x0), -(z1 - z0));
@@ -3555,11 +3556,12 @@ function tickBroom(dt) {
   if (B_.got >= 8) broomEnd();
 }
 function broomEnd() {
-  const B_ = broom; if (!B_) return; broom = null; $('#brPad') && $('#brPad').remove(); $('#brHud') && $('#brHud').remove(); $('#joy').style.visibility = ''; girl.remove(broomMesh); ringM.forEach(r => scene.remove(r)); ringM = [];
+  const B_ = broom; if (!B_) return; broom = null; $('#brPad') && $('#brPad').remove(); $('#brHud') && $('#brHud').remove(); $('#joy').style.visibility = ''; girl.remove(broomMesh);
+  if (B_.dragon && dragonG) { dragonG.scale.setScalar([.6, .9, 1.3][dragonStage()] || 1.3); dragonB.copy(dragonG.position); g.speak(`Thank you, ${mg().dragon.name}!`); } ringM.forEach(r => scene.remove(r)); ringM = [];
   if (B_.free) return;
-  const M = mg(), first = M.broomD !== today(), sec = Math.round(B_.t), all = B_.got >= 8; if (all) M.broomD = today(); M.broomBest = all && (!M.broomBest || sec < M.broomBest) ? sec : M.broomBest; g.save();
-  if (first && all) { addHP(3, '비행 수업'); mgXP(1, '비행 수업'); }
-  giftReveal(`🧹 링 ${B_.got} / 8`, [{ t: all ? `🌟 모두 통과! ⏱ ${sec}초${M.broomBest ? ` · 최고 ${M.broomBest}초` : ''}` : '다음에 다시 도전해 봐요!' }, { t: '내일은 링 모양과 자리가 바뀌어요 ✨' }]);
+  const M = mg(), dk = B_.dragon ? 'drRace' : 'broom', first = M[dk + 'D'] !== today(), sec = Math.round(B_.t), all = B_.got >= 8; if (all) M[dk + 'D'] = today(); const bk = dk + 'Best'; M[bk] = all && (!M[bk] || sec < M[bk]) ? sec : M[bk]; g.save();
+  if (first && all) { addHP(3, B_.dragon ? '용 링 경주' : '비행 수업'); mgXP(1, B_.dragon ? '용 링 경주' : '비행 수업'); }
+  giftReveal(`${B_.dragon ? '🐉' : '🧹'} 링 ${B_.got} / 8`, [{ t: all ? `🌟 모두 통과! ⏱ ${sec}초${M[bk] ? ` · 최고 ${M[bk]}초` : ''}` : '다음에 다시 도전해 봐요!' }, { t: '내일은 링 모양과 자리가 바뀌어요 ✨' }]);
 }
 // ───── 🐉 아기 용 ─────
 let dragonG = null, dragonB = null;
@@ -3583,10 +3585,12 @@ function dragonInit() {
 function tickDragon(dt) {
   if (!dragonG) return; const t = performance.now() / 1000, D = mg().dragon;
   if (!D.hatch) { dragonG.rotation.z = Math.sin(t * 3) * (daysSince(D.got) >= 1 ? .15 : .04); if (daysSince(D.got) >= 1 && Math.random() < dt * 2) puff(dragonG.position, 'spark'); return; }
+  if (broom && broom.dragon) { dragonG.position.set(P_.pos.x, P_.pos.y - 1.45, P_.pos.z); dragonG.rotation.y = girl.rotation.y; const tt = performance.now() / 1000; dragonG.userData.wings.forEach(w => w.rotation.z = w.userData.s * Math.sin(tt * 7) * .8); return; }
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), tgt = new THREE.Vector3(P_.pos.x + fz * 1.8 + fx * .5, P_.pos.y + 1.8 + Math.sin(t * 2) * .25, P_.pos.z - fx * 1.8 + fz * .5);
   if (dragonB.distanceTo(tgt) > 25) dragonB.copy(tgt); dragonB.lerp(tgt, Math.min(1, dt * 2)); dragonG.position.copy(dragonB);
   const v = tgt.clone().sub(dragonB); dragonG.rotation.y = v.lengthSq() > .02 ? Math.atan2(v.x, v.z) : Math.atan2(P_.pos.x - dragonB.x, P_.pos.z - dragonB.z);
   dragonG.userData.wings.forEach(w => w.rotation.z = w.userData.s * Math.sin(t * 9) * .7); dragonG.userData.tail.rotation.y = Math.sin(t * 3) * .4;
+  dragonActTick(dt);
 }
 function hitDragon() { if (!dragonG) return false; const objs = []; dragonG.traverse(o => { if (o.isMesh) objs.push(o); }); return ray.intersectObjects(objs, false).length > 0; }
 function eggTap() {
@@ -3600,17 +3604,44 @@ function eggTap() {
     } });
   });
 }
+// 🎓 용 재주: 영어 명령을 3번 성공하면 재주를 배워요 (자랄수록 새 재주)
+const TRICKS = [['sit', 'Sit!', '🐾 앉아', 0], ['spin', 'Spin!', '🌀 빙글빙글', 0], ['fly', 'Fly!', '🕊 날아올라', 1], ['roar', 'Roar!', '🦁 으르렁', 1], ['fire', 'Breathe fire!', '🔥 불 뿜기', 2]];
+let dragonAct = null;
+function trickMenu() {
+  const D = mg().dragon, st = dragonStage(); D.tr = D.tr || {}; const used = D.trD === today() ? (D.trN || 0) : 0;
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🎓 ${D.name}에게 재주 가르치기</div><p class="note">명령을 3번 성공하면 재주를 배워요 ⭐ · 오늘 연습 ${used}/6</p>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">${TRICKS.map(([k, en, ko, s]) => { const n = D.tr[k] || 0, lock = st < s; return `<button class="bk ${n >= 3 ? 'g' : ''}" data-tk="${k}" ${lock || used >= 6 ? 'disabled' : ''} style="min-width:280px;font-size:19px">${ko} "${en}" ${lock ? `🔒 ${['', '어린 용', '큰 용'][s]}이 되면` : n >= 3 ? '⭐ 배웠어요' : '●'.repeat(n) + '○'.repeat(3 - n)}</button>`; }).join('')}</div>
+    <div class="nav"><button class="bk" id="tkX">◀ 이전</button><span></span></div>`);
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#tkX').onclick = dragonTap;
+  document.querySelectorAll('#box [data-tk]').forEach(b => b.onclick = () => { const [k, en] = TRICKS.find(t => t[0] === b.dataset.tk);
+    g.openModal(`<div class="h2">🎓 "${en}"</div><div id="tkBox"></div>`);
+    g.sayBox($('#tkBox'), { en: `${D.name}, ${en.charAt(0).toLowerCase() + en.slice(1)}`, ko: '', pron: '', id: 'dragon' }, { free: true, nextLabel: '◀ 이전', skip: trickMenu, pass: () => { g.closeModal();
+      if (D.trD !== today()) { D.trD = today(); D.trN = 0; } D.trN++; const before = D.tr[k] || 0; D.tr[k] = Math.min(3, before + 1); g.save();
+      dragonAct = { k, t: 0 }; if (k === 'roar') sfx('pop');
+      setTimeout(() => { if (D.tr[k] >= 3 && before < 3) { mgXP(1, '용 재주'); giftReveal(`⭐ ${D.name}가 재주를 배웠어요!`, [{ t: `"${en}"` }, { t: TRICKS.find(t => t[0] === k)[2] }], () => {}); } else { g.speak(['Good job!', 'Great!', 'Well done!'][D.tr[k] % 3]); say(`🐉 ${D.name}: ${TRICKS.find(t => t[0] === k)[2]}! (${D.tr[k]}/3)`); } }, 1600); } }); });
+}
+function dragonActTick(dt) {   // 재주 동작 (tickDragon 끝에서 위치·자세를 살짝 바꿔요)
+  if (!dragonAct || !dragonG) return; const A_ = dragonAct; A_.t += dt; const k = A_.t / 1.5;
+  if (A_.k === 'sit') { dragonG.position.y -= Math.sin(Math.min(1, k) * Math.PI) * .6; dragonG.scale.y = dragonG.scale.x * (1 - Math.sin(Math.min(1, k) * Math.PI) * .25); }
+  if (A_.k === 'spin') dragonG.rotation.y += k * Math.PI * 4;
+  if (A_.k === 'fly') dragonG.position.y += Math.sin(Math.min(1, k) * Math.PI) * 3;
+  if (A_.k === 'roar') { const s = ([.6, .9, 1.3][dragonStage()] || 1) * (1 + Math.sin(k * Math.PI * 6) * .12); dragonG.scale.set(s, s, s); }
+  if (A_.k === 'fire' && Math.random() < .6) { const d = new THREE.Vector3(Math.sin(dragonG.rotation.y), 0, Math.cos(dragonG.rotation.y)); for (let i = 1; i <= 3; i++) puff(dragonG.position.clone().add(new THREE.Vector3(0, .8 * dragonG.scale.x, 0)).addScaledVector(d, i * .5 * dragonG.scale.x), 'fire'); }
+  if (A_.t >= 1.5) { dragonAct = null; const s0 = [.6, .9, 1.3][dragonStage()] || 1; dragonG.scale.setScalar(s0); }
+}
 function dragonTap() {
   const D = mg().dragon; if (!D.hatch) return eggTap(); const st = dragonStage();
   const fed = D.fed === today();
-  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐉 ${D.name} · ${['아기 용', '어린 용', '큰 용'][st]}</div><p class="note">${st < 2 ? `${st === 0 ? 3 - daysSince(D.hatch) : 6 - daysSince(D.hatch)}일 뒤에 더 자라요` : '다 자랐어요! 등에 타고 날 수 있어요'}</p>
-    <div class="row"><button class="bk g" id="drFeed" ${fed ? 'disabled' : ''}>${fed ? '✔ 오늘 밥 줬어요' : '🍎 밥 주기'}</button><button class="bk" id="drPet">💕 쓰다듬기</button>${st === 2 ? '<button class="bk y" id="drFly">🐉 같이 날기</button>' : ''}</div><div class="nav"><button class="bk" id="drX">닫기</button></div>`);
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🐉 ${D.name} · ${['아기 용', '어린 용', '큰 용'][st]}</div><p class="note">${st < 2 ? `${st === 0 ? 3 - daysSince(D.hatch) : 6 - daysSince(D.hatch)}일 뒤에 더 자라요` : REGION !== 'magic' ? '다 자랐어요! 마법 마을에서 등에 타고 날 수 있어요' : '다 자랐어요! 등에 타고 날 수 있어요'}</p>
+    <div class="row"><button class="bk g" id="drFeed" ${fed ? 'disabled' : ''}>${fed ? '✔ 오늘 밥 줬어요' : '🍎 밥 주기'}</button><button class="bk" id="drPet">💕 쓰다듬기</button>${st === 2 && REGION === 'magic' ? '<button class="bk y" id="drFly">🐉 등에 타고 날기</button>' : ''}</div><div class="row"><button class="bk b" id="drTrick">🎓 재주 가르치기</button>${st === 2 && REGION === 'magic' ? '<button class="bk y" id="drRace">🏁 용 타고 링 경주</button>' : ''}</div><div class="nav"><button class="bk" id="drX">닫기</button></div>`);
   document.querySelector('#box [data-c]').onclick = $('#drX').onclick = () => g.closeModal();
   $('#drPet').onclick = () => { g.closeModal(); hearts({ b: { pos: dragonG.position.clone(), h: .5 } }, 6); sfx('pop'); g.speak(D.name); };
   if (!fed) $('#drFeed').onclick = () => { const f = ['apple', 'cookie', 'bread', 'cake'].find(k => S.inv[k] > 0); if (!f) return g.toast('🍎 사과·쿠키·빵이 있어야 해요');
     g.openModal(`<div class="h2">🐉 ${D.name}</div><img src="${g.img(f)}" style="width:56px;image-rendering:pixelated"><div id="drBox"></div>`);
     g.sayBox($('#drBox'), { en: `Here you go, ${D.name}!`, ko: '', pron: '', id: 'dragon' }, { free: true, nextLabel: '◀ 이전', skip: dragonTap, pass: () => { g.closeModal(); S.inv[f]--; D.fed = today(); g.save(); paintHot(); passMis(); hearts({ b: { pos: dragonG.position.clone(), h: .5 } }, 6); sfx('ding'); } }); };
-  if ($('#drFly')) $('#drFly').onclick = () => { g.closeModal(); broomStart(true); };
+  if ($('#drFly')) $('#drFly').onclick = () => { g.closeModal(); broomStart(true, true); };
+  if ($('#drRace')) $('#drRace').onclick = () => { g.closeModal(); broomStart(false, true); };
+  $('#drTrick').onclick = trickMenu;
 }
 // ───── 초기화 · 매 프레임 ─────
 let mpFlowers = null, shopParts = [];
@@ -7190,5 +7221,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { thStart, thBottleTap, thChestTap, nestTap, turtleTap, guestTap, sunnyTalk, resortQuestScan, slideStart, seaTap, samTalk, miaTalk, fishCast, seaS, cartTap, carts, CARTs: () => CART, cartAdd, snackMenu, snackShare, snackOrder2, SNACKS, gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { thStart, thBottleTap, thChestTap, nestTap, turtleTap, guestTap, sunnyTalk, resortQuestScan, slideStart, seaTap, samTalk, miaTalk, fishCast, seaS, cartTap, carts, CARTs: () => CART, cartAdd, snackMenu, snackShare, snackOrder2, SNACKS, gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, trickMenu, dragonG: () => dragonG, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
