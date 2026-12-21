@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211625"></script>
+<script src="core.js?v=2612211640"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -947,16 +947,17 @@ function pWish(s, comp, rw, T) {
 let genieShown = false, goalAsked = false;
 /* 큰 소원 가는 길 깜짝 정거장 (5칸 미니 선물 · 10칸 엄마랑 데이트) */
 function stationPop(s, g, n) {
-  const kind = GOAL_STOPS[n], ex = giftPick(s, kind, g.id + n);
+  const kind = GOAL_STOPS[n], ex = n === 5 ? giftList(s, kind) : giftPick(s, kind, g.id + n);   /* 5칸은 작은 선물 — 목록에서만 고름 (2026-12-21) */
   const msg = n === 5 ? '우와, 소원에 점점 가까워지고 있어! 일주일을 다 채우다니 너무 멋진걸? 미니 선물을 줘야겠어 🍬' : '벌써 10칸이야! 이건 엄마랑 데이트감이지? 깜짝 선물 🎁';
   const o = document.createElement('div'); o.className = 'ov';
-  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"${msg}"</p><p style="color:var(--soft);margin:0 0 8px">${ex.map(esc).join(', ')} 같은 걸 고를 수 있어! 지니한테 원하는 걸 알려줘 ^^</p>
+  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"${msg}"</p><p style="color:var(--soft);margin:0 0 8px">${n === 5 ? '이 중에서 하나 골라 줘! 작은 깜짝 선물이야 ^^' : `${ex.map(esc).join(', ')} 같은 걸 고를 수 있어! 지니한테 원하는 걸 알려줘 ^^`}</p>
     <div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <textarea id="st_t" maxlength="60" placeholder="원하는 선물" style="margin-top:8px"></textarea><div class="err" id="st_e"></div><button class="btn" id="st_go">🎁 지니에게 보내기</button></div>`;
+    <textarea id="st_t" maxlength="60" placeholder="원하는 선물" style="margin-top:8px" ${n === 5 ? 'readonly' : ''}></textarea><div class="err" id="st_e"></div><button class="btn" id="st_go">🎁 지니에게 보내기</button></div>`;
   document.body.appendChild(o);
   o.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { o.querySelector('#st_t').value = b.dataset.ex; o.querySelector('#st_e').textContent = ''; });
   o.querySelector('#st_go').onclick = () => {
     const t = o.querySelector('#st_t').value.trim(); if (!t) { o.querySelector('#st_e').textContent = '원하는 선물을 골라 줘'; return; }
+    if (n === 5 && !ex.includes(t)) { o.querySelector('#st_e').textContent = '위에 있는 선물 중에서 골라 줘'; return; }
     Sync.set(`wish/${Date.now()}${rid(3)}`, { kind, text: t, at: Date.now(), st: 'pending', seen: true, goal: g.id });
     Sync.set(`wish/${g.id}/s${n}`, Date.now());
     o.remove(); genieShown = false; toast('선물 소원이 마법 구슬에 담겼어! ✨'); render();
