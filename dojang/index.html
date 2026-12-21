@@ -210,12 +210,12 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211345"></script>
+<script src="core.js?v=2612211440"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c' };
-const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', dj3: '독해력자신감3', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { hw: '스쿨리뷰 등', oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
@@ -676,7 +676,7 @@ function hkAsk(T, yes) {
 }
 
 /* 예상 시간 맞히기 (국어·수학 문제집만): ▶ 시작 누르면 '몇 분 걸릴 것 같아?' — 내 속도 알기 = 계획 짜기의 기초 */
-const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'dj3', 'dj3b', 'note'];   /* 국어·수학 문제집 + 단꿈노트 (2026-12-17) */
+const EST_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3', 'dj3b', 'note'];   /* 국어·수학 문제집 + 단꿈노트 (2026-12-17) */
 function estAsk(id, go) {
   const past = timeStats(Sync.state)[id] || [], avg = past.length >= 3 ? Math.round(past.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, past.length)) : (DUR[id] || 20);
   const opts = [10, 15, 20, 25, 30, 40], near = opts.reduce((a, b) => Math.abs(b - avg) < Math.abs(a - avg) ? b : a);
@@ -724,8 +724,8 @@ function pWeek(s, comp, rw, T) {
   /* 앞으로의 칸은 '오늘 할 일은 다 한다'고 치고 계산 (오늘 칸 자체는 실제 동그라미 그대로) */
   const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: addD(T, -1) });
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
-  const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
-  const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
+  const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', rd3: 'rd', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
+  const RNAME = { rd: '빨강도형', chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
   const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
@@ -741,10 +741,11 @@ function pWeek(s, comp, rw, T) {
       days.forEach(k => {
         const tl = k < START ? [] : tasksFor(s, k, big).filter(x => rowOf(x.id) === r.id), t = tl.length ? Object.assign({}, tl[0], { checked: tl.every(x => x.checked) }) : null;   /* 독해 2지문은 둘 다 해야 ⭕ */
         if (!t) { h += `<td></td>`; return; }
-        let short = t.what ? t.what.replace(r.id === 'calc' ? '' : 'Day ', r.id === 'calc' ? '' : 'D').replace(/쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
-        if (r.id === 'calc') short = `${SHORT[t.id] || t.id} · ${short}`;   /* 연산 줄: 어떤 책인지 칸마다 (원리셈 4-2 · D1~2) */
+        let short = t.what ? t.what.replace(r.id === 'calc' ? '' : 'Day ', r.id === 'calc' ? '' : 'D').replace(/\d+쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
+        if (r.id === 'calc') short = `${SHORT[t.id] || t.id} · ${short}`;
+        if (r.id === 'rd') short = `${t.id === 'rd3' ? 'D3' : 'D2'} · ${short}`;   /* 연산 줄: 어떤 책인지 칸마다 (원리셈 4-2 · D1~2) */
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
-        if (r.id === 'note' && t.what) short = t.what.split(' · ').map(w => { const m = w.match(/(\d)회독: 단꿈수학 \S+ (\d+)차시/); return m ? `${m[1]}회독 ${m[2]}차시` : w; }).join(' · ');   /* 이번 주 칸: '2회독 7차시' */
+        if (r.id === 'note' && t.what) short = t.what.split(/ · (?=\d회독)/).map(w => { const m = w.match(/(\d)회독: 단꿈수학 \S+ (.+?)(?: \(\d+\/\d+[^)]*\))?(?: ☆.*)?$/); return m ? `${m[1]}회독 ${m[2].replace(' · ', ' ')}` : w; }).join(' · ');   /* 이번 주 칸: '2회독 7차시' */
         if (t.checked && k <= T) h += `<td><span class="okv">${esc(short)}</span></td>`;
         else if (k < T) h += `<td><span class="msv">${esc(short)}</span></td>`;
         else h += `<td><span class="fut">${esc(short)}</span></td>`;
@@ -817,7 +818,7 @@ const FLROW = [
   { nm: '수학 강의', line: 'math', c: 't-m' }, { nm: '연산', line: 'calc', c: 't-c' }, { nm: '도형', line: 'geo', c: 't-c' },
   { nm: '독해', line: 'dj', c: 't-f' }, { nm: '추비독', line: 'chubi', c: 't-f' }, { nm: '한국사', line: 'hk', c: 't-h' }, { nm: '한자', line: 'hanja', c: 't-j' }, { nm: '으랏차차', line: 'urr', c: 't-h' },
 ];
-const FLSHORT = { w41: '4-1', urk: '한국사', urw: '세계사', dg42: '4-2', dg51: '5-1 →', w42: '4-2', c4: 'C4', w43: '4-3', w44: '4-4', rd: 'D2', dj3: '자신감3', hk: '강의', ch2: '2권', ch3: '3권', hj4b: '4B', gc: '기출 1-2-7' };
+const FLSHORT = { w41: '4-1', urk: '한국사', urw: '세계사', dg42: '4-2', dg51: '5-1 →', w42: '4-2', c4: 'C4', w43: '4-3', w44: '4-4', rd: 'D2', rd3: 'D3', dj3: '자신감3', hk: '강의', ch2: '2권', ch3: '3권', hj4b: '4B', gc: '기출 1-2-7' };
 const HK_EXAM = '2027-05-23';
 function pFlow(s, comp, rw, T, proj) {
   const sp = spans(proj), N = diffD(FL0, FL1) + 1, X = k => (Math.max(0, Math.min(N, diffD(FL0, k))) / N * 100).toFixed(2) + '%';
@@ -871,13 +872,13 @@ function pReview(s, comp, rw, T) {
   const shown = Math.max(1, marked, saved);
   let h = `<div class="ttl"><h2>회독 기록</h2><span>단꿈노트</span></div>
   <div class="chips">${notes.map(x => `<button class="chip ${x.id === rvItem ? 'on' : ''}" data-it="${x.id}">${x.name}</button>`).join('')}</div>
-  <div class="chips">${Array.from({ length: maxCh }, (_, i) => i + 1).map(n => { const has = Object.values(marksOf(s, rvItem, n)).some(v => v % 2 === 1); return `<button class="chip ${n === rvCh ? 'on' : ''}" data-ch="${n}">${n}차시${has ? ' ☆' : ''}</button>`; }).join('')}</div>
-  <div class="nums">${Array.from({ length: shown }, (_, i) => i + 1).map(q => { const v = cur[q] || 0; return `<button class="num ${v ? (v % 2 ? 's1' : 's3') : ''} ${v >= 3 && v % 2 ? 's2' : ''}" data-q="${q}">${q}<small>${MARK[v]}</small></button>`; }).join('')}</div><div class="qcnt"><button id="less" ${shown <= Math.max(1, marked) ? 'disabled' : ''}>− 번호 빼기</button><b>${rvCh}차시 문제 ${shown}개</b><button id="more">+ 번호 더</button></div>
+  <div class="chips">${Array.from({ length: maxCh }, (_, i) => i + 1).map(n => { const has = Object.values(marksOf(s, rvItem, n)).some(v => v % 2 === 1); return `<button class="chip ${n === rvCh ? 'on' : ''}" data-ch="${n}">${chName(rvItem, n)}${has ? ' ☆' : ''}</button>`; }).join('')}</div>
+  <div class="nums">${Array.from({ length: shown }, (_, i) => i + 1).map(q => { const v = cur[q] || 0; return `<button class="num ${v ? (v % 2 ? 's1' : 's3') : ''} ${v >= 3 && v % 2 ? 's2' : ''}" data-q="${q}">${q}<small>${MARK[v]}</small></button>`; }).join('')}</div><div class="qcnt"><button id="less" ${shown <= Math.max(1, marked) ? 'disabled' : ''}>− 번호 빼기</button><b>${chName(rvItem, rvCh)} 문제 ${shown}개</b><button id="more">+ 번호 더</button></div>
   <div class="box" style="margin-top:12px"><h4>표시하는 법 (단꿈노트와 똑같이)</h4>
   <div class="legend" style="margin:4px 0">1회독: 모르면 ☆ · 2회독(다음 날): 알면 ☆에 ○, 또 틀리면 ☆☆ · 3회독(일주일 뒤): 알면 ○, 또 틀리면 ☆ 하나 더<br>번호를 누를 때마다 ☆ → ☆○ → ☆☆ → ☆☆○ → ☆☆☆ → ☆☆☆○ 순서로 쌓여요. 잘못 눌렀으면 계속 눌러 처음으로.</div></div>`;
   const L1 = [], L2 = [];
   allMarks(s).forEach(x => {
-    const tag = `<span class="q">${esc(SHORT[x.id] || x.id)} · ${x.ch}차시 ${x.q}번 ${MARK[x.v]}</span>`;
+    const tag = `<span class="q">${esc(SHORT[x.id] || x.id)} · ${chName(x.id, x.ch)} ${x.q}번 ${MARK[x.v]}</span>`;
     if (x.v % 2 === 1) L1.push(tag); else L2.push(tag);
   });
   h += `<div class="two"><div class="box"><h4>아직 ○ 없는 문제 · ${L1.length}개</h4>${L1.join('') || '<span class="legend">없어요!</span>'}<div class="legend">다음 회독 날 다시 풀어요</div></div>
