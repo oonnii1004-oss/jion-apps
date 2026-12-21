@@ -685,10 +685,10 @@ function pWeek(s, comp, rw, T) {
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
-  const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'hj4b', 'hjd', 'ani'];
+  const order = ['anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'oo', 'tc', 'dkr', 'ds2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
-  rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  rows.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));   /* 목록에 없는 줄은 맨 아래로 (맨 위로 튀지 않게) */
   const wk = weeks(s, days[6] < T ? days[6] : T).find(w => w.mon === mon) || { g: 0, need: 5, medal: false };
   const isPast = days[6] < T, isFut = days[0] > T;
   let h = `<div class="ttl"><h2>${wkOff === 0 ? '이번 주' : wkOff < 0 ? '지난주' : '다음 주'} 플래너</h2><div class="wnav"><button id="wp">◀</button><span style="font:400 16px Jua">${fmtMD(days[0])} ~ ${fmtMD(days[6])}</span><button id="wn">▶</button>${wkOff ? '<button id="w0">이번 주</button>' : ''}</div></div>`;
