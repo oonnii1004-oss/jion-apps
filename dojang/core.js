@@ -82,8 +82,19 @@ const dg51What = n => { const e = DG51[n]; if (!e) return `${n}차시`; return e
 const dg51Sub = n => { const e = DG51[n]; if (!e) return ''; return (e[0] ? e[3] : '') + (e[4] ? ` · 교재 p.${e[4]}` : ''); };
 /* 단원평가·성취도 평가 차시: 단꿈노트 1회독 칸을 만들지 않음 · 4-2는 앱 차시 번호 기준 (8 = 12/21 2학기 성취도 평가 1~3단원) */
 const DG42_TEST = { 8: '2학기 성취도 평가 (1~3단원)' };
-const isTestCh = (id, ch) => (id === 'dg51' && /평가/.test((DG51[ch] || [])[3] || '')) || (id === 'dg42' && !!DG42_TEST[ch]);
-const chName = (id, ch) => id === 'dg51' ? dg51What(ch) : `${ch}차시`;
+/* 4-2 남은 강의 (2026-12-21 엄마가 보낸 목록) — 앱 차시 9~20 = [단원, 단원 이름, 그 단원의 차시, 내용, 강의 수, 문제 수]
+   5단원 사각형은 다시 듣지 않음 (분수의 덧셈과 뺄셈·삼각형·사각형 빼고 다시 듣기로 정함) */
+const DG42 = { 9: [6, '꺾은선그래프', 1, '꺾은선그래프 알아보기', 1, 9], 10: [6, '꺾은선그래프', 2, '꺾은선그래프 나타내기', 1, 9],
+  11: [6, '꺾은선그래프', 3, "승제쌤's 유형 Pick (1)", 4, 10], 12: [6, '꺾은선그래프', 4, "승제쌤's 유형 Pick (2)", 4, 10], 13: [6, '꺾은선그래프', 5, '단원 평가', 0, 3],
+  14: [7, '다각형', 1, '다각형, 정다각형', 1, 9], 15: [7, '다각형', 2, '대각선, 모양 만들기와 채우기', 2, 9],
+  16: [7, '다각형', 3, "승제쌤's 유형 Pick (1)", 4, 10], 17: [7, '다각형', 4, "승제쌤's 유형 Pick (2)", 4, 10], 18: [7, '다각형', 5, '단원 평가', 0, 3],
+  19: [0, '', 1, '2학기 성취도 평가 (4~6단원)', 0, 1], 20: [0, '', 1, '2학기 총괄평가', 0, 1] };
+const dg42What = n => { const e = DG42[n]; if (!e) return DG42_TEST[n] || `${n}차시`; return e[0] ? `${e[0]}단원 ${e[1]} · ${e[2]}차시` : e[3]; };
+const dg42Sub = n => { const e = DG42[n]; if (!e) return ''; return (e[0] ? e[3] + ' · ' : '') + (e[4] ? `강의 ${e[4]}개, ` : '') + `문제 ${e[5]}개`; };
+/* 단꿈노트 번호판 기본 문항 수 (모르면 20) */
+const chQ = (id, ch) => id === 'dg42' && DG42[ch] ? DG42[ch][5] : 20;
+const isTestCh = (id, ch) => (id === 'dg51' && /평가/.test((DG51[ch] || [])[3] || '')) || (id === 'dg42' && (!!DG42_TEST[ch] || /평가/.test((DG42[ch] || [])[3] || '')));
+const chName = (id, ch) => id === 'dg51' ? dg51What(ch) : id === 'dg42' && (DG42[ch] || DG42_TEST[ch]) ? dg42What(ch) : `${ch}차시`;
 const LINES = [
   { id: 'math', name: '수학 강의 · 단꿈e', tag: '수학', items: ['dg42', 'dg51'],
     amt: k => k < START ? 0 : k < MATH_DAILY ? ([1, 5].includes(dow(k)) ? 1 : 0) : (isWE(k) ? 0 : 1) },
@@ -353,6 +364,7 @@ function compute(s, upto, opt) {
     const futureK = opt.assumeAfter && k > opt.assumeAfter;
     /* 다시 볼 ☆이 하나도 없는 2·3회독은 할 게 없으니 지나간 날엔 저절로 끝 */
     if (!futureK) [P2, P3].forEach(P => { for (let i = P.length - 1; i >= 0; i--) if (P[i].due <= k && rvSkip(s, P[i])) P.splice(i, 1); });
+    else [P2, P3].forEach(P => { for (let i = P.length - 1; i >= 0; i--) if (P[i].due <= k && P[i].r1 && P[i].r1 < RV_CUT && rvSkip(s, P[i])) P.splice(i, 1); });   /* 앞날 미리보기에서도 기록 없는 예전 노트는 빼기 */
     let n1 = null, n2 = null, n3 = null;
     if (noteDay(k)) {
       if (Q[0] && Q[0].from <= k) n1 = { ...Q[0], late: Q[0].from < k };
@@ -399,7 +411,7 @@ function tasksFor(s, k, comp) {
     if (line.id === 'hk') { sub = HK_TITLE[x.from] || ''; what = `${x.from}강`; }
     if (line.id === 'chubi') { what = `${SHORT_ITEM[x.id]} ${x.from}회차`; sub = '40분 수업 → 쉬고 → 이어서'; }
     if (line.id === 'math') sub = '강의 듣고 앱 문제까지';
-    if (x.id === 'dg42' && DG42_TEST[x.from]) { what = DG42_TEST[x.from]; sub = '혼자 풀고 틀린 건 ☆'; }
+    if (x.id === 'dg42' && (DG42_TEST[x.from] || DG42[x.from])) { const t = isTestCh('dg42', x.from); what = dg42What(x.from); sub = [dg42Sub(x.from), t ? '혼자 풀고 틀린 건 ☆' : '강의 듣고 문제까지'].filter(Boolean).join(' · '); }
     if (x.id === 'dg51') { const e = DG51[x.from] || [], test = /평가/.test(e[3] || ''); what = dg51What(x.from); sub = [dg51Sub(x.from), test ? '혼자 풀고 틀린 건 ☆' : '강의 듣고 문제까지'].filter(Boolean).join(' · '); }
     if (line.id === 'dj') { const L = n => n <= 6 ? ['기술', n] : ['적용', n - 6], a = L(x.from), b = L(x.to);
       what = x.from === x.to ? `${a[0]} ${a[1]}회` : a[0] === b[0] ? `${a[0]} ${a[1]}~${b[1]}회` : `${a[0]} ${a[1]}회 · ${b[0]} ${b[1]}회`; }

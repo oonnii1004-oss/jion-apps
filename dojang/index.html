@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612211530"></script>
+<script src="core.js?v=2612211545"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -574,7 +574,7 @@ function noteAsk(T, doCheck) {
     const nr = nrOf(), np = npOf();
     const P = t.parts.map(p => Object.assign({}, p, { done: !!nr[p.key], n: Number(np[p.key]) || 0 }));
     if (shoot && !mkd(shoot)) { const p = P.find(z => z.key === shoot), st = Sync.state, rec = rvRecorded(st, p.id, p.ch);
-      const N = Math.max(Number(((st.rvq || {})[p.id] || {})[p.ch]) || 20, ...Object.keys(marksOf(st, p.id, p.ch)).map(Number));
+      const N = Math.max(Number(((st.rvq || {})[p.id] || {})[p.ch]) || chQ(p.id, p.ch), ...Object.keys(marksOf(st, p.id, p.ch)).map(Number));
       if (p.key === 'n1' || !rec) {   /* ☆ 기록: 1회독(또는 1회독 기록이 빠진 2·3회독) — 틀린 번호를 눌러 ☆ */
         const cur = marksOf(st, p.id, p.ch);
         o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 6px">${p.mark} ${esc(p.label)}</p><p style="font-size:16px;margin:0 0 10px">${p.key === 'n1' ? '<b>틀린 문제 번호를 눌러 ☆</b> 표시해 줘' : '<b>1회독 때 ☆ 붙인 번호</b>가 아직 기록이 안 됐어. 노트를 보고 ☆ 번호를 먼저 눌러 줘'}</p>
@@ -868,7 +868,7 @@ function pReview(s, comp, rw, T) {
   if (rvCh == null || rvCh > maxCh) rvCh = Math.max(1, Math.min(maxCh, prog));
   const cur = marksOf(s, rvItem, rvCh);
   /* 차시마다 문항 수를 저장 (처음엔 20) — 표시한 번호보다 적게는 못 줄임 */
-  const marked = Math.max(0, ...Object.keys(cur).map(Number)), saved = Number(((s.rvq || {})[rvItem] || {})[rvCh]) || 20;
+  const marked = Math.max(0, ...Object.keys(cur).map(Number)), saved = Number(((s.rvq || {})[rvItem] || {})[rvCh]) || chQ(rvItem, rvCh);
   const shown = Math.max(1, marked, saved);
   let h = `<div class="ttl"><h2>회독 기록</h2><span>단꿈노트</span></div>
   <div class="chips">${notes.map(x => `<button class="chip ${x.id === rvItem ? 'on' : ''}" data-it="${x.id}">${x.name}</button>`).join('')}</div>
