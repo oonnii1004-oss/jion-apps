@@ -38,7 +38,7 @@ const ITEMS = {
   /* 원리셈 4-1 큰 수의 곱셈: 6주차 × 5일 = 30일 · 4주차 4일까지 함(12/13) → 12/10·12/12 기록 2일 + 그 전 17일 */
   w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 16,   /* 12/13까지 4주 4일(19일째) = 16 + 12/10·12/12·12/13 (2026-12-21 바로잡음) */ target: '2026-12-30', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
   w42: { id: 'w42', name: '원리셈 4-2 나눗셈', unit: 'Day', total: 28, base: 0, target: '2027-01-18' },
-  c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', tag: '빨강연산', unit: '쪽', total: 88, base: 0, target: '2027-02-05' },
+  c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', unit: '쪽', total: 88, base: 0, target: '2027-02-05' },
   w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-21' },
   w44: { id: 'w44', name: '원리셈 4-4 소수', unit: 'Day', total: 28, base: 0, target: '2027-03-15' },
   rd: { id: 'rd', name: '빨강도형 D2', unit: '쪽', total: 95, base: 17, target: '2027-01-17', step: 4, sub: '하루 4쪽 · 학기엔 주말, 방학엔 매일' },
@@ -60,7 +60,7 @@ const HJ_TITLE = ['', '01 改 고칠 개', '02 選 가릴 선', '03 着 붙을 �
 const LINES = [
   { id: 'math', name: '수학 강의 · 단꿈e', tag: '수학', items: ['dg42', 'dg51'],
     amt: k => k < START ? 0 : k < MATH_DAILY ? ([1, 5].includes(dow(k)) ? 1 : 0) : (isWE(k) ? 0 : 1) },
-  { id: 'calc', name: '연산 · 한 권씩 격파', tag: '원리셈', items: ['w41', 'w42', 'c4', 'w43', 'w44'],
+  { id: 'calc', name: '연산 · 한 권씩 격파', tag: '연산', items: ['w41', 'w42', 'c4', 'w43', 'w44'],
     amt: (k, it) => { if (k < START) return 0; if (!isVac(k) && k >= '2026-12-15' && k < MATH_DAILY && [1, 5].includes(dow(k))) return 0;   /* 학기 중 단꿈수학 날(월·금)은 원리셈 쉼 (2026-12-15) */ const n = isVac(k) ? (isWE(k) ? 1 : 2) : 1; return it.unit === '쪽' ? n * 3 : n; } },
   { id: 'geo', name: '도형 · 빨강도형', tag: '도형', items: ['rd'],
     amt: k => k < START ? 0 : (isVac(k) || isWE(k)) ? 4 : 0 },
