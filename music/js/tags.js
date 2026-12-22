@@ -102,10 +102,24 @@ export async function fingerprint(b) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', part))].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
+// 파일 이름에서 가수·제목 나누기. "가수 - 제목"(띄어 쓴 하이픈) 또는 하이픈이 하나뿐인 "가수-제목"만 나눈다.
+// 하이픈이 여러 개면(예: G-DRAGON-무제) 어디서 나눌지 모르니 나누지 않는다.
+const DASH = /[-\u2013\u2014]/;
+export function splitName(name) {
+  const base = name.normalize('NFC').replace(/\.[^.]+$/, '').replace(/^\d{1,3}[.\s_-]+(?=\D)/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  const two = (a, t) => (a = a.trim(), t = t.trim(), a && t ? { title: t, artist: a, split: true } : null);
+  const sp = /\s[-\u2013\u2014]\s/.exec(base);
+  const r = (sp && sp.index > 0 && two(base.slice(0, sp.index), base.slice(sp.index + sp[0].length)))
+    || ((base.match(new RegExp(DASH.source, 'g')) || []).length === 1 && two(...base.split(DASH)));
+  return r || { title: base, artist: '', split: false };
+}
+const same = (a, b) => (a || '').normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '') === (b || '').normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+
 export function readTags(b, name) {
   const t = isMp4(b) ? mp4(b) : { ...id3v1(b), ...Object.fromEntries(Object.entries(id3v2(b)).filter(([, v]) => v)) };
-  const base = name.normalize('NFC').replace(/\.[^.]+$/, '').replace(/^\d{1,3}[.\s_-]+(?=\D)/, '').replace(/_/g, ' ').trim(), i = base.indexOf(' - ');
-  if (!t.title) { t.title = i > 0 ? base.slice(i + 3).trim() : base; if (!t.artist && i > 0) t.artist = base.slice(0, i).trim(); }
+  const n = splitName(name); t.fromName = false;
+  if (!t.title) { t.title = n.title; if (!t.artist && n.split) t.artist = n.artist; t.fromName = n.split; }
+  else if (!t.artist && n.split && same(n.title, t.title)) { t.artist = n.artist; t.fromName = true; }   // 파일 속 제목과 파일 이름의 제목이 같을 때만 가수를 빌려 온다
   const text = t.synced || t.lyrics || '';
   t.lyr = text ? { type: isTimed(text) ? 'timed' : 'plain', text } : null;
   return t;

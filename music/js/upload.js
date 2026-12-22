@@ -67,7 +67,7 @@ async function one(j) {
   await st.put('audio', id, out.slice().buffer); saved.add(id);
   const now = st.now();
   await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr: t.lyr, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
-  j.state = 'ok'; say(twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓');
+  j.state = 'ok'; say((twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓') + (t.fromName ? ' · 파일 이름에서 가수·제목을 나눴어요. 맞는지 확인해 주세요' : ''));
 }
 export async function addFiles(files) {
   U.jobs = [...U.jobs.filter(j => j.state === 'wait' || j.state === 'run'), ...[...files].map(f => ({ file: f, title: f.name, text: '기다리는 중', state: 'wait' }))]; emit('upload');
