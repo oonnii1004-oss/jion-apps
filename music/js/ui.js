@@ -1,0 +1,206 @@
+// 지오 화면
+import * as st from './store.js';
+import * as cloud from './cloud.js';
+import * as pl from './player.js';
+import { P, LISTS } from './player.js';
+import { S, missing, sync } from './sync.js';
+import { coverEl } from './covers.js';
+import { THEMES, chosen, current } from './theme.js';
+import { parseLrc, stripLrc } from './tags.js';
+import { $, h, on, fmt, toast, monthKey, prevMonth, rid, DAY } from './util.js';
+import { openMom, momView, momClosed } from './mom.js';
+
+export const V = { tab: 'now', list: 'all', mom: null, relink: false };
+const I = {
+  prev: '<svg viewBox="0 0 24 24"><path d="M5 4.500h3v15H5zM20 5.200v13.600c0 .8-.9 1.300-1.600.8L9 12.800a1 1 0 0 1 0-1.600l9.400-6.800c.7-.5 1.600 0 1.600.8z"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M16 4.500h3v15h-3zM4 5.200v13.600c0 .8.9 1.300 1.600.8l9.400-6.800a1 1 0 0 0 0-1.600L5.600 4.400C4.900 3.900 4 4.400 4 5.200z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.300v15.400c0 1 1.100 1.600 1.900 1.100l12-7.700c.8-.5.8-1.700 0-2.200l-12-7.700C8.100 2.700 7 3.300 7 4.300z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.500"/><rect x="14" y="4" width="5" height="16" rx="1.500"/></svg>',
+};
+const btn = (ic, label, f, cls) => h('button', { class: cls, 'aria-label': label, html: I[ic], onclick: f });
+
+/* ---------- 창과 뒤로 가기 ---------- */
+let skip = 0;
+const push = () => history.pushState({ jm: 1 }, '');
+const back = () => { if (history.state && history.state.jm) { skip++; history.back(); } };
+export function sheet(title, ...kids) {
+  const el = $('#sheet'), fresh = el.hidden;
+  el.replaceChildren(h('div', { class: 'box', role: 'dialog', 'aria-label': title }, h('h2', {}, title, h('button', { class: 'ic x', 'aria-label': '닫기', onclick: closeSheet }, '✕')), kids));
+  el.hidden = false; document.body.classList.add('sheet'); drawMini();
+  el.style.setProperty('--mh', $('#foot').offsetHeight + 'px');
+  el.onclick = e => e.target === el && closeSheet();
+  if (fresh) push();
+}
+function hideSheet() { $('#sheet').hidden = true; $('#sheet').replaceChildren(); document.body.classList.remove('sheet'); drawMini(); }
+export function closeSheet() { if ($('#sheet').hidden) return; hideSheet(); back(); }
+export function setMom(page) { const was = V.mom; V.mom = page; if (page && !was) push(); if (!page && was) { momClosed(); back(); } render(); $('#view').scrollTop = 0; }
+addEventListener('popstate', () => {
+  if (skip) { skip--; return; }
+  if (!$('#sheet').hidden) return hideSheet();
+  if (!V.mom) return;
+  if (V.mom !== 'home') { V.mom = 'home'; push(); } else { V.mom = null; momClosed(); }
+  render();
+});
+
+/* ---------- 머리 · 탭 · 작은 재생바 ---------- */
+export function drawTop() {
+  const logo = h('div', { id: 'logo' }, coverEl(null), h('span', {}, '지오뮤직')); let t;
+  const stop = () => clearTimeout(t);
+  logo.onpointerdown = () => { stop(); if (!V.mom) t = setTimeout(openMom, 3000); };
+  logo.onpointerup = logo.onpointercancel = logo.onpointerleave = stop; logo.oncontextmenu = e => e.preventDefault();
+  $('#top').replaceChildren(logo, h('div', { id: 'save' }), h('button', { class: 'ic', 'aria-label': '색깔 바꾸기', onclick: themes }, '🎨')); drawSave();
+}
+function drawSave() {
+  const e = $('#save'); if (!e) return; const n = missing().length, all = st.songs().length;
+  e.textContent = !all ? '' : !n ? '전체 곡 저장 완료 ✓' : S.busy ? `${S.left || n}곡 받는 중` : `${n}곡은 와이파이에서 받을게`;
+}
+function goTab(k) { V.tab = k; V.relink = false; if (V.mom) setMom(null); else render(); $('#view').scrollTop = 0; }
+function drawTabs() {
+  const t = (k, l) => h('button', { class: !V.mom && V.tab === k ? 'on' : '', onclick: () => goTab(k) }, l);
+  $('#tabs').replaceChildren(t('now', '🎧 지금 재생'), t('list', '🎵 노래 목록'));
+}
+const ready = () => cloud.configured() && !V.relink && (cloud.signedIn() || !!st.local.synced);
+export function drawMini() {
+  const m = $('#mini'), s = st.song(P.id), open = document.body.classList.contains('sheet');
+  m.hidden = !open && !V.mom && V.tab === 'now' && ready(); if (m.hidden) return;
+  const k = (s ? s.id + s.title + s.cover : '') + pl.playing(); if (m._k === k) return; m._k = k;
+  m.replaceChildren(h('button', { class: 't', 'aria-label': '지금 재생 화면으로', onclick: () => { closeSheet(); goTab('now'); } }, coverEl(s), h('span', {}, s ? s.title : '노래를 골라 봐!')),
+    btn('prev', '이전 노래', () => pl.prev(), 'c'), btn(pl.playing() ? 'pause' : 'play', pl.playing() ? '잠깐 멈추기' : '재생', () => pl.toggle(), 'c play'), btn('next', '다음 노래', () => pl.next(), 'c'));
+}
+
+/* ---------- 지금 재생 ---------- */
+let N = {};
+const which = () => ({ new: '🆕 새 노래 재생 중', like: '❤ 좋아요 재생 중', top: '🏆 TOP 5 재생 중', all: '전체 재생 중' }[P.list]);
+const sig = s => s ? JSON.stringify([s.id, s.title, s.artist, s.cover, s.lyr, st.setting('lyric', 2)]) : '';
+function nowView() {
+  const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') });
+  N = { id: P.id, el, sig: sig(s) };
+  N.which = h('div', { class: 'which' });
+  N.seek = h('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': '노래 위치',
+    oninput: () => { N.drag = true; N.cur.textContent = fmt(N.seek.value / 1000 * pl.time().dur); N.seek.style.setProperty('--p', N.seek.value / 10 + '%'); },
+    onchange: () => { pl.seek(N.seek.value / 1000 * pl.time().dur); N.drag = false; } });
+  N.cur = h('span', {}, '0:00'); N.dur = h('span', {}, '0:00'); N.opt = h('div', { class: 'opt' });
+  N.play = btn('play', '재생', () => pl.toggle(), 'play');
+  if (ly) {
+    N.lyr = h('div', { class: `lyr ${ly.type} s${st.setting('lyric', 2)}` });
+    if (ly.type === 'timed') { N.rows = parseLrc(ly.text); N.at = -2; } else N.lyr.textContent = stripLrc(ly.text);
+  }
+  el.append(...[N.which, h('div', { class: 'art' }, coverEl(s)),
+    h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!')), N.lyr,
+    h('div', { class: 'bar' }, N.cur, N.seek, N.dur),
+    h('div', { class: 'ctl' }, btn('prev', '이전 노래', () => pl.prev()), N.play, btn('next', '다음 노래', () => pl.next())), N.opt].filter(Boolean));
+  tickNow(true); drawCtl(); return el;
+}
+function drawCtl() {
+  if (!N.el) return; const p = pl.playing();
+  N.which.textContent = which(); N.play.innerHTML = I[p ? 'pause' : 'play']; N.play.setAttribute('aria-label', p ? '잠깐 멈추기' : '재생');
+  const o = (l, t, f, c) => h('button', { 'aria-label': l, class: c, onclick: f }, t), like = P.id && st.liked(P.id), sz = st.setting('lyric', 2), sl = P.sleep;
+  const set = d => () => { const v = Math.min(3, Math.max(1, sz + d)); st.setSetting('lyric', v); toast('가사 글자 ' + ['', '작게', '보통', '크게'][v]); };
+  N.opt.replaceChildren(
+    o({ all: '전체 반복', one: '한 곡 반복', off: '반복 안 함' }[P.repeat], P.repeat === 'one' ? '🔂' : '🔁', pl.cycleRepeat, P.repeat === 'off' ? 'off' : 'on'),
+    o(P.shuffle ? '섞기 켜짐' : '섞기 꺼짐', '🔀', pl.toggleShuffle, P.shuffle ? 'on' : 'off'),
+    o(like ? '좋아요 빼기' : '좋아요', like ? '❤️' : '🤍', () => P.id && heart(P.id), like ? 'on' : ''),
+    o('가사 글자 작게', h('span', { style: 'font-size:15px' }, '가'), set(-1), sz === 1 ? 'off' : ''),
+    o('가사 글자 크게', h('span', { style: 'font-size:25px' }, '가'), set(1), sz === 3 ? 'off' : ''),
+    o('잠들기 타이머', ['😴', sl ? h('small', {}, sl.song ? '이 곡까지' : Math.max(1, Math.ceil((sl.until - Date.now()) / 60000)) + '분') : ''], sleepSheet, sl ? 'on' : ''));
+}
+function tickNow(force) {
+  if (!N.el || (force !== true && !N.el.isConnected)) return; const { cur, dur } = pl.time();
+  if (!N.drag) { const v = dur ? cur / dur * 1000 : 0; N.seek.value = v; N.seek.style.setProperty('--p', v / 10 + '%'); N.cur.textContent = fmt(cur); }
+  N.dur.textContent = fmt(dur);
+  if (N.rows) {                             // 두 줄씩 바꿔 보여 주고 지금 부르는 줄을 칠한다
+    let i = -1; while (i + 1 < N.rows.length && N.rows[i + 1][0] <= cur + .15) i++;
+    if (i !== N.at) { N.at = i; const a = Math.max(0, i) & ~1; N.lyr.replaceChildren(...[a, a + 1].map(k => h('p', { class: k === i ? 'on' : '' }, (N.rows[k] || [0, '\u00a0'])[1]))); }
+  }
+}
+function heart(id) { const v = !st.liked(id); st.setLike(id, v); toast(v ? '❤ 좋아요에 넣었어!' : '좋아요에서 뺐어'); }
+
+/* ---------- 노래 목록 ---------- */
+function listView() {
+  const songs = pl.listSongs(V.list), m = monthKey();
+  const none = { new: '새 노래가 오면 여기 보일 거야!', like: '좋아하는 노래에 ❤를 눌러 봐!', top: '이번 달에 많이 들은 노래가 여기 모여!', all: '아직 노래가 없어. 조금만 기다려!' }[V.list];
+  return h('div', {}, notices(),
+    h('div', { class: 'chips' }, Object.entries(LISTS).map(([k, l]) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; render(); $('#view').scrollTop = 0; } }, l))),
+    songs.length ? h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => pl.playList(V.list) }, `▶ ${LISTS[V.list]} 모두 듣기`) : h('div', { class: 'empty' }, coverEl(null), none),
+    h('div', { class: 'list' }, songs.map((s, i) => songRow(s, V.list === 'top' ? { rank: i + 1, n: st.countIn(m, s.id) } : {}))),
+    V.list === 'top' && lastTop(prevMonth(m)),
+    h('button', { class: 'big w', style: 'margin-top:14px', onclick: request }, '🙋 듣고 싶은 노래 신청'));
+}
+function lastTop(m) {
+  const t = st.top(m, 5, true); if (!t.length) return null;
+  return h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', {}, `${+m.slice(5)}월의 TOP 5`), t.map((x, i) => h('div', {}, `${i + 1}. ${st.song(x.id).title}`)));
+}
+function songRow(s, { rank, n }) {
+  const cur = s.id === P.id, like = st.liked(s.id);
+  return h('div', { class: 'row' + (cur ? ' cur' : '') + (pl.saved.has(s.id) ? '' : ' wait') },
+    rank && h('div', { class: 'rank' }, ['', '🥇', '🥈', '🥉'][rank] || rank),
+    h('button', { class: 'go', onclick: () => { if (cur && P.list === V.list) { if (!pl.playing()) pl.toggle(); } else pl.playList(V.list, s.id); } }, coverEl(s, 'thumb'),
+      h('div', { class: 'tx' }, h('b', {}, st.isBadgeNew(s) && h('span', { class: 'new', style: 'margin:0 6px 0 0' }, 'NEW'), s.title), h('small', {}, [s.artist, n && `${n}번 들었어`].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note))),
+    h('button', { class: 'heart', 'aria-label': (like ? '좋아요 빼기 ' : '좋아요 ') + s.title, onclick: () => heart(s.id) }, like ? '❤️' : '🤍'));
+}
+
+/* ---------- 알림 (기기마다 한 번) ---------- */
+function notices() {
+  const seen = st.local.seenReq || {}, out = [];
+  const dn = Object.entries(st.db.requests).filter(([id, r]) => r.st === 'done' && !seen[id] && st.now() - (r.stAt || 0) < 30 * DAY);
+  if (dn.length) out.push(h('div', { class: 'banner' }, h('span', {}, '🎉 신청한 노래가 들어왔어요!', h('small', { style: 'display:block' }, dn.map(([, r]) => r.title).join(', '))),
+    h('button', { onclick: async () => { await st.saveLocal({ seenReq: { ...seen, ...Object.fromEntries(dn.map(([id]) => [id, 1])) } }); render(); } }, '좋아!')));
+  const at = st.local.newSeen || 0, nw = st.songs().filter(s => st.isBadgeNew(s) && (s.newAt || s.added) > at);
+  if (nw.length) out.push(h('div', { class: 'banner' }, h('span', {}, `🆕 새 노래가 ${nw.length}곡 왔어!`),
+    h('button', { onclick: async () => { await st.saveLocal({ newSeen: Math.max(...nw.map(s => s.newAt || s.added)) }); V.tab = 'list'; V.list = 'new'; render(); } }, '보러 가기')));
+  return out;
+}
+
+/* ---------- 창들 ---------- */
+function themes() {
+  const c = chosen(), n = THEMES[current()];
+  const row = (k, t, name, sub) => h('button', { class: 'th' + (c === k ? ' on' : ''), onclick: () => { st.setSetting('theme', k); themes(); } }, h('i', { style: `background:linear-gradient(135deg,${t.a},${t.b})` }), h('div', {}, name, h('div', { class: 'hint', style: 'margin:0' }, sub)));
+  sheet('🎨 색깔 고르기', h('div', { class: 'opts' }, row('auto', n, '계절 따라 자동', `지금은 ${n.season} · ${n.name}`), Object.entries(THEMES).map(([k, t]) => row(k, t, t.name, t.season))));
+}
+function sleepSheet() {
+  const b = (v, l, m, c = 'big w') => h('button', { class: c, onclick: () => { pl.setSleep(v); closeSheet(); toast(m); } }, l);
+  sheet('😴 언제 끌까?', h('div', { class: 'opts' }, b(15, '15분 뒤', '15분 뒤에 꺼질 거야'), b(30, '30분 뒤', '30분 뒤에 꺼질 거야'), b('song', '지금 곡 끝나면', '이 노래까지만 듣자'), P.sleep && b(null, '끄지 않고 계속 듣기', '계속 들을게', 'big')));
+}
+function request() {
+  const t = h('input', { type: 'text', maxlength: '60', placeholder: '노래 제목' }), a = h('input', { type: 'text', maxlength: '40', placeholder: '몰라도 괜찮아' });
+  const mine = Object.values(st.db.requests).sort((x, y) => y.at - x.at).slice(0, 5);
+  sheet('🙋 듣고 싶은 노래', h('label', {}, '어떤 노래야?', t), h('label', {}, '누가 불렀어?', a),
+    h('button', { class: 'big', onclick: () => { const title = t.value.trim(); if (!title) return toast('노래 제목을 적어 줘!'); st.write('requests/' + rid('r'), { title, artist: a.value.trim(), at: st.now(), st: 'new' }); closeSheet(); toast('신청했어! 조금만 기다려 줘 🎵'); } }, '신청하기'),
+    mine.length ? h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, '내가 신청한 노래'), mine.map(r => h('div', {}, `${r.title} · ${{ new: '신청했어', seen: '찾고 있어', done: '들어왔어! 🎉' }[r.st] || ''}`))) : null);
+}
+
+/* ---------- 처음 연결 ---------- */
+let cErr = '', cMail = '';
+function connect() {
+  if (!cloud.configured()) return h('div', { class: 'empty' }, coverEl(null), '아직 준비 중이에요. 곧 만나요!');
+  const e = h('input', { type: 'email', autocomplete: 'username', required: true, value: cMail }), p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), b = h('button', { class: 'big' }, '연결하기'), er = h('div', { class: 'hint', role: 'alert' }, cErr);
+  return h('form', { class: 'card', style: 'max-width:440px;margin:20px auto', onsubmit: async ev => {
+    ev.preventDefault(); b.disabled = true; cMail = e.value.trim(); cErr = ''; er.textContent = '연결하는 중…';
+    try {
+      await cloud.signIn(e.value.trim(), p.value);
+      if (!(await sync(true))) { await cloud.signOut(); throw new Error('로그인은 됐지만 기록을 읽지 못했어요. 안내서의 보안 규칙을 확인해 주세요. (' + S.error + ')'); }
+      document.activeElement && document.activeElement.blur(); V.relink = false; if (!P.id) await pl.boot(); render(); toast('연결됐어요!');
+    } catch (x) { cErr = er.textContent = x.message; toast(x.message, 7000); } b.disabled = false;
+  } }, h('h3', {}, '이 기기 처음 연결하기'), h('p', { class: 'hint' }, '한 번만 하면 돼요. 어른이 해 주세요.'), h('label', {}, '가족 이메일', e), h('label', {}, '가족 비밀번호', p), b, er, st.local.synced ? h('button', { type: 'button', class: 'big w', style: 'margin-top:10px', onclick: () => goTab('now') }, '나중에 할게요') : null);
+}
+
+/* ---------- 그리기 ---------- */
+export function render() {
+  drawTabs(); const v = $('#view'), top = v.scrollTop; N = {};
+  v.replaceChildren(V.mom ? momView() : !ready() ? connect() : V.tab === 'now' ? h('div', { class: 'fit' }, notices(), nowView()) : listView());
+  v.scrollTop = top; drawMini(); drawSave();
+}
+let q; const typing = () => { const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'range' && a.type !== 'checkbox'; };
+export const soon = () => { if (q) return; q = setTimeout(() => { q = 0; if (!typing()) render(); }, 30); };
+let lastId;
+on('player', () => {
+  if (V.mom) return drawMini();
+  if (V.tab === 'now') { if (N.el && N.id === P.id && N.sig === sig(st.song(P.id))) { drawCtl(); tickNow(); } else if (!typing()) render(); }
+  else if (lastId !== P.id) soon();
+  lastId = P.id; drawMini();
+});
+on('time', tickNow);
+on('data', p => { if (p === 'last' || (p === 'plays' && V.tab === 'now' && !V.mom)) return; if (p === 'settings' || p === 'likes' || p === 'heard') { if (V.tab === 'now' && !V.mom && N.el && N.sig === sig(st.song(P.id))) return drawCtl(); } soon(); });
+on('sync', drawSave); on('saved', () => { drawSave(); if (V.tab === 'list' && !V.mom) soon(); }); on('auth', soon);
+on('synced', () => { if (!P.id && st.songs().length) pl.boot(); });
+setInterval(() => { if (!document.hidden && P.sleep && N.el && N.el.isConnected) drawCtl(); }, 15000);

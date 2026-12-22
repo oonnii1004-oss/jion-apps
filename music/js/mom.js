@@ -1,0 +1,193 @@
+// 엄마 모드
+import * as st from './store.js';
+import * as cloud from './cloud.js';
+import { sync, S, missing, downloads, wifi } from './sync.js';
+import { V, sheet, closeSheet, setMom, render, soon } from './ui.js';
+import { U, T, addFiles, shrinkCover, putCover } from './upload.js';
+import { coverEl } from './covers.js';
+import { isTimed, stripLrc } from './tags.js';
+import { h, on, toast, mb, monthKey, dateText, DAY, $ } from './util.js';
+
+const FREE = 5e9;                          // 미국 지역 창고 무료 5GB
+let unlocked = false, wrong = 0, blockUntil = 0;
+
+/* ---------- 비밀번호 ---------- */
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function hash(pin, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 150000 }, k, 256));
+}
+async function savePin(pin) { const salt = hex(crypto.getRandomValues(new Uint8Array(16))); await st.write('mom', { pin: { salt, hash: await hash(pin, salt) } }); }
+function pinSheet(title, onDone, hint) {
+  let v = ''; const dots = h('div', { class: 'dots' }), msg = h('div', { class: 'hint', style: 'text-align:center;min-height:1.5em' }, hint || '');
+  const draw = () => dots.replaceChildren(...[0, 1, 2, 3].map(i => h('i', { class: i < v.length ? 'on' : '' })));
+  const key = async k => {
+    if (k === '⌫') v = v.slice(0, -1); else if (v.length < 4) v += k; draw();
+    if (v.length === 4) { const p = v; v = ''; setTimeout(draw, 180); const m = await onDone(p); if (m) msg.textContent = m; }
+  };
+  draw(); sheet(title, dots, msg, h('div', { class: 'pad4' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? h('span') : h('button', { 'aria-label': k === '⌫' ? '지우기' : String(k), onclick: () => key(String(k)) }, String(k)))));
+}
+function newPin(title, done) {
+  let first = '';
+  pinSheet(title, async p => {
+    if (!first) { first = p; return '한 번 더 눌러 주세요'; }
+    if (first !== p) { first = ''; return '두 번이 달라요. 처음부터 다시 눌러 주세요'; }
+    await savePin(p); closeSheet(); done();
+  }, '숫자 4자리를 정해 주세요');
+}
+export async function openMom() {
+  if (!cloud.configured() || (!cloud.signedIn() && !st.local.synced)) return;
+  if (navigator.vibrate) navigator.vibrate(30);
+  if (unlocked) { cloud.checkStore(); return setMom('home'); }
+  const pin = st.db.mom.pin;
+  if (!pin) {                               // 처음 한 번: 서버에 정말 없는지 확인한 뒤에만 새로 만든다
+    if (!(await sync()) ) return toast('인터넷을 연결하고 다시 해 주세요');
+    if (!st.db.mom.pin) return newPin('숫자 정하기', enter);
+  }
+  pinSheet('숫자 4개를 눌러 주세요', async p => {
+    if (Date.now() < blockUntil) return '잠시 뒤에 다시 눌러 주세요';
+    const q = st.db.mom.pin;
+    if (await hash(p, q.salt) === q.hash) { wrong = 0; closeSheet(); return void enter(); }
+    if (++wrong >= 5) { wrong = 0; blockUntil = Date.now() + 60000; return '1분 뒤에 다시 눌러 주세요'; }
+    return '숫자가 달라요';
+  });
+}
+const enter = () => { unlocked = true; setMom('home'); sync(); cloud.checkStore(); };
+export function momClosed() { unlocked = false; }
+let hidAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (V.mom && !U.busy && Date.now() - hidAt > 10 * 60000) setMom(null); });
+
+/* ---------- 화면 ---------- */
+const go = p => () => { if (p === 'stats') sync(true); V.mom = p; render(); $('#view').scrollTop = 0; };
+const head = (t, back = 'home') => h('div', { class: 'hd' }, h('button', { class: 'ic', 'aria-label': '뒤로', onclick: back ? go(back) : () => setMom(null) }, '←'), h('h2', {}, t));
+const used = () => Object.values(st.db.songs).filter(s => !s.gone).reduce((a, s) => a + (s.size || 0) + (s.csize || 0), 0);
+const trashed = () => Object.entries(st.db.songs).filter(([, s]) => s.deleted && !s.purged && st.now() - s.deleted < 30 * DAY).map(([id, s]) => ({ id, ...s })).sort((a, b) => b.deleted - a.deleted);
+const edit = (id, body) => st.write('songs/' + id, { ...body, u: T });
+let find = '';
+
+export function momView() { return ({ home, add, songs: manage, trash, requests, stats, space, setup }[V.mom] || home)(); }
+
+function stopWarn() {
+  if (!cloud.stopAt) return null;
+  return h('div', { class: 'stop', role: 'alert' },
+    h('b', {}, '⚠ 노래 창고가 멈췄어요, 결제를 다시 연결해 주세요'),
+    h('p', {}, '1,000원 예산에 닿아 결제가 자동으로 끊겼을 수 있어요. Google Cloud 콘솔 → 결제 → 내 프로젝트에서 jio-music 을 결제 계정에 다시 연결해 주세요.'),
+    h('p', {}, '그동안 지오는 기기에 받아 둔 노래를 계속 들을 수 있어요. 새 노래 올리기와 받기는 멈춰요. 재생 기록과 ❤는 지오 기기에 보관했다가 다시 연결되면 저절로 올라가요.'),
+    h('button', { class: 'pill', onclick: async () => { toast('확인하는 중…'); const s = await cloud.checkStore(); toast(s ? '아직 멈춰 있어요' : '노래 창고가 다시 일해요 ✓'); if (!s) sync(); render(); } }, '다시 확인하기'));
+}
+function status() {
+  const stop = stopWarn(), rest = status0();
+  return stop || rest ? [stop, rest] : null;
+}
+function status0() {
+  const wait = Object.keys(st.outbox).length;
+  if (!cloud.signedIn()) return h('div', { class: 'warn' }, '가족 계정 연결이 풀렸어요. 저장된 노래는 계속 들을 수 있어요. ', h('button', { class: 'pill', onclick: () => { V.relink = true; setMom(null); } }, '다시 연결하기'));
+  if (S.error) return h('div', { class: 'warn' }, `기록을 아직 못 올렸어요 (${S.error}). 이 기기에 안전하게 있고, 연결되면 저절로 올라가요.`);
+  return wait ? h('div', { class: 'hint' }, `올릴 기록 ${wait}개를 보내는 중이에요`) : null;
+}
+function spaceWarn() { return used() >= FREE * .8 ? h('div', { class: 'warn' }, `⚠ 저장 공간을 ${Math.round(used() / FREE * 100)}% 썼어요. 무료 범위(5GB)를 넘으면 요금이 나올 수 있어요.`) : null; }
+function home() {
+  const n = Object.values(st.db.requests).filter(r => r.st === 'new').length, m = (e, t, p, c) => h('button', { onclick: go(p) }, h('em', {}, e), t, c ? h('span', { class: 'n' }, String(c)) : null);
+  return h('div', {}, head('엄마 모드', null), status(), spaceWarn(),
+    h('div', { class: 'menu' }, m('➕', '노래 추가', 'add'), m('🎵', '노래 관리', 'songs', st.songs().length), m('🙋', '노래 신청', 'requests', n), m('📊', '지오 기록', 'stats'), m('🗑️', '휴지통', 'trash', trashed().length), m('💾', '저장 용량', 'space'), m('⚙️', '설정', 'setup')),
+    h('button', { class: 'big w', onclick: () => setMom(null) }, '지오 화면으로 돌아가기'));
+}
+
+/* 노래 추가 */
+// 파일 고르는 창이 열린 동안 화면이 다시 그려져도 고른 파일을 잃지 않게 하나만 만들어 계속 쓴다
+const f = h('input', { type: 'file', multiple: true, accept: '.mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a', hidden: true, onchange: () => { if (f.files.length) addFiles([...f.files]); f.value = ''; } });
+function add() {
+  return h('div', {}, head('노래 추가'), status(), spaceWarn(), f,
+    h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: U.isNew, onchange: e => { U.isNew = e.target.checked; } }), "'새 노래'로 표시하기"),
+    h('button', { class: 'big', disabled: !navigator.onLine || !cloud.signedIn(), onclick: () => f.click() }, '📁 노래 파일 고르기 (여러 개 가능)'),
+    h('p', { class: 'hint' }, 'mp3, m4a 파일을 올릴 수 있어요. 다 올릴 때까지 이 화면을 켜 두세요.'),
+    h('div', { class: 'list' }, U.jobs.map(j => h('div', { class: 'row' }, h('div', { class: 'rank' }, { ok: '✅', dup: '🔁', bad: '⚠️', run: '⏳', wait: '·' }[j.state]), h('div', { class: 'tx' }, h('b', {}, j.title), h('small', { style: 'white-space:normal' }, j.text)), j.state === 'ok' && st.song(j.id) ? h('button', { class: 'pill', onclick: () => songSheet(j.id) }, '고치기') : null))));
+}
+on('upload', () => { if (V.mom === 'add') soon(); });
+
+/* 노래 관리 */
+function manage() {
+  const box = h('div', { class: 'list' });
+  const draw = () => { const k = find.trim().toLowerCase(); box.replaceChildren(...st.songs().filter(s => !k || (s.title + ' ' + s.artist).toLowerCase().includes(k)).sort((a, b) => b.added - a.added).map(s =>
+    h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, [s.artist, s.lyr ? (s.lyr.type === 'timed' ? '가사(타이밍)' : '가사') : '가사 없음', mb(s.size || 0)].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note))),
+      h('button', { class: 'pill' + (s.isNew ? ' on' : ''), 'aria-label': `${s.title} 새 노래 표시 ${s.isNew ? '끄기' : '켜기'}`, onclick: () => setNew(s.id, !s.isNew) }, '🆕')))); };
+  draw();
+  return h('div', {}, head('노래 관리'), status(), h('input', { type: 'search', placeholder: '제목이나 가수 찾기', value: find, style: 'margin-bottom:10px', oninput: e => { find = e.target.value; draw(); } }), box, st.songs().length ? null : h('p', { class: 'empty' }, '아직 노래가 없어요'));
+}
+const setNew = (id, v) => { edit(id, v ? { isNew: true, newAt: st.now() } : { isNew: false }); toast(v ? '새 노래로 표시했어요' : '새 노래 표시를 껐어요'); };
+
+function songSheet(id) {
+  const s = st.song(id); if (!s) return;
+  const title = h('input', { type: 'text', value: s.title }), artist = h('input', { type: 'text', value: s.artist || '' }), note = h('input', { type: 'text', value: s.note || '', maxlength: '80', placeholder: '예: 요즘 친구들이 많이 듣는 노래야' });
+  const isNew = h('input', { type: 'checkbox', checked: !!s.isNew });
+  const keep = () => { const b = {}; if (title.value.trim() && title.value.trim() !== s.title) b.title = title.value.trim(); if (artist.value.trim() !== (s.artist || '')) b.artist = artist.value.trim(); if (note.value.trim() !== (s.note || '')) b.note = note.value.trim() || null; if (isNew.checked !== !!s.isNew) Object.assign(b, isNew.checked ? { isNew: true, newAt: st.now() } : { isNew: false }); if (Object.keys(b).length) edit(id, b); };
+  const pic = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const f = pic.files[0]; if (!f) return; keep(); toast('표지를 바꾸는 중…');
+    try { const d = await shrinkCover(f), v = (st.song(id).cover || 0) + 1; await putCover(id, d, v); await edit(id, { cover: v, csize: d.length }); toast('표지를 바꿨어요'); songSheet(id); } catch (e) { toast('표지를 바꾸지 못했어요. ' + e.message); }
+  } });
+  const setLyr = async (text, undo) => {
+    const cur = st.song(id), t = undo ? text : stripLrc(text); if (!t) return toast('붙일 가사가 없어요. 가사를 먼저 복사해 주세요');
+    keep(); await edit(id, { lyr: undo ? cur.lyrOld : { type: 'plain', text: t.slice(0, 20000) }, lyrOld: cur.lyr || null }); toast(undo ? '이전 가사로 돌렸어요' : '가사를 붙였어요'); songSheet(id);
+  };
+  const paste = async () => { let t = null; try { t = await navigator.clipboard.readText(); } catch {} if (t != null) return setLyr(t); keep(); typeLyr(id, setLyr); };
+  const l = s.lyr;
+  sheet('노래 고치기', pic, h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:12px' }, h('div', { style: 'width:96px' }, coverEl(s)), h('button', { class: 'pill', onclick: () => pic.click() }, '표지 바꾸기')),
+    h('label', {}, '제목', title), h('label', {}, '가수', artist), h('label', {}, '한 줄 소개', note), h('label', { class: 'ck' }, isNew, '🆕 새 노래로 표시하기'),
+    h('div', { class: 'card' }, h('h3', {}, '가사'), h('div', { class: 'hint', style: 'white-space:pre-wrap;max-height:110px;overflow:auto' }, l ? stripLrc(l.text) : '아직 없어요'),
+      h('div', { class: 'two', style: 'margin:0' }, h('button', { class: 'pill', onclick: paste }, '📋 가사 붙이기'), h('button', { class: 'pill', onclick: () => { keep(); typeLyr(id, setLyr); } }, '✏️ 직접 고치기'), s.lyrOld ? h('button', { class: 'pill', onclick: () => setLyr(s.lyrOld.text, true) }, '↩ 이전 가사로') : null)),
+    h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => { keep(); closeSheet(); toast('저장했어요'); } }, '저장'),
+    h('button', { class: 'big w', onclick: () => delSheet(id) }, '🗑️ 휴지통으로 보내기'));
+}
+function typeLyr(id, setLyr) {
+  const s = st.song(id), t = h('textarea', { rows: '10', placeholder: '여기를 길게 눌러 가사를 붙여 넣어 주세요' }); t.value = s.lyr ? stripLrc(s.lyr.text) : '';
+  sheet('가사', s.lyr && isTimed(s.lyr.text) ? h('div', { class: 'warn' }, '지금은 노래에 맞춰 바뀌는 가사예요. 새로 저장하면 전체 보기 가사로 바뀌어요. (되돌릴 수 있어요)') : null, t, h('button', { class: 'big', style: 'margin-top:10px', onclick: () => setLyr(t.value) }, '가사 저장'));
+}
+function delSheet(id) {
+  const s = st.song(id);
+  sheet('휴지통으로 보낼까요?', h('p', {}, `「${s.title}」`), h('p', { class: 'hint' }, '30일 동안 되살릴 수 있어요. ❤와 재생 기록도 그대로 남아요.'),
+    h('div', { class: 'two' }, h('button', { class: 'big w', onclick: () => songSheet(id) }, '아니요'), h('button', { class: 'big', onclick: () => { edit(id, { deleted: st.now() }); closeSheet(); toast('휴지통으로 보냈어요'); } }, '네, 보낼게요')));
+}
+async function revive(id) {
+  try { const f = await cloud.rtdb('songs/' + id); if (f && f.purged) { toast('30일이 지나 파일이 지워졌어요. 파일을 다시 올려 주세요'); return sync(); } } catch { return toast('인터넷을 연결하고 다시 해 주세요'); }
+  edit(id, { deleted: null }); toast('되살렸어요. ❤와 기록도 그대로예요');
+}
+function trash() {
+  const t = trashed();
+  return h('div', {}, head('휴지통'), status(), h('p', { class: 'hint' }, '지운 지 30일이 지나면 노래 파일은 완전히 지워지고, 재생 기록은 남아요.'),
+    h('div', { class: 'list' }, t.map(s => h('div', { class: 'row' }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, `${Math.max(0, Math.ceil(30 - (st.now() - s.deleted) / DAY))}일 남음`)), h('button', { class: 'pill', onclick: () => revive(s.id) }, '되살리기')))), t.length ? null : h('p', { class: 'empty' }, '비어 있어요'));
+}
+
+/* 신청 · 기록 */
+function requests() {
+  const r = Object.entries(st.db.requests).sort((a, b) => ((a[1].st === 'done') - (b[1].st === 'done')) || b[1].at - a[1].at), set = (id, v) => () => st.write('requests/' + id, { st: v, stAt: st.now() });
+  return h('div', {}, head('노래 신청'), status(), h('div', { class: 'list' }, r.map(([id, x]) => h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'tx', style: 'min-width:140px' }, h('b', {}, x.title), h('small', {}, [x.artist, dateText(x.at), { new: '새 신청', seen: '확인했어요', done: '넣었어요' }[x.st]].filter(Boolean).join(' · '))),
+    x.st === 'new' && h('button', { class: 'pill', onclick: set(id, 'seen') }, '확인했어요'), x.st !== 'done' ? h('button', { class: 'pill', onclick: set(id, 'done') }, '넣었어요') : h('button', { class: 'pill', onclick: set(id, 'seen') }, '되돌리기')))), r.length ? null : h('p', { class: 'empty' }, '아직 신청한 노래가 없어요'));
+}
+function stats() {
+  const m = monthKey(), name = id => { const s = st.song(id); return s ? s.title + (s.deleted ? ' (지운 곡)' : '') : '알 수 없는 곡'; };
+  const row = (id, n, i) => h('div', { style: 'display:flex;gap:8px;padding:3px 0' }, i != null ? h('span', { style: 'width:22px' }, String(i + 1)) : null, h('span', { style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, name(id)), n ? h('span', {}, n + '번') : null);
+  const all = Object.keys(st.db.songs).map(id => [id, st.countAll(id)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 20);
+  const likes = Object.keys(st.db.likes).filter(id => st.liked(id) && st.db.songs[id]).sort((a, b) => st.db.likes[b].t - st.db.likes[a].t);
+  const months = Object.keys(st.db.plays).filter(k => st.top(k, 1, true).length).sort().reverse(), none = h('div', { class: 'hint' }, '아직 없어요');
+  return h('div', {}, head('지오 기록'), status(),
+    months.concat(months.includes(m) ? [] : []).slice(0, 13).map(k => h('div', { class: 'card' }, h('h3', {}, k === m ? '🏆 이달의 TOP 5' : `${k.replace('-', '년 ')}월 TOP 5`), st.top(k, 5, true).map((x, i) => row(x.id, x.n, i)))),
+    h('div', { class: 'card' }, h('h3', {}, '🎧 많이 들은 곡 (전체 기간)'), all.length ? all.map(([id, n], i) => row(id, n, i)) : none),
+    h('div', { class: 'card' }, h('h3', {}, `❤ 누른 곡 ${likes.length}개`), likes.length ? likes.map(id => row(id)) : none));
+}
+
+/* 저장 용량 · 설정 */
+function space() {
+  const u = used(), p = u / FREE * 100;
+  return h('div', {}, head('저장 용량'), status(), h('div', { class: 'card' }, h('h3', {}, `${mb(u)} / 5GB 사용 (${p < 1 && u ? '1% 미만' : Math.round(p) + '%'})`), h('div', { class: 'gauge' }, h('i', { style: `width:${Math.min(100, p)}%` })), h('p', { class: 'hint' }, '앱으로 올린 노래와 표지의 크기를 더한 값이에요. 휴지통에 있는 곡도 들어 있어요. 정확한 요금은 Firebase 화면의 사용량에서 확인해 주세요.')), spaceWarn());
+}
+function setup() {
+  const n = missing().length, w = wifi(), any = st.local.dl === 'any', pick = v => async () => { await st.saveLocal({ dl: v }); render(); downloads(); };
+  return h('div', {}, head('설정'), status(),
+    h('div', { class: 'card' }, h('h3', {}, '이 기기에 노래 받기'), h('div', { class: 'two' }, h('button', { class: 'pill' + (any ? '' : ' on'), onclick: pick('wifi') }, '와이파이에서만'), h('button', { class: 'pill' + (any ? ' on' : ''), onclick: pick('any') }, '언제나 받기')),
+      h('p', { class: 'hint' }, w === null ? '이 기기는 와이파이인지 알 수 없어요. 와이파이에 연결한 뒤 아래 버튼을 눌러 주세요.' : w ? '지금 와이파이에 연결돼 있어요.' : '지금은 와이파이가 아니에요. 아래 버튼을 누르면 휴대폰 데이터를 써요.'),
+      h('button', { class: 'big', disabled: !n || S.busy || !cloud.signedIn(), onclick: async () => { const p = downloads(true); soon(); const ok = await p; toast(ok === false ? '몇 곡을 받지 못했어요. 인터넷을 확인해 주세요' : '다 받았어요 ✓'); } }, S.busy ? `${S.left}곡 받는 중` : n ? `지금 받기 (${n}곡)` : '전체 곡 저장 완료 ✓')),
+    h('div', { class: 'card' }, h('h3', {}, '엄마 모드 비밀번호'), h('button', { class: 'pill', onclick: () => newPin('새 비밀번호', () => { toast('비밀번호를 바꿨어요'); render(); }) }, '비밀번호 바꾸기')));
+}
+on('sync', () => { if (V.mom === 'setup' || V.mom === 'home') soon(); });
+on('outbox', () => { if (V.mom) soon(); });
+on('stop', () => { if (V.mom) soon(); });
