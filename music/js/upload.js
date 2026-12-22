@@ -5,8 +5,9 @@ import { sync } from './sync.js';
 import { saved } from './player.js';
 import { readTags, fingerprint, isMp4 } from './tags.js';
 import { scan } from './mp3gain.js';
-import { search, rename } from './lrclib.js';
+import { search, rename, otherArtist } from './lrclib.js';
 import { voiceParts, place } from './autolrc.js';
+import { findCover, loadCover } from './coverfind.js';
 import { emit } from './util.js';
 
 export const U = { jobs: [], busy: false, isNew: true };
@@ -61,7 +62,8 @@ async function one(j) {
   let lyr = t.lyr ? { ...t.lyr, src: 'file' } : null, lyrOld = null, named = null; const notes = [];
   if (!lyr || lyr.type !== 'timed') {
     say('가사 찾는 중…');
-    const f = await search({ title: t.title, artist: t.artist || '', dur }).catch(() => null);
+    let f = await search({ title: t.title, artist: t.artist || '', dur }).catch(() => null);
+    if (otherArtist(f, t.artist)) { notes.push(`다른 가수(${f.artist})의 같은 제목 가사만 있어서 넣지 않았어요`); f = null; }   // 올릴 때는 물어볼 사람이 없으니 넣지 않는다
     if (f && (f.lyr.type === 'timed' || !lyr)) {
       lyr = f.lyr; notes.push('가사를 인터넷에서 찾았어요. 맞는지 확인해 주세요');
       const n = rename(f, t.title, t.artist || '');   // 찾은 곳의 제목·가수로 채우고, 엄마가 확인하도록 표시
@@ -80,11 +82,16 @@ async function one(j) {
   say('올리는 중…');
   await cloud.upload(`audio/${id}.mp3`, out, 'audio/mpeg');
   let cover = 0, csize = 0;
+  let coverNew = null;
   if (t.cover) try { const c = await shrinkCover(new Blob([t.cover.data], { type: t.cover.type })); await putCover(id, c, 1); cover = 1; csize = c.length; } catch (e) { console.warn(e); }
+  if (!cover) try {                        // 파일에 표지가 없으면 인터넷에서 찾아 넣고, 엄마가 확인하도록 표시
+    say('표지 찾는 중…'); const f = await findCover({ title: t.title, artist: t.artist || '', dur });
+    if (f) { const c = await shrinkCover(await loadCover(f.url)); await putCover(id, c, 1); cover = 1; csize = c.length; coverNew = { track: f.track, artist: f.artist, album: f.album }; notes.push('표지를 인터넷에서 찾았어요. 맞는지 확인해 주세요'); }
+  } catch (e) { console.warn(e); }
   await st.put('audio', id, out.slice().buffer); saved.add(id);
   const now = st.now();
-  await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr, lyrOld, named, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
-  j.state = 'ok'; say((twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓') + (t.fromName ? ' · 파일 이름에서 가수·제목을 나눴어요. 맞는지 확인해 주세요' : '') + notes.map(n => ' · ' + n).join(''));
+  await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr, lyrOld, named, coverNew, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
+  j.state = 'ok'; say((twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓') + (t.tidied && !named ? ' · 이름 앞 번호나 끝의 (Official Audio) 같은 말을 뗐어요' : '') + (t.fromName ? ' · 파일 이름에서 가수·제목을 나눴어요. 맞는지 확인해 주세요' : '') + notes.map(n => ' · ' + n).join(''));
 }
 export async function addFiles(files) {
   U.jobs = [...U.jobs.filter(j => j.state === 'wait' || j.state === 'run'), ...[...files].map(f => ({ file: f, title: f.name, text: '기다리는 중', state: 'wait' }))]; emit('upload');

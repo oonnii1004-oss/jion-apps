@@ -34,6 +34,9 @@ export const DOG = `<svg viewBox="0 0 200 200" aria-hidden="true">
 <rect x="22" y="88" width="27" height="46" rx="13" fill="#fff"/><rect x="151" y="88" width="27" height="46" rx="13" fill="#fff"/>
 <rect x="29" y="96" width="13" height="30" rx="6.500" class="pad" fill="#FFD24D"/><rect x="158" y="96" width="13" height="30" rx="6.500" class="pad" fill="#FFD24D"/>
 </svg>`;
+// 신청 아이콘: 헤드폰 강아지가 편지를 물고 있다. 바탕·편지 색은 테마 색(--a, --b)을 따른다
+export const REQ = DOG.replace('<svg viewBox="0 0 200 200" aria-hidden="true">', '<svg viewBox="0 0 200 200" aria-hidden="true" class="req-ic"><rect width="200" height="200" rx="46" class="bg"/>')
+  .replace('</svg>', '<g transform="rotate(-8 100 152)"><rect x="52" y="122" width="96" height="62" rx="9" class="lt"/><path d="M56 127l44 30 44-30" class="fl"/><path d="M100 178c-9-6-15-10-15-16a7.500 7.500 0 0 1 15-3 7.500 7.500 0 0 1 15 3c0 6-6 10-15 16z" class="hr"/></g></svg>');
 // 잠금화면에 보여 줄 기본 표지 (테마마다 한 번만 그린다)
 const art = {};
 export function defaultArt() {

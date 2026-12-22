@@ -113,6 +113,16 @@ export function splitName(name) {
     || ((base.match(new RegExp(DASH.source, 'g')) || []).length === 1 && two(...base.split(DASH)));
   return r || { title: base, artist: '', split: false };
 }
+// 제목 다듬기: 앞 번호("03.", "01 -", "Track 3")와 끝 꼬리("(Official Audio)", "[MV]", "(가사)" 같은 것)만 뗀다.
+// "(feat. …)", "(나만 안되는 연애)"처럼 진짜 이름의 일부는 그대로 둔다.
+const JUNK = String.raw`official(?:\s+(?:audio|video|music\s*video|m\/?v|lyrics?\s*video|visuali[sz]er))?|(?:lyrics?|lyric\s*video|audio|visuali[sz]er|m\/?v|mv|hq|hd|4k|1080p|720p|\d{3}\s*kbps|가사|가사\s*포함|고음질|음원|뮤직\s*비디오)`;
+const TAIL = new RegExp(String.raw`\s*(?:[(\[【「]\s*(?:${JUNK})(?:\s*[/|,·&+]\s*(?:${JUNK}))*\s*[)\]】」]|[-–—|]\s*(?:official\s+(?:audio|video|music\s*video|m\/?v)|m\/?v|lyrics?))\s*$`, 'i');
+export function tidy(title) {
+  let t = (title || '').normalize('NFC').replace(/\s+/g, ' ').trim(), o = t;
+  t = t.replace(/^(?:track\s*)?\d{1,3}\s*[.)_\-–—]\s*(?=\S)/i, '').replace(/^track\s*\d{1,3}\s+(?=\S)/i, '');
+  for (let k = 0; k < 4 && TAIL.test(t); k++) t = t.replace(TAIL, '').trim();
+  return t || o;
+}
 const same = (a, b) => (a || '').normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '') === (b || '').normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 
 export function readTags(b, name) {
@@ -120,6 +130,7 @@ export function readTags(b, name) {
   const n = splitName(name); t.fromName = false;
   if (!t.title) { t.title = n.title; if (!t.artist && n.split) t.artist = n.artist; t.fromName = n.split; }
   else if (!t.artist && n.split && same(n.title, t.title)) { t.artist = n.artist; t.fromName = true; }   // 파일 속 제목과 파일 이름의 제목이 같을 때만 가수를 빌려 온다
+  const tt = tidy(t.title); t.tidied = !!t.title && tt !== t.title.trim(); if (t.title) t.title = tt;   // 앞 번호·끝 꼬리 떼기
   const text = t.synced || t.lyrics || '';
   t.lyr = text ? { type: isTimed(text) ? 'timed' : 'plain', text } : null;
   return t;

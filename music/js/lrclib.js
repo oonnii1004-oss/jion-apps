@@ -52,9 +52,13 @@ export async function search({ title, artist, dur }, ms = 8000) {
   return best;
 }
 export const findLyrics = async q => (await search(q))?.lyr || null;
-// 찾은 곳의 제목·가수가 지금과 다르면 바꿀 내용 (띄어쓰기·대소문자·기호 차이는 같은 것으로 봄)
+// 같은 이름으로 볼까: 띄어쓰기·대소문자·기호를 빼고, 한쪽이 다른 쪽 안에 들어 있으면 같다 ("아이브" ⊂ "IVE (아이브)")
+export const sameName = (a, b) => { const x = key(a), y = key(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
+// 찾은 곳의 제목·가수가 지금과 다르면 바꿀 내용. 지금 이름이 비어 있으면 채운다.
 export function rename(r, title, artist) {
   if (!r || !r.title) return null;
-  const nt = key(r.title) === key(title) ? title : r.title, na = key(r.artist) === key(artist) ? artist : (r.artist || artist);
+  const nt = !title || !sameName(r.title, title) ? r.title : title, na = !artist ? (r.artist || '') : sameName(r.artist, artist) ? artist : r.artist || artist;
   return nt !== title || na !== artist ? { title: nt, artist: na } : null;
 }
+// 가수를 아는데 제목만 같은 다른 가수의 노래 → 엄마에게 물어야 하는 경우
+export const otherArtist = (r, artist) => !!r && r.sc === 1 && !!artist && !sameName(r.artist, artist);

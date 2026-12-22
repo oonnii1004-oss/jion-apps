@@ -5,7 +5,8 @@ import * as pl from './player.js';
 import { P, LISTS, label, myLists, myList, saveMyList } from './player.js';
 import { S, missing, sync } from './sync.js';
 import { coverEl } from './covers.js';
-import { THEMES, chosen, current } from './theme.js';
+import { THEMES, chosen, current, REQ } from './theme.js';
+import * as fx from './fx.js';
 import { parseLrc, stripLrc } from './tags.js';
 import { $, h, on, fmt, toast, monthKey, prevMonth, rid, DAY } from './util.js';
 import { openMom, momView, momClosed } from './mom.js';
@@ -73,7 +74,7 @@ export function drawMini() {
 /* ---------- 지금 재생 ---------- */
 let N = {};
 const which = () => label(P.list) + ' 재생 중';
-const sig = s => s ? JSON.stringify([s.id, s.title, s.artist, s.cover, s.lyr, st.setting('lyric', 2)]) : '';
+const sig = s => s ? JSON.stringify([s.id, s.title, s.artist, s.note, s.cover, s.lyr, st.setting('lyric', 2)]) : '';
 function nowView() {
   const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') });
   N = { id: P.id, el, sig: sig(s) };
@@ -93,11 +94,15 @@ function nowView() {
       for (const ev of ['wheel', 'touchmove', 'pointerdown']) N.lyr.addEventListener(ev, hold, { passive: true });
     } else N.lyr.textContent = stripLrc(ly.text);
   }
-  el.append(...[N.which, h('div', { class: 'art' }, coverEl(s)),
-    h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!')), N.lyr,
+  const art = coverEl(s); N.wave = s && fx.fxOn() ? h('div', { class: 'wave', 'aria-hidden': 'true' }, ...Array.from({ length: fx.BARS }, () => h('i'))) : null;
+  fx.attach({ id: s && s.id, bars: N.wave, dog: s && !s.cover ? art.querySelector('svg') : null });   // 표지 없는 곡은 강아지가 박자에 맞춰 까딱
+  el.append(...[N.which, h('div', { class: 'art' }, art), N.wave,
+    h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!'), s?.note && h('div', { class: 'memo' }, '💬 ' + s.note)), N.lyr,   // 엄마 한 줄 소개는 전체를
     h('div', { class: 'bar' }, N.cur, N.seek, N.dur),
     h('div', { class: 'ctl' }, btn('prev', '이전 노래', () => pl.prev()), N.play, btn('next', '다음 노래', () => pl.next())), N.opt].filter(Boolean));
-  tickNow(true); drawCtl(); return el;
+  tickNow(true); drawCtl();
+  if (N.wave) requestAnimationFrame(() => { if (el.isConnected && el.scrollHeight > el.clientHeight + 1) { N.wave.hidden = true; fx.kick(); } });   // 자리가 모자라면 물결 막대는 빼고
+  return el;
 }
 function drawCtl() {
   if (!N.el) return; const p = pl.playing();
@@ -115,7 +120,7 @@ function drawCtl() {
 function tickNow(force) {
   if (!N.el || (force !== true && !N.el.isConnected)) return; const { cur, dur } = pl.time();
   if (!N.drag) { const v = dur ? cur / dur * 1000 : 0; N.seek.value = v; N.seek.style.setProperty('--p', v / 10 + '%'); N.cur.textContent = fmt(cur); }
-  N.dur.textContent = fmt(dur);
+  N.dur.textContent = fmt(dur); fx.kick();
   if (N.rows) {                             // 지금 부르는 줄만 진하게, 가운데로 올린다
     let i = -1; while (i + 1 < N.rows.length && N.rows[i + 1][0] <= cur + .15) i++;
     const moved = i !== N.at; if (moved) { N.ps.forEach((p, k) => p.className = k === i ? 'on' : k < i ? 'past' : ''); N.at = i; N.lyr.dataset.at = i; }
@@ -146,7 +151,7 @@ function listView() {
     h('div', { class: 'list' }, songs.map((s, i) => songRow(s, V.list === 'top' ? { rank: i + 1, n: st.countIn(m, s.id) } : {}))),
     picking ? pickBar() : null,
     V.list === 'top' && lastTop(prevMonth(m)),
-    h('button', { class: 'big w', style: 'margin-top:14px', onclick: request }, '🙋 듣고 싶은 노래 신청'));
+    h('button', { class: 'big w req', style: 'margin-top:14px', onclick: request }, h('span', { class: 'reqi', html: REQ }), '듣고 싶은 노래 신청'));
 }
 function lastTop(m) {
   const t = st.top(m, 5, true); if (!t.length) return null;
@@ -195,7 +200,8 @@ function songRow(s, { rank, n }) {
   return h('div', { class: 'row' + (cur ? ' cur' : '') + (pl.saved.has(s.id) ? '' : ' wait') + (on ? ' picked' : '') },
     pk ? h('div', { class: 'tick', 'aria-hidden': 'true' }, on ? '☑' : '☐') : rank && h('div', { class: 'rank' }, ['', '🥇', '🥈', '🥉'][rank] || rank),
     h('button', { class: 'go', 'aria-pressed': pk ? String(!!on) : null, onclick: tap }, coverEl(s, 'thumb'),
-      h('div', { class: 'tx' }, h('b', {}, st.isBadgeNew(s) && h('span', { class: 'new', style: 'margin:0 6px 0 0' }, 'NEW'), s.title), h('small', {}, [s.artist, n && `${n}번 들었어`].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note))),
+      h('div', { class: 'tx' }, h('b', {}, st.isBadgeNew(s) && h('span', { class: 'new', style: 'margin:0 6px 0 0' }, 'NEW'), s.title), h('small', { class: 'by' }, h('span', {}, [s.artist, n && `${n}번 들었어`].filter(Boolean).join(' · ') || ' '), s.note && V.list !== 'new' && h('span', { class: 'memo', title: s.note, 'aria-label': '엄마 소개 ' + s.note }, ' 💬')),
+        s.note && V.list === 'new' && h('small', { class: 'note' }, '💬 ' + s.note))),   // 소개는 🆕 새 노래 탭에서만 한 줄로, 다른 탭은 💬
     h('button', { class: 'heart', 'aria-label': (like ? '좋아요 빼기 ' : '좋아요 ') + s.title, onclick: () => heart(s.id) }, like ? '❤️' : '🤍'));
 }
 
@@ -249,7 +255,11 @@ export function render() {
   drawTabs(); const v = $('#view'), top = v.scrollTop; N = {};
   v.replaceChildren(V.mom ? momView() : !ready() ? connect() : V.tab === 'now' ? h('div', { class: 'fit' }, notices(), nowView()) : listView());
   v.scrollTop = top; drawMini(); drawSave();
+  fx.setTint(!V.mom && ready() && V.tab === 'now' ? st.song(P.id) : null);   // 재생 화면만 표지 색으로 물든다
+  lastFx = fx.fxOn();
 }
+let lastFx = true;
+on('sync', () => { if (fx.fxOn() !== lastFx && !V.mom) soon(); });   // 다른 기기에서 화면 효과를 켜거나 끄면 바로 반영
 let q; const typing = () => { const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'range' && a.type !== 'checkbox'; };
 export const soon = () => { if (q) return; q = setTimeout(() => { q = 0; if (!typing()) render(); }, 30); };
 let lastId;
@@ -260,6 +270,8 @@ on('player', () => {
   lastId = P.id; drawMini();
 });
 on('time', tickNow);
+on('player', () => fx.kick());
+on('cover', id => { if (!V.mom && V.tab === 'now' && id === P.id) fx.setTint(st.song(P.id)); });
 on('data', p => { if (p === 'last' || (p === 'plays' && V.tab === 'now' && !V.mom)) return; if (p === 'settings' || p === 'likes' || p === 'heard') { if (V.tab === 'now' && !V.mom && N.el && N.sig === sig(st.song(P.id))) return drawCtl(); } soon(); });
 on('sync', drawSave); on('saved', () => { drawSave(); if (V.tab === 'list' && !V.mom) soon(); }); on('auth', soon);
 on('synced', () => { if (!P.id && st.songs().length) pl.boot(); });
