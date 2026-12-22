@@ -6,9 +6,10 @@ import { V, sheet, closeSheet, setMom, render, soon } from './ui.js';
 import { U, T, addFiles, shrinkCover, putCover } from './upload.js';
 import { coverEl } from './covers.js';
 import { isTimed, stripLrc } from './tags.js';
-import { findLyrics } from './lrclib.js';
+import { search, rename } from './lrclib.js';
 import { voiceParts, place } from './autolrc.js';
 import { tapSheet } from './tapsync.js';
+import { allMyLists, saveMyList } from './player.js';
 import { h, on, toast, mb, monthKey, dateText, DAY, $ } from './util.js';
 
 const FREE = 5e9;                          // 미국 지역 창고 무료 5GB
@@ -112,7 +113,7 @@ on('upload', () => { if (V.mom === 'add') soon(); });
 function manage() {
   const box = h('div', { class: 'list' });
   const draw = () => { const k = find.trim().toLowerCase(); box.replaceChildren(...st.songs().filter(s => !k || (s.title + ' ' + s.artist).toLowerCase().includes(k)).sort((a, b) => b.added - a.added).map(s =>
-    h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, [s.artist, s.lyr ? (s.lyr.type === 'timed' ? '가사(타이밍)' : '가사') : '가사 없음', mb(s.size || 0)].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note))),
+    h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, [s.artist, s.lyr ? (s.lyr.type === 'timed' ? '가사(타이밍)' : '가사') : '가사 없음', mb(s.size || 0)].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note), s.named && h('small', { class: 'named' }, '⚠ 인터넷 이름으로 바꿨어요 · 확인해 주세요'))),
       h('button', { class: 'pill' + (s.isNew ? ' on' : ''), 'aria-label': `${s.title} 새 노래 표시 ${s.isNew ? '끄기' : '켜기'}`, onclick: () => setNew(s.id, !s.isNew) }, '🆕')))); };
   draw();
   return h('div', {}, head('노래 관리'), status(), h('input', { type: 'search', placeholder: '제목이나 가수 찾기', value: find, style: 'margin-bottom:10px', oninput: e => { find = e.target.value; draw(); } }), box, st.songs().length ? null : h('p', { class: 'empty' }, '아직 노래가 없어요'));
@@ -136,10 +137,13 @@ function songSheet(id) {
   const find = async () => {
     keep(); toast('가사 찾는 중…', 9000);
     if (!navigator.onLine) return toast('인터넷을 연결하고 다시 해 주세요');
-    const f = await findLyrics({ title: title.value.trim() || s.title, artist: artist.value.trim(), dur: s.dur }).catch(() => null);
-    if (!f) return toast('가사를 찾지 못했어요. 제목·가수가 맞는지 확인해 주세요', 4000);
-    if (f.type === 'timed') return saveLyr(f, '인터넷에서 가사를 찾았어요. 틀리면 "이전 가사로"를 눌러 주세요');
-    const tx = await fit(f.text); saveLyr(tx ? { type: 'timed', text: tx, src: 'auto' } : f, tx ? '가사를 찾아 대충 맞췄어요. 톡톡 맞추기로 고칠 수 있어요' : '가사를 찾았어요 (타이밍 없음)');
+    const nt = title.value.trim() || s.title, na = artist.value.trim();
+    const r = await search({ title: nt, artist: na, dur: s.dur }).catch(() => null);
+    if (!r) return toast('가사를 찾지 못했어요. 제목·가수가 맞는지 확인해 주세요. 없으면 "가사 붙이기" 뒤 "노래에 대충 맞추기"를 해 주세요', 5000);
+    const n = rename(r, nt, na); if (n) await edit(id, { title: n.title, artist: n.artist, named: { title: nt, artist: na } });   // 찾은 곳의 이름으로 채우고 확인 표시
+    const f = r.lyr, also = n ? ' 제목·가수도 인터넷 이름으로 바꿨어요' : '';
+    if (f.type === 'timed') return saveLyr(f, '인터넷에서 가사를 찾았어요.' + also);
+    const tx = await fit(f.text); saveLyr(tx ? { type: 'timed', text: tx, src: 'auto' } : f, (tx ? '가사를 찾아 대충 맞췄어요.' : '가사를 찾았어요 (타이밍 없음).') + also);
   };
   const fit = async text => {                 // 이 기기에 받아 둔 노래 파일로 목소리 구간을 찾는다
     const buf = await st.get('audio', id).catch(() => null); if (!buf) { toast('이 기기에 노래 파일이 있어야 맞출 수 있어요'); return ''; }
@@ -152,6 +156,9 @@ function songSheet(id) {
   const paste = async () => { let t = null; try { t = await navigator.clipboard.readText(); } catch {} if (t != null) return setLyr(t); keep(); typeLyr(id, setLyr); };
   const l = s.lyr;
   sheet('노래 고치기', pic, h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:12px' }, h('div', { style: 'width:96px' }, coverEl(s)), h('button', { class: 'pill', onclick: () => pic.click() }, '표지 바꾸기')),
+    s.named ? h('div', { class: 'warn' }, h('b', {}, '⚠ 가사를 찾은 곳의 이름으로 바꿨어요'), h('div', {}, `원래: ${s.named.title}${s.named.artist ? ' · ' + s.named.artist : ''}`),
+      h('div', { class: 'two', style: 'margin:8px 0 0' }, h('button', { class: 'pill', onclick: async () => { await edit(id, { named: null }); toast('확인했어요'); songSheet(id); } }, '👍 맞아요'),
+        h('button', { class: 'pill', onclick: async () => { await edit(id, { title: s.named.title, artist: s.named.artist, named: null }); toast('원래 이름으로 돌렸어요'); songSheet(id); } }, '↩ 되돌리기'))) : null,
     h('label', {}, '제목', title), h('label', {}, '가수', artist), h('label', {}, '한 줄 소개', note), h('label', { class: 'ck' }, isNew, '🆕 새 노래로 표시하기'),
     h('div', { class: 'card' }, h('h3', {}, '가사'), l ? h('div', { class: 'lyrsrc' + (l.src === 'auto' ? ' warn' : '') }, lyrLabel(l)) : null,
       h('div', { class: 'hint', style: 'white-space:pre-wrap;max-height:110px;overflow:auto' }, l ? stripLrc(l.text) : '아직 없어요'),
@@ -177,9 +184,12 @@ async function revive(id) {
   edit(id, { deleted: null }); toast('되살렸어요. ❤와 기록도 그대로예요');
 }
 function trash() {
-  const t = trashed();
+  const t = trashed(), gone = allMyLists().filter(l => l.deleted && st.now() - l.deleted < 30 * DAY);
+  const lists = gone.length ? h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', {}, '지운 내 목록'), h('p', { class: 'hint' }, '지운 지 30일 안에는 되살릴 수 있어요. 노래는 그대로예요.'),
+    h('div', { class: 'list' }, gone.map(l => h('div', { class: 'row' }, h('div', { class: 'tx' }, h('b', {}, '📁 ' + l.name), h('small', {}, `${(l.ids || []).length}곡 · ${Math.max(0, Math.ceil(30 - (st.now() - l.deleted) / DAY))}일 남음`)),
+      h('button', { class: 'pill', onclick: () => { saveMyList(l.id, { ...l, id: undefined, deleted: null }); toast(`📁 ${l.name} 목록을 되살렸어요`); render(); } }, '되살리기'))))) : null;
   return h('div', {}, head('휴지통'), status(), h('p', { class: 'hint' }, '지운 지 30일이 지나면 노래 파일은 완전히 지워지고, 재생 기록은 남아요.'),
-    h('div', { class: 'list' }, t.map(s => h('div', { class: 'row' }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, `${Math.max(0, Math.ceil(30 - (st.now() - s.deleted) / DAY))}일 남음`)), h('button', { class: 'pill', onclick: () => revive(s.id) }, '되살리기')))), t.length ? null : h('p', { class: 'empty' }, '비어 있어요'));
+    h('div', { class: 'list' }, t.map(s => h('div', { class: 'row' }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, `${Math.max(0, Math.ceil(30 - (st.now() - s.deleted) / DAY))}일 남음`)), h('button', { class: 'pill', onclick: () => revive(s.id) }, '되살리기')))), t.length || gone.length ? null : h('p', { class: 'empty' }, '비어 있어요'), lists);
 }
 
 /* 신청 · 기록 */

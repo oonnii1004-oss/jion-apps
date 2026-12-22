@@ -2,7 +2,7 @@
 import * as st from './store.js';
 import * as cloud from './cloud.js';
 import * as pl from './player.js';
-import { P, LISTS } from './player.js';
+import { P, LISTS, label, myLists, myList, saveMyList } from './player.js';
 import { S, missing, sync } from './sync.js';
 import { coverEl } from './covers.js';
 import { THEMES, chosen, current } from './theme.js';
@@ -10,7 +10,7 @@ import { parseLrc, stripLrc } from './tags.js';
 import { $, h, on, fmt, toast, monthKey, prevMonth, rid, DAY } from './util.js';
 import { openMom, momView, momClosed } from './mom.js';
 
-export const V = { tab: 'now', list: 'all', mom: null, relink: false };
+export const V = { tab: 'list', list: 'all', mom: null, relink: false, pick: null };   // 앱을 열면 노래 목록부터. pick: 고르는 중인 곡
 const I = {
   prev: '<svg viewBox="0 0 24 24"><path d="M5 4.500h3v15H5zM20 5.200v13.600c0 .8-.9 1.300-1.600.8L9 12.800a1 1 0 0 1 0-1.600l9.400-6.800c.7-.5 1.600 0 1.600.8z"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M16 4.500h3v15h-3zM4 5.200v13.600c0 .8.9 1.300 1.600.8l9.400-6.800a1 1 0 0 0 0-1.600L5.600 4.400C4.900 3.900 4 4.400 4 5.200z"/></svg>',
@@ -63,14 +63,16 @@ const ready = () => cloud.configured() && !V.relink && (cloud.signedIn() || !!st
 export function drawMini() {
   const m = $('#mini'), s = st.song(P.id), open = document.body.classList.contains('sheet');
   m.hidden = !open && !V.mom && V.tab === 'now' && ready(); if (m.hidden) return;
-  const k = (s ? s.id + s.title + s.cover : '') + pl.playing(); if (m._k === k) return; m._k = k;
-  m.replaceChildren(h('button', { class: 't', 'aria-label': '지금 재생 화면으로', onclick: () => { closeSheet(); goTab('now'); } }, coverEl(s), h('span', {}, s ? s.title : '노래를 골라 봐!')),
+  const r = s && P.resume && P.resume.id === s.id ? P.resume : null;   // 앱을 막 열었을 때: "이어 듣기 · 곡 이름 1:23"
+  const k = (s ? s.id + s.title + s.cover : '') + pl.playing() + (r ? r.pos : ''); if (m._k === k) return; m._k = k;
+  m.replaceChildren(h('button', { class: 't', 'aria-label': '지금 재생 화면으로', onclick: () => { closeSheet(); goTab('now'); } }, coverEl(s),
+    h('span', {}, r ? h('small', { class: 'resume' }, `이어 듣기 · ${fmt(r.pos)}`) : null, s ? s.title : '노래를 골라 봐!')),
     btn('prev', '이전 노래', () => pl.prev(), 'c'), btn(pl.playing() ? 'pause' : 'play', pl.playing() ? '잠깐 멈추기' : '재생', () => pl.toggle(), 'c play'), btn('next', '다음 노래', () => pl.next(), 'c'));
 }
 
 /* ---------- 지금 재생 ---------- */
 let N = {};
-const which = () => ({ new: '🆕 새 노래 재생 중', like: '❤ 좋아요 재생 중', top: '🏆 TOP 5 재생 중', all: '전체 재생 중' }[P.list]);
+const which = () => label(P.list) + ' 재생 중';
 const sig = s => s ? JSON.stringify([s.id, s.title, s.artist, s.cover, s.lyr, st.setting('lyric', 2)]) : '';
 function nowView() {
   const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') });
@@ -130,12 +132,19 @@ function heart(id) { const v = !st.liked(id); st.setLike(id, v); toast(v ? '❤ 
 
 /* ---------- 노래 목록 ---------- */
 function listView() {
-  const songs = pl.listSongs(V.list), m = monthKey();
-  const none = { new: '새 노래가 오면 여기 보일 거야!', like: '좋아하는 노래에 ❤를 눌러 봐!', top: '이번 달에 많이 들은 노래가 여기 모여!', all: '아직 노래가 없어. 조금만 기다려!' }[V.list];
-  return h('div', {}, notices(),
-    h('div', { class: 'chips' }, Object.entries(LISTS).map(([k, l]) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; render(); $('#view').scrollTop = 0; } }, l))),
-    songs.length ? h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => pl.playList(V.list) }, `▶ ${LISTS[V.list]} 모두 듣기`) : h('div', { class: 'empty' }, coverEl(null), none),
+  if (V.list.startsWith('my:') && !myList(V.list.slice(3))) V.list = 'all';      // 지운 목록을 보고 있었으면 전체로
+  const songs = pl.listSongs(V.list), m = monthKey(), my = V.list.startsWith('my:') ? myList(V.list.slice(3)) : null;
+  const none = my ? '이 목록에 노래가 없어. ✏️ 고치기로 넣어 봐!' : { new: '새 노래가 오면 여기 보일 거야!', like: '좋아하는 노래에 ❤를 눌러 봐!', top: '이번 달에 많이 들은 노래가 여기 모여!', all: '아직 노래가 없어. 조금만 기다려!' }[V.list];
+  const chip = (k, l) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; V.pick = null; render(); $('#view').scrollTop = 0; } }, l);
+  const picking = !!V.pick;
+  return h('div', { class: picking ? 'picking' : '' }, notices(),
+    h('div', { class: 'chips' }, Object.entries(LISTS).map(([k, l]) => chip(k, l)), myLists().map(l => chip('my:' + l.id, '📁 ' + l.name)),
+      h('button', { class: 'pickbtn' + (picking ? ' on' : ''), onclick: () => { V.pick = picking ? null : new Set(); render(); } }, picking ? '✕ 그만 고르기' : '☑ 고르기')),
+    my && !picking ? h('div', { class: 'two', style: 'margin:0 0 10px' }, h('button', { class: 'pill', onclick: () => editList(my.id) }, '✏️ 목록 고치기')) : null,
+    picking ? h('p', { class: 'hint' }, '듣고 싶은 노래를 톡톡 눌러서 골라 봐!') : null,
+    !songs.length ? h('div', { class: 'empty' }, coverEl(null), none) : picking ? null : h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => pl.playList(V.list) }, `▶ ${label(V.list)} 모두 듣기`),
     h('div', { class: 'list' }, songs.map((s, i) => songRow(s, V.list === 'top' ? { rank: i + 1, n: st.countIn(m, s.id) } : {}))),
+    picking ? pickBar() : null,
     V.list === 'top' && lastTop(prevMonth(m)),
     h('button', { class: 'big w', style: 'margin-top:14px', onclick: request }, '🙋 듣고 싶은 노래 신청'));
 }
@@ -143,11 +152,49 @@ function lastTop(m) {
   const t = st.top(m, 5, true); if (!t.length) return null;
   return h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', {}, `${+m.slice(5)}월의 TOP 5`), t.map((x, i) => h('div', {}, `${i + 1}. ${st.song(x.id).title}`)));
 }
+function pickBar() {
+  const n = V.pick.size, ids = () => [...V.pick];   // 고른 차례대로
+  return h('div', { class: 'pickbar' }, h('button', { class: 'big', disabled: !n, onclick: () => { pl.playIds(ids()); V.pick = null; goTab('now'); } }, `▶ 고른 곡만 듣기 (${n}곡)`),
+    h('button', { class: 'big w', disabled: !n, onclick: () => newList(ids()) }, '💾 내 목록으로 저장'));
+}
+const MAXL = 10;
+function newList(ids) {
+  if (myLists().length >= MAXL) return toast(`내 목록은 ${MAXL}개까지 만들 수 있어. 안 쓰는 목록을 지워 줘!`, 3500);
+  const name = h('input', { type: 'text', maxlength: '20', placeholder: '예: 드라이브', value: '' });
+  sheet('💾 내 목록 만들기', h('p', { class: 'hint' }, `고른 ${ids.length}곡을 목록으로 저장할게. 이름을 붙여 줘!`), h('label', {}, '목록 이름', name),
+    h('button', { class: 'big', style: 'margin-top:12px', onclick: () => {
+      const id = rid('').slice(0, 10), nm = name.value.trim().slice(0, 20) || `내 목록 ${myLists().length + 1}`;
+      saveMyList(id, { name: nm, ids, made: st.now() }); V.pick = null; V.list = 'my:' + id; closeSheet(); render(); toast(`📁 ${nm} 목록을 만들었어!`);
+    } }, '저장'));
+  setTimeout(() => name.focus(), 50);
+}
+function editList(id) {
+  const l = myList(id); if (!l) return;
+  const name = h('input', { type: 'text', maxlength: '20', value: l.name }), on = new Set(l.ids || []);
+  const all = st.songs().sort((a, b) => (on.has(b.id) - on.has(a.id)) || (a.title < b.title ? -1 : 1));
+  const box = all.map(s => { const c = h('input', { type: 'checkbox', checked: on.has(s.id), onchange: () => c.checked ? on.add(s.id) : on.delete(s.id) }); return h('label', { class: 'ck' }, c, s.title + (s.artist ? ' · ' + s.artist : '')); });
+  sheet('✏️ 목록 고치기', h('label', {}, '목록 이름', name), h('h3', {}, '넣을 노래'), h('div', { class: 'cklist' }, box),
+    h('button', { class: 'big', style: 'margin-top:12px', onclick: () => {
+      const keep = (l.ids || []).filter(x => on.has(x)), add = all.map(s => s.id).filter(x => on.has(x) && !keep.includes(x));   // 원래 차례는 그대로, 새로 넣은 곡은 뒤에
+      saveMyList(id, { ...l, id: undefined, name: name.value.trim().slice(0, 20) || l.name, ids: [...keep, ...add] }); closeSheet(); render(); toast('목록을 고쳤어!');
+    } }, '저장'),
+    h('button', { class: 'big w', style: 'margin-top:10px', onclick: () => delList(id) }, '🗑️ 목록 지우기'));
+}
+function delList(id) {
+  const l = myList(id); if (!l) return;
+  sheet('정말 지울까요?', h('p', {}, `📁 「${l.name}」 목록을 지울까요?`), h('p', { class: 'hint' }, '노래는 지워지지 않아요. 지운 목록은 엄마 모드 휴지통에서 30일 동안 되살릴 수 있어요.'),
+    h('div', { class: 'two' }, h('button', { class: 'big w', onclick: () => editList(id) }, '아니요'),
+      h('button', { class: 'big', onclick: () => { saveMyList(id, { ...l, id: undefined, deleted: st.now() }); if (V.list === 'my:' + id) V.list = 'all'; closeSheet(); render(); toast('목록을 지웠어'); } }, '네, 지울게요')));
+}
 function songRow(s, { rank, n }) {
-  const cur = s.id === P.id, like = st.liked(s.id);
-  return h('div', { class: 'row' + (cur ? ' cur' : '') + (pl.saved.has(s.id) ? '' : ' wait') },
-    rank && h('div', { class: 'rank' }, ['', '🥇', '🥈', '🥉'][rank] || rank),
-    h('button', { class: 'go', onclick: () => { if (cur && P.list === V.list) { if (!pl.playing()) pl.toggle(); } else pl.playList(V.list, s.id); } }, coverEl(s, 'thumb'),
+  const cur = s.id === P.id, like = st.liked(s.id), pk = V.pick, on = pk && pk.has(s.id);
+  const tap = () => {
+    if (pk) { on ? pk.delete(s.id) : pk.add(s.id); return render(); }                 // 고르는 중에는 체크만
+    if (cur && P.list === V.list && !P.resume) { if (!pl.playing()) pl.toggle(); } else pl.playList(V.list, s.id);   // 앱을 막 열었을 땐 누른 곡을 처음부터
+  };
+  return h('div', { class: 'row' + (cur ? ' cur' : '') + (pl.saved.has(s.id) ? '' : ' wait') + (on ? ' picked' : '') },
+    pk ? h('div', { class: 'tick', 'aria-hidden': 'true' }, on ? '☑' : '☐') : rank && h('div', { class: 'rank' }, ['', '🥇', '🥈', '🥉'][rank] || rank),
+    h('button', { class: 'go', 'aria-pressed': pk ? String(!!on) : null, onclick: tap }, coverEl(s, 'thumb'),
       h('div', { class: 'tx' }, h('b', {}, st.isBadgeNew(s) && h('span', { class: 'new', style: 'margin:0 6px 0 0' }, 'NEW'), s.title), h('small', {}, [s.artist, n && `${n}번 들었어`].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note))),
     h('button', { class: 'heart', 'aria-label': (like ? '좋아요 빼기 ' : '좋아요 ') + s.title, onclick: () => heart(s.id) }, like ? '❤️' : '🤍'));
 }

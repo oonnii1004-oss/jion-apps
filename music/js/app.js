@@ -3,7 +3,7 @@ import * as cloud from './cloud.js';
 import * as pl from './player.js';
 import { sync } from './sync.js';
 import { applyTheme } from './theme.js';
-import { drawTop, render } from './ui.js';
+import { drawTop, render, soon } from './ui.js';
 
 // 같은 기기에서 창이 둘 열리면 새 창만 쓴다 (기록이 서로 덮이지 않게)
 if (navigator.locks) await new Promise(ok => {
@@ -18,7 +18,7 @@ try {
   for (const id of await st.keys('audio')) pl.saved.add(id);
 } catch (e) { console.error('기기 저장소를 열지 못했어요', e); }
 applyTheme(); drawTop(); render();
-await pl.boot(); render();
+await pl.boot(); soon();                  // 입력 중이면 화면을 다시 그리지 않는다 (연결 화면에서 쓰던 글이 지워지지 않게)
 sync();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 setInterval(applyTheme, 3600000);          // 계절이 바뀌면 색도 바뀐다

@@ -39,8 +39,10 @@ button:active{transform:scale(.95)}
  -webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
 .lyr.timed::-webkit-scrollbar{display:none}.now .lyr.timed.s1{font-size:14px}.now .lyr.timed.s3{font-size:20px}
 .now .lyr.timed{container-type:size}.lyr.timed .pad{height:42cqh}
-.lyr.timed p{margin:0 auto;padding:5px 10px;max-width:30em;color:var(--soft);opacity:.55;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;cursor:pointer;border-radius:12px;transition:opacity .25s,color .25s,font-size .25s}
-.lyr.timed p.on{opacity:1;color:var(--ink);font-weight:700;font-size:1.22em}
+/* 지금 줄은 글자 크기·굵기를 바꾸지 않고(줄 모양이 그대로) 색과 테두리 그림자로만 진하게 */
+.lyr.timed p{margin:0 auto;padding:5px 10px;max-width:30em;color:var(--soft);opacity:.55;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;cursor:pointer;border-radius:12px;
+ text-shadow:0 0 0 transparent,0 0 0 transparent;transition:opacity .3s,color .3s,text-shadow .3s}
+.lyr.timed p.on{opacity:1;color:var(--ink);text-shadow:.45px 0 0 currentColor,-.45px 0 0 currentColor}
 .lyr.timed p:active{background:#fff8}
 .now .lyr.plain{flex:1.6 1 0;min-height:64px;overflow:auto;background:#fffb;border-radius:20px;padding:14px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .bar{width:100%;display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;font-size:14px;color:var(--soft)}
@@ -69,8 +71,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media(max-height:700px) and (orientation:portrait){.now{gap:6px}.now h1{font-size:21px}.now .by{font-size:15px}.ctl .play{width:86px;height:86px}.ctl button{width:70px;height:70px}.opt button{height:44px}.fit>.banner{padding:5px 12px;margin-bottom:6px}}
 
 /* 목록 */
-.chips{display:flex;gap:8px;overflow:auto;padding:4px 0 10px;scrollbar-width:none;position:sticky;top:-4px;background:var(--bg);z-index:2}
-.chips button{flex:none;height:46px;padding:0 17px;border-radius:99px;background:#fff;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0 10px;position:sticky;top:-4px;background:var(--bg);z-index:2}   /* 내 목록이 늘어도 다 보이게 줄바꿈 */
+.chips button{flex:none;height:42px;padding:0 14px;border-radius:99px;background:#fff;color:var(--soft)}
 .chips button.on{background:var(--grad);color:#fff;text-shadow:0 1px 3px #0003}
 .list{display:flex;flex-direction:column;gap:9px}
 .row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:20px;padding:9px 10px;text-align:left;width:100%;content-visibility:auto;contain-intrinsic-size:auto 76px}
@@ -138,3 +140,11 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 .tap-list{max-height:45vh;overflow:auto;text-align:left;background:#fff8;border-radius:14px;padding:6px 10px}
 .tap-list p{margin:0;padding:5px 4px;border-radius:9px;word-break:keep-all;cursor:pointer}.tap-list p small{color:var(--soft);font-size:12px}
 .tap-list p.on{background:color-mix(in srgb,var(--point) 30%,#fff);font-weight:700}
+.row small.named{color:#8A5A00;font-size:13px}
+#mini .t span small.resume{display:block;font-size:12px;color:var(--soft);line-height:1.2}
+.chips .pickbtn{background:#fff;border:2px dashed color-mix(in srgb,var(--point) 60%,#fff)}.chips .pickbtn.on{border-style:solid}
+.row .tick{font-size:26px;width:32px;text-align:center;flex:none;color:var(--point)}
+.row.picked{background:color-mix(in srgb,var(--point) 18%,#fff)}
+.pickbar{position:sticky;bottom:6px;display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:10px;padding:8px;background:#fffd;border-radius:20px;box-shadow:var(--sh);z-index:2}
+.pickbar .big{margin:0;font-size:17px;padding:12px 8px}.pickbar .big:disabled{opacity:.45}
+.cklist{max-height:46vh;overflow:auto;background:#fff8;border-radius:14px;padding:4px 10px}

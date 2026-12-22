@@ -7,14 +7,23 @@ import { coverBlob } from './covers.js';
 
 export const LISTS = { new: '🆕 새 노래', like: '❤ 좋아요', top: '🏆 TOP 5', all: '전체' };
 const byNew = (a, b) => (b.added - a.added) || (a.title < b.title ? -1 : 1);
+// 내 목록: 목록마다 settings/list_<id> 에 따로 저장한다 (두 기기에서 고쳐도 다른 목록을 덮어쓰지 않게). 지우면 deleted 시각만 적어 휴지통으로.
+export const allMyLists = () => Object.entries(st.db.settings).filter(([k, x]) => k.startsWith('list_') && x && x.v && x.v.name).map(([k, x]) => ({ id: k.slice(5), ...x.v })).sort((a, b) => (a.made || 0) - (b.made || 0));
+export const myLists = () => allMyLists().filter(l => !l.deleted);
+export const myList = id => myLists().find(l => l.id === id) || null;
+export const saveMyList = (id, v) => st.setSetting('list_' + id, v);
+export const label = k => LISTS[k] || (k === 'sel' ? '☑ 고른 곡' : k && k.startsWith('my:') ? '📁 ' + ((myList(k.slice(3)) || {}).name || '내 목록') : '전체');
+const okKind = k => !!LISTS[k] || k === 'sel' || (!!k && k.startsWith('my:') && !!myList(k.slice(3)));
 export function listSongs(kind) {
   if (kind === 'top') return st.top(monthKey()).map(x => st.song(x.id));
+  if (kind === 'sel') return P.sel.filter(st.alive).map(st.song);
+  if (kind && kind.startsWith('my:')) { const l = myList(kind.slice(3)); return l ? (l.ids || []).filter(st.alive).map(st.song) : []; }
   const all = st.songs().sort(byNew);
   return kind === 'new' ? all.filter(s => s.isNew).sort((a, b) => (b.newAt || b.added) - (a.newAt || a.added)) : kind === 'like' ? all.filter(s => st.liked(s.id)) : all;
 }
 
 const audio = new Audio(); audio.preload = 'auto'; audio.setAttribute('playsinline', '');
-export const P = { list: 'all', order: [], id: null, repeat: 'all', shuffle: false, loading: false, sleep: null };
+export const P = { list: 'all', order: [], id: null, repeat: 'all', shuffle: false, loading: false, sleep: null, resume: null, sel: [] };   // resume: 앱을 열 때 듣던 곡·위치 (재생 바에 '이어 듣기'로 작게)
 export const saved = new Set();            // 이 기기에 저장된 곡
 let fetchSong = async () => false, canFetch = () => false;
 export const setFetcher = (f, c) => { fetchSong = f; canFetch = c; };
@@ -77,6 +86,7 @@ export function playList(kind, id) {
   if (!id) id = (P.shuffle ? mix(ids) : ids).find(usable); if (!id) return toast('아직 받은 노래가 없어. 와이파이에서 받을게!');
   P.list = kind; P.order = P.shuffle ? [id, ...mix(ids.filter(x => x !== id))] : ids; errors = 0; start(id);
 }
+export function playIds(ids) { P.sel = [...ids]; playList('sel'); }   // 고른 곡만 듣기
 export function toggle() {
   if (!P.id) return playList(P.list);
   if (playing() || (P.loading && want)) { want = false; audio.pause(); return update(); }
@@ -116,6 +126,7 @@ function sleepTick() {
 setInterval(sleepTick, 250);
 
 /* ---------- 재생 기록 ---------- */
+audio.addEventListener('playing', () => { if (P.resume) { P.resume = null; update(); } });   // 무엇이든 재생을 시작하면 '이어 듣기' 표시는 끝
 audio.addEventListener('timeupdate', () => {
   if (mounted !== P.id) return;
   const c = audio.currentTime, w = Date.now(), d = c - lastCur, real = (w - lastWall) / 1000; lastCur = c; lastWall = w;
@@ -141,7 +152,7 @@ const KEY = 'jiomusic_last';
 function snapshot() { return { list: P.list, id: P.id, pos: Math.round(time().cur * 10) / 10, repeat: P.repeat, shuffle: P.shuffle, counted, t: st.now() }; }
 export function remember(send) {
   lastSave = Date.now(); if (!st.local.device || !P.id || st.frozen) return; const s = snapshot();
-  try { localStorage.setItem(KEY, JSON.stringify({ ...s, order: P.shuffle || P.list === 'top' ? P.order : null })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, order: P.shuffle || P.list === 'top' ? P.order : null, sel: P.list === 'sel' ? P.sel : null })); } catch {}
   if (send && Date.now() - lastSent > 3000) { lastSent = Date.now(); st.write('last/' + st.local.device, s); }
 }
 addEventListener('pagehide', () => remember());
@@ -149,9 +160,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { las
 export function restore() {                // 듣던 목록·곡·위치 되살리기. 새 기기면 가장 최근에 듣던 기기를 따른다
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!s || !s.id) s = st.db.last[st.local.device] || Object.values(st.db.last).sort((a, b) => b.t - a.t)[0];
-  if (s) { P.list = LISTS[s.list] ? s.list : 'all'; P.repeat = ['all', 'one', 'off'].includes(s.repeat) ? s.repeat : 'all'; P.shuffle = !!s.shuffle; }
+  if (s && s.list === 'sel') P.sel = s.sel || s.order || [];
+  if (s) { P.list = okKind(s.list) ? s.list : 'all'; P.repeat = ['all', 'one', 'off'].includes(s.repeat) ? s.repeat : 'all'; P.shuffle = !!s.shuffle; }
   if (!listSongs(P.list).length && !(s && s.order && s.order.some(st.alive))) P.list = 'all';
   const ids = listSongs(P.list).map(x => x.id); P.order = s && s.order || (P.shuffle ? mix(ids) : ids); refresh();
+  P.resume = s && s.id && st.alive(s.id) && (s.pos || 0) > 3 ? { id: s.id, pos: s.pos } : null;
   if (s && s.id && st.alive(s.id)) { P.id = s.id; pendingPos = s.pos || 0; counted = !!s.counted; if (saved.has(s.id)) return start(s.id, { pos: s.pos || 0, play: false, count: counted }); }
   else { const n = near(1); if (n) { P.id = n.id; if (saved.has(n.id)) return start(n.id, { play: false }); } }
   update();

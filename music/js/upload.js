@@ -5,7 +5,7 @@ import { sync } from './sync.js';
 import { saved } from './player.js';
 import { readTags, fingerprint, isMp4 } from './tags.js';
 import { scan } from './mp3gain.js';
-import { findLyrics } from './lrclib.js';
+import { search, rename } from './lrclib.js';
 import { voiceParts, place } from './autolrc.js';
 import { emit } from './util.js';
 
@@ -58,11 +58,15 @@ async function one(j) {
   let pcm = null; try { pcm = await decode(raw.slice().buffer); } catch { if (m4) throw new Error('이 파일은 열 수 없어요 (잠긴 파일일 수 있어요)'); }
   if (pcm) { dur = pcm.dur; if (dur < 1) throw new Error('노래가 너무 짧아요'); }
   // 가사: 파일 속 타이밍 가사 → LRCLIB 타이밍 가사 → (파일 속이나 LRCLIB) 통가사를 목소리 구간에 대충 맞추기
-  let lyr = t.lyr ? { ...t.lyr, src: 'file' } : null, lyrOld = null; const notes = [];
+  let lyr = t.lyr ? { ...t.lyr, src: 'file' } : null, lyrOld = null, named = null; const notes = [];
   if (!lyr || lyr.type !== 'timed') {
     say('가사 찾는 중…');
-    const f = await findLyrics({ title: t.title, artist: t.artist, dur }).catch(() => null);
-    if (f && (f.type === 'timed' || !lyr)) { lyr = f; notes.push('가사를 인터넷에서 찾았어요. 맞는지 확인해 주세요'); }
+    const f = await search({ title: t.title, artist: t.artist || '', dur }).catch(() => null);
+    if (f && (f.lyr.type === 'timed' || !lyr)) {
+      lyr = f.lyr; notes.push('가사를 인터넷에서 찾았어요. 맞는지 확인해 주세요');
+      const n = rename(f, t.title, t.artist || '');   // 찾은 곳의 제목·가수로 채우고, 엄마가 확인하도록 표시
+      if (n) { named = { title: t.title, artist: t.artist || '' }; t.title = n.title; t.artist = n.artist; notes.push('제목·가수도 인터넷 이름으로 바꿨어요'); }
+    }
   }
   if (lyr && lyr.type === 'plain' && pcm) {
     say('가사를 노래에 맞추는 중…');
@@ -79,7 +83,7 @@ async function one(j) {
   if (t.cover) try { const c = await shrinkCover(new Blob([t.cover.data], { type: t.cover.type })); await putCover(id, c, 1); cover = 1; csize = c.length; } catch (e) { console.warn(e); }
   await st.put('audio', id, out.slice().buffer); saved.add(id);
   const now = st.now();
-  await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr, lyrOld, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
+  await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr, lyrOld, named, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
   j.state = 'ok'; say((twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓') + (t.fromName ? ' · 파일 이름에서 가수·제목을 나눴어요. 맞는지 확인해 주세요' : '') + notes.map(n => ' · ' + n).join(''));
 }
 export async function addFiles(files) {
