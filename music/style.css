@@ -72,7 +72,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media(max-height:700px) and (orientation:portrait){.now{gap:6px}.now h1{font-size:21px}.now .by{font-size:15px}.ctl .play{width:86px;height:86px}.ctl button{width:70px;height:70px}.opt button{height:44px}.fit>.banner{padding:5px 12px;margin-bottom:6px}}
 
 /* 목록 */
-.chips{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0 10px;position:sticky;top:-4px;background:var(--bg);z-index:2}   /* 내 목록이 늘어도 다 보이게 줄바꿈 */
+.chips{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0 10px;}   /* 내 목록이 늘어도 다 보이게 줄바꿈 */
 .chips button{flex:none;height:42px;padding:0 14px;border-radius:99px;background:#fff;color:var(--soft)}
 .chips button.on{background:var(--grad);color:#fff;text-shadow:0 1px 3px #0003}
 .list{display:flex;flex-direction:column;gap:9px}
@@ -154,6 +154,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 
 /* 신청 아이콘 (테마 색) */
 .req{display:flex;align-items:center;justify-content:center;gap:10px}.reqi{width:46px;height:46px;flex:none;display:block}.reqi svg{width:100%;height:100%;display:block}
+.menu .reqi{width:40px;height:40px;margin:0 auto}
 .req-ic .bg{fill:var(--a)}.req-ic .lt{fill:#fff;stroke:var(--b);stroke-width:8}.req-ic .fl{fill:none;stroke:var(--b);stroke-width:8;stroke-linejoin:round;stroke-linecap:round}.req-ic .hr{fill:var(--a)}
 /* 재생 화면 효과: 표지 색 파스텔 배경, 소리 물결 막대, 강아지 까딱 */
 body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--tint,transparent);opacity:0;transition:opacity .6s,background-color .6s;pointer-events:none;-webkit-mask-image:linear-gradient(#000 30%,transparent 95%);mask-image:linear-gradient(#000 30%,transparent 95%)}
@@ -185,3 +186,20 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
 .now.has .art .cover{cursor:pointer}.now.nolyr .lyr{display:none}
 .now:is(:not(.has),.nolyr) .wave{margin:-2px auto}
 @media not ((min-width:560px) and (orientation:landscape)){.now:is(:not(.has),.nolyr) .art .cover{width:min(94cqw,100cqh,520px)}}
+
+/* 노래 찾기 */
+.find{position:sticky;top:-4px;z-index:3;display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--line);border-radius:18px;padding:0 6px 0 14px;margin:0 0 10px;box-shadow:0 0 0 6px var(--bg)}
+.find:focus-within{border-color:var(--a)}
+.find input[type=search]{flex:1;min-width:0;margin:0;border:0;padding:0;height:48px;background:none;outline:none;-webkit-appearance:none;appearance:none}
+.find input::-webkit-search-cancel-button{display:none}
+.find .x{width:44px;height:44px;font-size:18px;color:var(--soft)}
+.row .tick{width:44px;height:48px;margin:0 -8px 0 -4px;position:relative;color:#fff;font-size:18px;line-height:1}
+.row .tick::before{content:'';position:absolute;inset:9px 7px;border:3px solid color-mix(in srgb,var(--point) 65%,#fff);border-radius:10px;background:#fff;z-index:0}
+.row .tick.on::before{background:var(--point);border-color:var(--point)}.row .tick{isolation:isolate}.row .tick::before{z-index:-1}
+/* 고른 곡 바 */
+#pickbar{background:#fff;border:3px solid var(--point);border-radius:22px;padding:8px;margin-bottom:8px;box-shadow:var(--sh)}
+#pickbar .top{display:flex;align-items:center;gap:6px;margin-bottom:8px}#pickbar .top b{flex:1;font-weight:400;font-size:17px;padding-left:6px;white-space:nowrap}
+#pickbar .pill{padding:0 10px;min-height:44px;font-size:14px;white-space:nowrap}
+#pickbar .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#pickbar .big{min-height:50px;font-size:16px;padding:6px;margin:0}
+@media(max-width:379px){#pickbar .top b{font-size:15px;padding-left:2px}#pickbar .pill{padding:0 7px;font-size:13px}#pickbar .big{font-size:15px}}
+@media(max-height:480px){#pickbar{display:flex;gap:8px;padding:5px;margin-bottom:4px}#pickbar[hidden]{display:none}#pickbar .top{margin:0;flex:1}#pickbar .acts{flex:1}#pickbar .big,#pickbar .pill{min-height:40px}}

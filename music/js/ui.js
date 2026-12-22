@@ -9,9 +9,10 @@ import { THEMES, chosen, current, REQ } from './theme.js';
 import * as fx from './fx.js';
 import { parseLrc, stripLrc } from './tags.js';
 import { $, h, on, fmt, toast, monthKey, prevMonth, rid, DAY } from './util.js';
+import { found, plain } from './find.js';
 import { openMom, momView, momClosed } from './mom.js';
 
-export const V = { tab: 'list', list: 'all', mom: null, relink: false, pick: null };   // 앱을 열면 노래 목록부터. pick: 고르는 중인 곡
+export const V = { tab: 'list', list: 'all', mom: null, relink: false, pick: null, q: '' };   // 앱을 열면 노래 목록부터. pick: 고르는 중인 곡, q: 검색어
 const I = {
   prev: '<svg viewBox="0 0 24 24"><path d="M5 4.500h3v15H5zM20 5.200v13.600c0 .8-.9 1.300-1.600.8L9 12.800a1 1 0 0 1 0-1.600l9.400-6.800c.7-.5 1.600 0 1.600.8z"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M16 4.500h3v15h-3zM4 5.200v13.600c0 .8.9 1.300 1.600.8l9.400-6.800a1 1 0 0 0 0-1.600L5.600 4.400C4.900 3.900 4 4.400 4 5.200z"/></svg>',
@@ -62,6 +63,7 @@ function drawTabs() {
 }
 const ready = () => cloud.configured() && !V.relink && (cloud.signedIn() || !!st.local.synced);
 export function drawMini() {
+  drawPick();
   const m = $('#mini'), s = st.song(P.id), open = document.body.classList.contains('sheet');
   m.hidden = !open && !V.mom && V.tab === 'now' && ready(); if (m.hidden) return;
   const r = s && P.resume && P.resume.id === s.id ? P.resume : null;   // 앱을 막 열었을 때: "이어 듣기 · 곡 이름 1:23"
@@ -144,31 +146,57 @@ function centre(i, now) {
 function heart(id) { const v = !st.liked(id); st.setLike(id, v); toast(v ? '❤ 좋아요에 넣었어!' : '좋아요에서 뺐어'); }
 
 /* ---------- 노래 목록 ---------- */
+const searching = () => plain(V.q).length > 0;
+let L = null;                                // 목록 화면: 검색 칸은 그대로 두고 아래 노래만 다시 그린다 (한글을 쓰는 중에 끊기지 않게)
 function listView() {
+  const inp = h('input', { type: 'search', placeholder: '제목이나 가수 찾기 (ㅇㅇㅂ도 돼!)', 'aria-label': '노래 찾기', enterkeyhint: 'search', autocomplete: 'off', maxlength: '40' }); inp.value = V.q;
+  const clear = h('button', { class: 'x', 'aria-label': '검색어 지우기', hidden: !V.q, onclick: () => { inp.value = V.q = ''; clear.hidden = true; drawBody(); inp.focus(); } }, '✕');
+  inp.addEventListener('input', () => { V.q = inp.value; clear.hidden = !V.q; drawBody(); $('#view').scrollTop = 0; });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) inp.blur(); });
+  L = { inp, body: h('div') }; const el = h('div', {}, h('div', { class: 'find' }, h('span', { 'aria-hidden': 'true' }, '🔍'), inp, clear), L.body); drawBody(); return el;
+}
+function drawBody() { L.body.className = V.pick ? 'picking' : ''; L.body.replaceChildren(...[listBody()].flat(Infinity).filter(Boolean)); }
+const redraw = () => { if (L && L.inp.isConnected) drawBody(); else render(); drawPick(); };
+function listBody() {
   if (V.list.startsWith('my:') && !myList(V.list.slice(3))) V.list = 'all';      // 지운 목록을 보고 있었으면 전체로
   const songs = pl.listSongs(V.list), m = monthKey(), my = V.list.startsWith('my:') ? myList(V.list.slice(3)) : null;
   const none = my ? '이 목록에 노래가 없어. ✏️ 고치기로 넣어 봐!' : { new: '새 노래가 오면 여기 보일 거야!', like: '좋아하는 노래에 ❤를 눌러 봐!', top: '이번 달에 많이 들은 노래가 여기 모여!', all: '아직 노래가 없어. 조금만 기다려!' }[V.list];
-  const chip = (k, l) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; V.pick = null; render(); $('#view').scrollTop = 0; } }, l);
+  const chip = (k, l) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; render(); $('#view').scrollTop = 0; } }, l);   // 목록을 옮겨 다녀도 고른 곡은 그대로
   const picking = !!V.pick;
-  return h('div', { class: picking ? 'picking' : '' }, notices(),
+  const row = s => songRow(s, V.list === 'top' ? { rank: songs.indexOf(s) + 1, n: st.countIn(m, s.id) } : {});
+  if (searching()) {                        // 찾는 중: 어느 목록에 있든 모든 노래에서 찾는다
+    const r = pl.listSongs('all').filter(s => found(V.q, s));
+    return [h('p', { class: 'hint', role: 'status' }, r.length ? `🔍 ${r.length}곡 찾았어! 네모를 누르면 골라져` : `「${V.q.trim()}」 노래를 못 찾았어. 신청해 볼까?`),
+      h('div', { class: 'list' }, r.map(s => songRow(s, { list: 'all', box: true }))),
+      h('button', { class: 'big w req', style: 'margin-top:14px', onclick: request }, h('span', { class: 'reqi', html: REQ }), '듣고 싶은 노래 신청')];
+  }
+  return [notices(),
     h('div', { class: 'chips' }, Object.entries(LISTS).map(([k, l]) => chip(k, l)), myLists().map(l => chip('my:' + l.id, '📁 ' + l.name)),
       h('button', { class: 'pickbtn' + (picking ? ' on' : ''), onclick: () => { V.pick = picking ? null : new Set(); render(); } }, picking ? '✕ 그만 고르기' : '☑ 고르기')),
     my && !picking ? h('div', { class: 'two', style: 'margin:0 0 10px' }, h('button', { class: 'pill', onclick: () => editList(my.id) }, '✏️ 목록 고치기')) : null,
     picking ? h('p', { class: 'hint' }, '듣고 싶은 노래를 톡톡 눌러서 골라 봐!') : null,
     !songs.length ? h('div', { class: 'empty' }, coverEl(null), none) : picking ? null : h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => pl.playList(V.list) }, `▶ ${label(V.list)} 모두 듣기`),
-    h('div', { class: 'list' }, songs.map((s, i) => songRow(s, V.list === 'top' ? { rank: i + 1, n: st.countIn(m, s.id) } : {}))),
-    picking ? pickBar() : null,
+    h('div', { class: 'list' }, songs.map(row)),
     V.list === 'top' && lastTop(prevMonth(m)),
-    h('button', { class: 'big w req', style: 'margin-top:14px', onclick: request }, h('span', { class: 'reqi', html: REQ }), '듣고 싶은 노래 신청'));
+    h('button', { class: 'big w req', style: 'margin-top:14px', onclick: request }, h('span', { class: 'reqi', html: REQ }), '듣고 싶은 노래 신청')];
 }
 function lastTop(m) {
   const t = st.top(m, 5, true); if (!t.length) return null;
   return h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', {}, `${+m.slice(5)}월의 TOP 5`), t.map((x, i) => h('div', {}, `${i + 1}. ${st.song(x.id).title}`)));
 }
-function pickBar() {
-  const n = V.pick.size, ids = () => [...V.pick];   // 고른 차례대로
-  return h('div', { class: 'pickbar' }, h('button', { class: 'big', disabled: !n, onclick: () => { pl.playIds(ids()); V.pick = null; goTab('now'); } }, `▶ 고른 곡만 듣기 (${n}곡)`),
-    h('button', { class: 'big w', disabled: !n, onclick: () => newList(ids()) }, '💾 내 목록으로 저장'));
+// 고른 곡 바: 아래쪽에 계속 떠 있다. 검색어를 바꾸거나 목록을 옮겨도 고른 곡은 그대로
+const picked = () => [...(V.pick || [])].filter(st.alive);   // 고른 차례대로
+function drawPick() {
+  let b = $('#pickbar'); if (!b) { b = h('div', { id: 'pickbar', role: 'group', 'aria-label': '고른 곡' }); $('#mini').before(b); }
+  const n = picked().length; b.hidden = !n || !!V.mom || V.tab !== 'list' || !ready() || document.body.classList.contains('sheet'); if (b.hidden || b._n === n) return; b._n = n;
+  b.replaceChildren(h('div', { class: 'top' }, h('b', { role: 'status' }, `☑ 고른 곡 ${n}곡`), h('button', { class: 'pill', onclick: pickedSheet }, '👀 고른 곡 보기'), h('button', { class: 'pill', onclick: () => { V.pick = null; redraw(); toast('모두 해제했어'); } }, '✕ 모두 해제')),
+    h('div', { class: 'acts' }, h('button', { class: 'big', onclick: () => { pl.playIds(picked()); V.pick = null; goTab('now'); } }, '▶ 고른 곡 듣기'), h('button', { class: 'big w', onclick: () => newList(picked()) }, '💾 내 목록으로 저장')));
+}
+function pickedSheet() {
+  const box = h('div', { class: 'list' }), t = h('p', { class: 'hint' });
+  const draw = () => { const ids = picked(); if (!ids.length) { V.pick = null; closeSheet(); return redraw(); } t.textContent = `모두 ${ids.length}곡이야. ✕를 누르면 빠져.`;
+    box.replaceChildren(...ids.map(id => { const s = st.song(id); return h('div', { class: 'row' }, h('div', { class: 'go' }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, s.artist || ' '))), h('button', { class: 'heart', 'aria-label': '빼기 ' + s.title, onclick: () => { V.pick.delete(id); draw(); if (V.pick) redraw(); } }, '✕')); })); };
+  sheet('👀 고른 곡', t, box, h('button', { class: 'big w', style: 'margin-top:12px', onclick: closeSheet }, '다 봤어')); draw();
 }
 const MAXL = 10;
 function newList(ids) {
@@ -177,7 +205,7 @@ function newList(ids) {
   sheet('💾 내 목록 만들기', h('p', { class: 'hint' }, `고른 ${ids.length}곡을 목록으로 저장할게. 이름을 붙여 줘!`), h('label', {}, '목록 이름', name),
     h('button', { class: 'big', style: 'margin-top:12px', onclick: () => {
       const id = rid('').slice(0, 10), nm = name.value.trim().slice(0, 20) || `내 목록 ${myLists().length + 1}`;
-      saveMyList(id, { name: nm, ids, made: st.now() }); V.pick = null; V.list = 'my:' + id; closeSheet(); render(); toast(`📁 ${nm} 목록을 만들었어!`);
+      saveMyList(id, { name: nm, ids, made: st.now() }); V.pick = null; V.q = ''; V.list = 'my:' + id; closeSheet(); render(); toast(`📁 ${nm} 목록을 만들었어!`);
     } }, '저장'));
   setTimeout(() => name.focus(), 50);
 }
@@ -199,14 +227,15 @@ function delList(id) {
     h('div', { class: 'two' }, h('button', { class: 'big w', onclick: () => editList(id) }, '아니요'),
       h('button', { class: 'big', onclick: () => { saveMyList(id, { ...l, id: undefined, deleted: st.now() }); if (V.list === 'my:' + id) V.list = 'all'; closeSheet(); render(); toast('목록을 지웠어'); } }, '네, 지울게요')));
 }
-function songRow(s, { rank, n }) {
+function songRow(s, { rank, n, list = V.list, box }) {
   const cur = s.id === P.id, like = st.liked(s.id), pk = V.pick, on = pk && pk.has(s.id);
+  const check = () => { if (!V.pick) V.pick = new Set(); V.pick.has(s.id) ? V.pick.delete(s.id) : V.pick.add(s.id); redraw(); };
   const tap = () => {
-    if (pk) { on ? pk.delete(s.id) : pk.add(s.id); return render(); }                 // 고르는 중에는 체크만
-    if (cur && P.list === V.list && !P.resume) { if (!pl.playing()) pl.toggle(); } else pl.playList(V.list, s.id);   // 앱을 막 열었을 땐 누른 곡을 처음부터
+    if (pk) return check();                 // 고르는 중에는 체크만
+    if (cur && P.list === list && !P.resume) { if (!pl.playing()) pl.toggle(); } else pl.playList(list, s.id);   // 앱을 막 열었을 땐 누른 곡을 처음부터
   };
   return h('div', { class: 'row' + (cur ? ' cur' : '') + (pl.saved.has(s.id) ? '' : ' wait') + (on ? ' picked' : '') },
-    pk ? h('div', { class: 'tick', 'aria-hidden': 'true' }, on ? '☑' : '☐') : rank && h('div', { class: 'rank' }, ['', '🥇', '🥈', '🥉'][rank] || rank),
+    pk || box ? h('button', { class: 'tick' + (on ? ' on' : ''), 'aria-label': (on ? '고른 것 빼기 ' : '고르기 ') + s.title, 'aria-pressed': String(!!on), onclick: check }, on ? '✓' : '') : rank && h('div', { class: 'rank' }, ['', '🥇', '🥈', '🥉'][rank] || rank),
     h('button', { class: 'go', 'aria-pressed': pk ? String(!!on) : null, onclick: tap }, coverEl(s, 'thumb'),
       h('div', { class: 'tx' }, h('b', {}, st.isBadgeNew(s) && h('span', { class: 'new', style: 'margin:0 6px 0 0' }, 'NEW'), s.title), h('small', { class: 'by' }, h('span', {}, [s.artist, n && `${n}번 들었어`].filter(Boolean).join(' · ') || ' '), s.note && V.list !== 'new' && h('span', { class: 'memo', title: s.note, 'aria-label': '엄마 소개 ' + s.note }, ' 💬')),
         s.note && V.list === 'new' && h('small', { class: 'note' }, '💬 ' + s.note))),   // 소개는 🆕 새 노래 탭에서만 한 줄로, 다른 탭은 💬
@@ -243,9 +272,10 @@ function sleepSheet() {
 function request() {
   const t = h('input', { type: 'text', maxlength: '60', placeholder: '노래 제목' }), a = h('input', { type: 'text', maxlength: '40', placeholder: '몰라도 괜찮아' });
   const mine = Object.values(st.db.requests).sort((x, y) => y.at - x.at).slice(0, 5);
-  sheet('🙋 듣고 싶은 노래', h('label', {}, '어떤 노래야?', t), h('label', {}, '누가 불렀어?', a),
+  sheet('듣고 싶은 노래', h('label', {}, '어떤 노래야?', t), h('label', {}, '누가 불렀어?', a),
     h('button', { class: 'big', onclick: () => { const title = t.value.trim(); if (!title) return toast('노래 제목을 적어 줘!'); st.write('requests/' + rid('r'), { title, artist: a.value.trim(), at: st.now(), st: 'new' }); closeSheet(); toast('신청했어! 조금만 기다려 줘 🎵'); } }, '신청하기'),
     mine.length ? h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, '내가 신청한 노래'), mine.map(r => h('div', {}, `${r.title} · ${{ new: '신청했어', seen: '찾고 있어', done: '들어왔어! 🎉' }[r.st] || ''}`))) : null);
+  $('#sheet h2').prepend(h('span', { class: 'reqi', html: REQ }));   // 버튼과 같은 편지 문 강아지
 }
 
 /* ---------- 처음 연결 ---------- */
@@ -277,7 +307,7 @@ let lastFx = true;
 on('sync', () => { if (fx.fxOn() !== lastFx && !V.mom) soon(); });   // 다른 기기에서 화면 효과를 켜거나 끄면 바로 반영
 // 글 쓰는 중이거나 연결 화면에 쓰던 글이 있으면(칸을 옮기는 순간 포함) 다시 그리지 않는다
 let q; const typing = () => { const a = document.activeElement; if ([...document.querySelectorAll('#view .conn input')].some(i => i.value)) return true; return a && $('#view').contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'range' && a.type !== 'checkbox'; };
-export const soon = () => { if (q) return; q = setTimeout(() => { q = 0; if (!typing()) render(); }, 30); };
+export const soon = () => { if (q) return; q = setTimeout(() => { q = 0; if (!typing()) render(); else if (L && document.activeElement === L.inp && !V.mom) drawBody(); }, 30); };
 let lastId;
 on('player', () => {
   if (V.mom) return drawMini();

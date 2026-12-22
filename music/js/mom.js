@@ -5,6 +5,7 @@ import { sync, S, missing, downloads, wifi } from './sync.js';
 import { V, sheet, closeSheet, setMom, render, soon } from './ui.js';
 import { U, T, addFiles, shrinkCover, putCover } from './upload.js';
 import { coverEl } from './covers.js';
+import { REQ } from './theme.js';
 import { isTimed, stripLrc, shiftLrc } from './tags.js';
 import { search, rename, otherArtist } from './lrclib.js';
 import { voiceParts, place } from './autolrc.js';
@@ -95,7 +96,7 @@ function spaceWarn() { return used() >= FREE * .8 ? h('div', { class: 'warn' }, 
 function home() {
   const n = Object.values(st.db.requests).filter(r => r.st === 'new').length, m = (e, t, p, c) => h('button', { onclick: go(p) }, h('em', {}, e), t, c ? h('span', { class: 'n' }, String(c)) : null);
   return h('div', {}, head('엄마 모드', null), status(), spaceWarn(),
-    h('div', { class: 'menu' }, m('➕', '노래 추가', 'add'), m('🎵', '노래 관리', 'songs', st.songs().length), m('🙋', '노래 신청', 'requests', n), m('📊', '지오 기록', 'stats'), m('🗑️', '휴지통', 'trash', trashed().length), m('💾', '저장 용량', 'space'), m('⚙️', '설정', 'setup')),
+    h('div', { class: 'menu' }, m('➕', '노래 추가', 'add'), m('🎵', '노래 관리', 'songs', st.songs().length), m(h('span', { class: 'reqi', html: REQ }), '노래 신청', 'requests', n), m('📊', '지오 기록', 'stats'), m('🗑️', '휴지통', 'trash', trashed().length), m('💾', '저장 용량', 'space'), m('⚙️', '설정', 'setup')),
     h('button', { class: 'big w', onclick: () => setMom(null) }, '지오 화면으로 돌아가기'));
 }
 
