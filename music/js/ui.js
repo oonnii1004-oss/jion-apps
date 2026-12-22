@@ -153,20 +153,20 @@ function listView() {
   const clear = h('button', { class: 'x', 'aria-label': '검색어 지우기', hidden: !V.q, onclick: () => { inp.value = V.q = ''; clear.hidden = true; drawBody(); inp.focus(); } }, '✕');
   inp.addEventListener('input', () => { V.q = inp.value; clear.hidden = !V.q; drawBody(); $('#view').scrollTop = 0; });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) inp.blur(); });
-  L = { inp, body: h('div') }; const el = h('div', {}, h('div', { class: 'find' }, h('span', { 'aria-hidden': 'true' }, '🔍'), inp, clear), L.body); drawBody(); return el;
+  L = { inp, body: h('div'), total: h('p', { class: 'total' }) }; const el = h('div', {}, L.total, h('div', { class: 'find' }, h('span', { 'aria-hidden': 'true' }, '🔍'), inp, clear), L.body); drawBody(); return el;
 }
-function drawBody() { L.body.className = V.pick ? 'picking' : ''; L.body.replaceChildren(...[listBody()].flat(Infinity).filter(Boolean)); }
+function drawBody() { L.total.textContent = `🎵 전체 ${st.songs().length}곡`; L.body.className = V.pick ? 'picking' : ''; L.body.replaceChildren(...[listBody()].flat(Infinity).filter(Boolean)); }
 const redraw = () => { if (L && L.inp.isConnected) drawBody(); else render(); drawPick(); };
 function listBody() {
   if (V.list.startsWith('my:') && !myList(V.list.slice(3))) V.list = 'all';      // 지운 목록을 보고 있었으면 전체로
   const songs = pl.listSongs(V.list), m = monthKey(), my = V.list.startsWith('my:') ? myList(V.list.slice(3)) : null;
   const none = my ? '이 목록에 노래가 없어. ✏️ 고치기로 넣어 봐!' : { new: '새 노래가 오면 여기 보일 거야!', like: '좋아하는 노래에 ❤를 눌러 봐!', top: '이번 달에 많이 들은 노래가 여기 모여!', all: '아직 노래가 없어. 조금만 기다려!' }[V.list];
-  const chip = (k, l) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; render(); $('#view').scrollTop = 0; } }, l);   // 목록을 옮겨 다녀도 고른 곡은 그대로
+  const chip = (k, l) => h('button', { class: V.list === k ? 'on' : '', onclick: () => { V.list = k; render(); $('#view').scrollTop = 0; } }, l, h('span', { class: 'cnt' }, `${pl.listSongs(k).length}곡`));   // 목록을 옮겨 다녀도 고른 곡은 그대로
   const picking = !!V.pick;
   const row = s => songRow(s, V.list === 'top' ? { rank: songs.indexOf(s) + 1, n: st.countIn(m, s.id) } : {});
   if (searching()) {                        // 찾는 중: 어느 목록에 있든 모든 노래에서 찾는다
     const r = pl.listSongs('all').filter(s => found(V.q, s));
-    return [h('p', { class: 'hint', role: 'status' }, r.length ? `🔍 ${r.length}곡 찾았어! 네모를 누르면 골라져` : `「${V.q.trim()}」 노래를 못 찾았어. 신청해 볼까?`),
+    return [h('p', { class: 'hint', role: 'status' }, r.length ? `🔍 검색 결과 ${r.length}곡 · 네모를 누르면 골라져` : `🔍 검색 결과 0곡 · 「${V.q.trim()}」 노래를 못 찾았어. 신청해 볼까?`),
       h('div', { class: 'list' }, r.map(s => songRow(s, { list: 'all', box: true }))),
       h('button', { class: 'big w req', style: 'margin-top:14px', onclick: request }, h('span', { class: 'reqi', html: REQ }), '듣고 싶은 노래 신청')];
   }

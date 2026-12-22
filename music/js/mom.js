@@ -119,7 +119,8 @@ function manage() {
     h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, [s.artist, s.lyr ? (s.lyr.type === 'timed' ? '가사(타이밍)' : '가사') : '가사 없음', mb(s.size || 0)].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note), s.named && h('small', { class: 'named' }, '⚠ 인터넷 이름으로 바꿨어요 · 확인해 주세요'), s.coverNew && h('small', { class: 'named' }, '⚠ 인터넷에서 찾은 표지예요 · 확인해 주세요'))),
       h('button', { class: 'pill' + (s.isNew ? ' on' : ''), 'aria-label': `${s.title} 새 노래 표시 ${s.isNew ? '끄기' : '켜기'}`, onclick: () => setNew(s.id, !s.isNew) }, '🆕')))); };
   draw();
-  return h('div', {}, head('노래 관리'), status(), h('input', { type: 'search', placeholder: '제목이나 가수 찾기', value: find, style: 'margin-bottom:10px', oninput: e => { find = e.target.value; draw(); } }), box, st.songs().length ? null : h('p', { class: 'empty' }, '아직 노래가 없어요'));
+  const all = st.songs(), ly = all.filter(s => s.lyr && s.lyr.text).length, c = (t, n) => h('div', {}, h('b', {}, `${n}곡`), t);   // 전체 = 휴지통을 뺀 곡
+  return h('div', {}, head('노래 관리'), status(), h('div', { class: 'counts' }, c('전체', all.length), c('가사 있음', ly), c('가사 없음', all.length - ly), c('휴지통', trashed().length)), h('input', { type: 'search', placeholder: '제목이나 가수 찾기', value: find, style: 'margin-bottom:10px', oninput: e => { find = e.target.value; draw(); } }), box, st.songs().length ? null : h('p', { class: 'empty' }, '아직 노래가 없어요'));
 }
 const setNew = (id, v) => { edit(id, v ? { isNew: true, newAt: st.now() } : { isNew: false }); toast(v ? '새 노래로 표시했어요' : '새 노래 표시를 껐어요'); };
 

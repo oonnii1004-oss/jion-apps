@@ -203,3 +203,8 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
 #pickbar .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#pickbar .big{min-height:50px;font-size:16px;padding:6px;margin:0}
 @media(max-width:379px){#pickbar .top b{font-size:15px;padding-left:2px}#pickbar .pill{padding:0 7px;font-size:13px}#pickbar .big{font-size:15px}}
 @media(max-height:480px){#pickbar{display:flex;gap:8px;padding:5px;margin-bottom:4px}#pickbar[hidden]{display:none}#pickbar .top{margin:0;flex:1}#pickbar .acts{flex:1}#pickbar .big,#pickbar .pill{min-height:40px}}
+/* 곡 수 */
+.total{margin:0 0 8px;padding-left:4px;font-size:18px}
+.chips .cnt{margin-left:5px;font-size:13px;opacity:.8}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#fff;border-radius:18px;padding:12px 6px;margin-bottom:10px;text-align:center;font-size:14px;color:var(--soft)}
+.counts b{display:block;font-weight:400;font-size:20px;color:var(--ink)}
