@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612211650"></script>
+<script src="core.js?v=2612221840"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -85,7 +85,7 @@ function pDays(s, comp, T) {
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s - (x.pm || 0)) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
-      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 단꿈노트 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
+      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.id === 'sch' ? (d.sn === 1 ? ' · 📄 가정통신문 있음' : d.sn === 0 ? ' · 가정통신문 없음' : '') : t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 단꿈노트 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
       <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
@@ -101,6 +101,7 @@ function pDays(s, comp, T) {
     const [k, id, amt] = b.dataset.tk.split('|'), on = b.classList.contains('on');
     Sync.set(`days/${k}/c/${id}`, on ? null : Number(amt));
     if (on && id === 'note') Sync.set(`days/${k}/nr`, null);
+    if (on && id === 'sch') Sync.set(`days/${k}/sn`, null);
     const st = Sync.state, ts = tasksFor(st, k, compute(st, k)), all = ts.length && ts.every(t => t.checked), d = st.days[k] || {};
     if (all && !d.done) { Sync.set(`days/${k}/done`, Date.now()); Sync.set(`days/${k}/mom`, true); toast(`${fmtMD(k)} 체크했어요 · 칸이 다 차서 황금 도장도 찍었어요`); }
     else if (!all && d.done && on) { Sync.set(`days/${k}/done`, null); toast(`${fmtMD(k)} 체크를 풀었어요 · 황금 도장도 내려놨어요`); }
