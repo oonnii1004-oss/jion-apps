@@ -284,17 +284,23 @@ function speak(text, slow, pre) {
 const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
 let REC = null;
 function listen(target) { LISTENING = true; stopAudio(); return listen0(target).finally(() => { LISTENING = false; }); }
+// 🎙 마이크 효과음 (기기마다 다른 시스템 '띵' 소리에 기대지 않고 게임이 직접 내요): 켤 때 뾰롱↑ · 끝날 때 띵↓
+let EAR = null;
+function earcon(up) { try { EAR = EAR || new (window.AudioContext || window.webkitAudioContext)(); if (EAR.state === 'suspended') EAR.resume(); const t = EAR.currentTime, o = EAR.createOscillator(), gn = EAR.createGain(); o.type = 'sine'; o.connect(gn); gn.connect(EAR.destination);
+  o.frequency.setValueAtTime(up ? 660 : 990, t); o.frequency.exponentialRampToValueAtTime(up ? 990 : 620, t + .12); gn.gain.setValueAtTime(.001, t); gn.gain.exponentialRampToValueAtTime(.18, t + .02); gn.gain.exponentialRampToValueAtTime(.001, t + .16); o.start(t); o.stop(t + .18); } catch (e) {} }
 function listen0(target) {
   return new Promise(res => {
     if (!SRc) return res({ best: 0, err: 'none' });
+    earcon(true);
     try { if (REC) REC.abort(); } catch (e) {}
     const r = new SRc(); REC = r; r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
     let best = 0, heard = '', ended = false;
     r.onresult = ev => { const rs = ev.results[ev.results.length - 1]; for (let i = 0; i < rs.length; i++) { const sc = E.score(rs[i].transcript, target); if (sc >= best) { best = sc; heard = rs[i].transcript; } } if (best >= 0.999) try { r.stop(); } catch (e) {} };
-    const fin = err => { if (!ended) { ended = true; res({ best, heard, err }); } };
+    const fin = err => { if (!ended) { ended = true; earcon(false); res({ best, heard, err }); } };
     r.onerror = ev => fin(ev.error); r.onend = () => fin();
-    try { r.start(); } catch (e) { fin('start'); }
-    setTimeout(() => { try { r.stop(); } catch (e) {} }, 9000);
+    let started = false; const ab = r.abort.bind(r), sp = r.stop.bind(r); r.abort = () => { if (started) ab(); else fin('aborted'); }; r.stop = () => { if (started) sp(); else fin(); };   // 시작 전에 멈추면 바로 끝내요 (멈춤 방지)
+    setTimeout(() => { if (ended) return; started = true; try { r.start(); } catch (e) { fin('start'); } }, 180);   // 효과음이 마이크에 섞이지 않게 살짝 뒤에 듣기 시작
+    setTimeout(() => { try { r.stop(); } catch (e) {} }, 9180);
   });
 }
 const words = s => s.replace(/[.?!]/g, '').split(' ');
