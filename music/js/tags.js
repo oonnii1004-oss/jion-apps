@@ -148,5 +148,7 @@ export function parseLrc(t) {
   }
   return r.filter(x => x[1]).sort((a, b) => a[0] - b[0]);
 }
+// 시간 표시를 모두 dt 초만큼 옮긴다 (0초 아래로는 안 감)
+export const shiftLrc = (t, dt) => (t || '').replace(STAMP, (m, a, b, c) => { const s = Math.max(0, +a * 60 + +b + (c ? +('0.' + c) : 0) + dt); return toLrc([[s, '']]); });
 export const stripLrc = t => (t || '').replace(/^\[(?:ti|ar|al|by|offset|length|re|ve):.*\]\s*$/gim, '').replace(STAMP, '').trim();
 const toLrc = rows => rows.map(([s, t]) => { const cs = Math.round(s * 100); return `[${String(Math.floor(cs / 6000)).padStart(2, '0')}:${String(Math.floor(cs / 100) % 60).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}]${t}`; }).join('\n');

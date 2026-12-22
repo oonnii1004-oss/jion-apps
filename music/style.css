@@ -158,9 +158,32 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 /* 재생 화면 효과: 표지 색 파스텔 배경, 소리 물결 막대, 강아지 까딱 */
 body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--tint,transparent);opacity:0;transition:opacity .6s,background-color .6s;pointer-events:none;-webkit-mask-image:linear-gradient(#000 30%,transparent 95%);mask-image:linear-gradient(#000 30%,transparent 95%)}
 body.tinted{background:transparent}body.tinted::before{opacity:1}
-.now .wave{flex:none;display:flex;align-items:center;justify-content:center;gap:4px;height:24px;margin:-2px 0}
-.now .wave i{display:block;width:5px;height:100%;border-radius:3px;background:var(--grad);transform:scaleY(.12);will-change:transform}
+.now .wave{flex:none;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;margin:-2px auto;width:max-content}
+.now .wave i{display:block;flex:none;width:6px;height:6px;border-radius:3px;background:linear-gradient(to top,var(--a),var(--b))}
 .now .art .cover.dog svg{transform-origin:50% 82%}
-@media(max-height:700px){.now .wave{display:none}}
 .now .wave[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.now .wave{display:none}}
+
+/* 표지 고르기 */
+.cvlist{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.cvpick{display:flex;gap:12px;align-items:center;text-align:left;padding:8px;border-radius:14px;border:2px solid var(--line);background:#fff;color:inherit;font:inherit;cursor:pointer;min-height:76px}
+.cvpick:active,.cvpick:focus-visible{border-color:var(--a)}
+.cvpick img{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none;background:#eee}
+.cvpick span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cvpick b,.cvpick small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cvpick small{opacity:.7}
+.row2{display:flex;gap:8px;margin-top:4px}.row2 input{flex:1;min-width:0}
+
+/* 재생 화면: 큰 표지 ↔ 가사 전체 (세로 화면) */
+.now .mini{display:none;flex:none;flex-direction:column;gap:2px;max-width:100%;padding:2px 10px;background:none;border:0;color:var(--soft);font:inherit;font-size:15px;line-height:1.35;cursor:pointer}
+.now .mini span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.now .mini .l1{color:var(--ink);font-weight:600}.now .mini .l2{opacity:.7;font-size:14px}
+.now .art .cover{cursor:pointer}
+@media not ((min-width:560px) and (orientation:landscape)){
+ .now.m-cover .lyr{display:none}.now.m-cover.has .mini{display:flex}
+ .now.m-cover .art .cover{width:min(94cqw,100cqh,520px)}
+ .now.m-lyrics .art,.now.m-lyrics .wave,.now.m-lyrics .memo,.now.m-lyrics .which{display:none}
+ .now.m-lyrics h1{font-size:clamp(19px,4.6vw,24px)}.now.m-lyrics .by{font-size:15px}
+ .now.m-lyrics .lyr.timed,.now.m-lyrics .lyr.plain{flex:1 1 0;min-height:0}
+ .now.m-lyrics .lyr.timed{font-size:19px}.now.m-lyrics .lyr.timed.s1{font-size:16px}.now.m-lyrics .lyr.timed.s3{font-size:24px}
+}
+@media(max-height:700px) and (orientation:portrait){.now.m-cover .wave,.now.m-cover .mini .l2:not(:only-child),.now.m-cover.has .which{display:none}}   /* 작은 화면은 표지를 크게 */

@@ -7,7 +7,7 @@ import { readTags, fingerprint, isMp4 } from './tags.js';
 import { scan } from './mp3gain.js';
 import { search, rename, otherArtist } from './lrclib.js';
 import { voiceParts, place } from './autolrc.js';
-import { findCover, loadCover } from './coverfind.js';
+import { findCover, loadCover, lyricsLookup } from './coverfind.js';
 import { emit } from './util.js';
 
 export const U = { jobs: [], busy: false, isNew: true };
@@ -62,7 +62,9 @@ async function one(j) {
   let lyr = t.lyr ? { ...t.lyr, src: 'file' } : null, lyrOld = null, named = null; const notes = [];
   if (!lyr || lyr.type !== 'timed') {
     say('가사 찾는 중…');
-    let f = await search({ title: t.title, artist: t.artist || '', dur }).catch(() => null);
+    const k = await lyricsLookup({ title: t.title, artist: t.artist || '', dur }).catch(() => ({})); let f = k.best || null;
+    if (f && k.via) f = { ...f, title: t.title, artist: t.artist || '' };             // 영어 이름으로 찾았으면 이름은 그대로
+    if (f && f.off > 3) f = { ...f, lyr: { ...f.lyr, off: f.off } };
     if (otherArtist(f, t.artist)) { notes.push(`다른 가수(${f.artist})의 같은 제목 가사만 있어서 넣지 않았어요`); f = null; }   // 올릴 때는 물어볼 사람이 없으니 넣지 않는다
     if (f && (f.lyr.type === 'timed' || !lyr)) {
       lyr = f.lyr; notes.push('가사를 인터넷에서 찾았어요. 맞는지 확인해 주세요');

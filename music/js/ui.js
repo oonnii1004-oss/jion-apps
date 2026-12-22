@@ -75,8 +75,16 @@ export function drawMini() {
 let N = {};
 const which = () => label(P.list) + ' 재생 중';
 const sig = s => s ? JSON.stringify([s.id, s.title, s.artist, s.note, s.cover, s.lyr, st.setting('lyric', 2)]) : '';
+// 재생 화면 모양: 'cover'(큰 표지 + 지금 줄 1~2줄) / 'lyrics'(가사 전체). 마지막으로 본 모양을 이 기기에 기억한다.
+let NM = (() => { try { return localStorage.getItem('jm-now') === 'lyrics' ? 'lyrics' : 'cover'; } catch { return 'cover'; } })();
+const wide = () => matchMedia('(min-width:560px) and (orientation:landscape)').matches;   // 가로 화면은 표지와 가사를 나란히 (바꾸지 않음)
+function nowMode(m) {
+  NM = m; try { localStorage.setItem('jm-now', m); } catch {}
+  if (!N.el) return; N.el.classList.toggle('m-lyrics', m === 'lyrics'); N.el.classList.toggle('m-cover', m !== 'lyrics');
+  N.at = -2; N.need = true; requestAnimationFrame(() => { tickNow(true); fx.kick(); });
+}
 function nowView() {
-  const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') });
+  const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') + (ly && NM === 'lyrics' ? ' m-lyrics' : ' m-cover') });
   N = { id: P.id, el, sig: sig(s) };
   N.which = h('div', { class: 'which' });
   N.seek = h('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': '노래 위치',
@@ -88,16 +96,25 @@ function nowView() {
     N.lyr = h('div', { class: `lyr ${ly.type} s${st.setting('lyric', 2)}` });
     if (ly.type === 'timed') {                // 모든 줄을 늘어놓고 지금 줄을 가운데로. 줄을 누르면 거기부터 재생
       N.rows = parseLrc(ly.text); N.at = -2; N.hold = 0; N.need = true; requestAnimationFrame(() => tickNow());
-      N.ps = N.rows.map(([t, x]) => h('p', { onclick: () => { pl.seek(Math.max(0, t - .05)); if (!pl.playing()) pl.toggle(); N.hold = 0; N.at = -2; tickNow(true); } }, x));
+      // 가사 화면을 누르면 큰 표지로. 줄을 길게 누르면 거기부터 재생
+      N.ps = N.rows.map(([t, x]) => { let lp = 0; const p = h('p', {}, x);
+        p.addEventListener('pointerdown', () => { clearTimeout(lp); lp = setTimeout(() => { N.long = Date.now(); pl.seek(Math.max(0, t - .05)); if (!pl.playing()) pl.toggle(); N.hold = 0; N.at = -2; tickNow(true); toast('여기부터 들어요', 1200); }, 550); });
+        for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'touchmove']) p.addEventListener(ev, () => clearTimeout(lp), { passive: true });
+        return p; });
       N.lyr.append(h('div', { class: 'pad' }), ...N.ps, h('div', { class: 'pad' }));
       const hold = () => { N.hold = Date.now() + 3000; };   // 손으로 넘겨 보는 동안 3초는 따라가지 않는다
       for (const ev of ['wheel', 'touchmove', 'pointerdown']) N.lyr.addEventListener(ev, hold, { passive: true });
     } else N.lyr.textContent = stripLrc(ly.text);
+    N.lyr.addEventListener('click', () => { if (wide() || Date.now() - (N.long || 0) < 800 || (getSelection && String(getSelection()))) return; nowMode('cover'); });
+    N.mini = h('button', { class: 'mini', 'aria-label': '가사 전체 보기', onclick: () => nowMode('lyrics') },
+      ly.type === 'timed' ? [h('span', { class: 'l1' }), h('span', { class: 'l2' })] : h('span', { class: 'l2' }, '표지를 누르면 가사가 보여요'));
   }
   const art = coverEl(s); N.wave = s && fx.fxOn() ? h('div', { class: 'wave', 'aria-hidden': 'true' }, ...Array.from({ length: fx.BARS }, () => h('i'))) : null;
   fx.attach({ id: s && s.id, bars: N.wave, dog: s && !s.cover ? art.querySelector('svg') : null });   // 표지 없는 곡은 강아지가 박자에 맞춰 까딱
+  const tapArt = () => { if (wide()) return; if (ly) nowMode('lyrics'); else toast('아직 가사가 없어요', 1300); };
+  art.setAttribute('role', 'button'); art.setAttribute('aria-label', ly ? '가사 보기' : '표지'); art.addEventListener('click', tapArt);
   el.append(...[N.which, h('div', { class: 'art' }, art), N.wave,
-    h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!'), s?.note && h('div', { class: 'memo' }, '💬 ' + s.note)), N.lyr,   // 엄마 한 줄 소개는 전체를
+    h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!'), s?.note && h('div', { class: 'memo' }, '💬 ' + s.note)), N.mini, N.lyr,   // 엄마 한 줄 소개는 전체를
     h('div', { class: 'bar' }, N.cur, N.seek, N.dur),
     h('div', { class: 'ctl' }, btn('prev', '이전 노래', () => pl.prev()), N.play, btn('next', '다음 노래', () => pl.next())), N.opt].filter(Boolean));
   tickNow(true); drawCtl();
@@ -123,7 +140,8 @@ function tickNow(force) {
   N.dur.textContent = fmt(dur); fx.kick();
   if (N.rows) {                             // 지금 부르는 줄만 진하게, 가운데로 올린다
     let i = -1; while (i + 1 < N.rows.length && N.rows[i + 1][0] <= cur + .15) i++;
-    const moved = i !== N.at; if (moved) { N.ps.forEach((p, k) => p.className = k === i ? 'on' : k < i ? 'past' : ''); N.at = i; N.lyr.dataset.at = i; }
+    const moved = i !== N.at; if (moved) { N.ps.forEach((p, k) => p.className = k === i ? 'on' : k < i ? 'past' : ''); N.at = i; N.lyr.dataset.at = i;
+      if (N.mini) { const [a, b] = N.mini.children; a.textContent = i >= 0 ? N.rows[i][1] : '♪'; b.textContent = N.rows[i + 1] ? N.rows[i + 1][1] : ''; } }
     if ((moved || N.back || N.need) && Date.now() > N.hold) N.need = !centre(i, force === true || N.need);
     N.back = Date.now() <= N.hold;
   }
@@ -240,7 +258,7 @@ let cErr = '', cMail = '';
 function connect() {
   if (!cloud.configured()) return h('div', { class: 'empty' }, coverEl(null), '아직 준비 중이에요. 곧 만나요!');
   const e = h('input', { type: 'email', autocomplete: 'username', required: true, value: cMail }), p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), b = h('button', { class: 'big' }, '연결하기'), er = h('div', { class: 'hint', role: 'alert' }, cErr);
-  return h('form', { class: 'card', style: 'max-width:440px;margin:20px auto', onsubmit: async ev => {
+  return h('form', { class: 'card conn', style: 'max-width:440px;margin:20px auto', onsubmit: async ev => {
     ev.preventDefault(); b.disabled = true; cMail = e.value.trim(); cErr = ''; er.textContent = '연결하는 중…';
     try {
       await cloud.signIn(e.value.trim(), p.value);
@@ -260,7 +278,8 @@ export function render() {
 }
 let lastFx = true;
 on('sync', () => { if (fx.fxOn() !== lastFx && !V.mom) soon(); });   // 다른 기기에서 화면 효과를 켜거나 끄면 바로 반영
-let q; const typing = () => { const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'range' && a.type !== 'checkbox'; };
+// 글 쓰는 중이거나 연결 화면에 쓰던 글이 있으면(칸을 옮기는 순간 포함) 다시 그리지 않는다
+let q; const typing = () => { const a = document.activeElement; if ([...document.querySelectorAll('#view .conn input')].some(i => i.value)) return true; return a && $('#view').contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'range' && a.type !== 'checkbox'; };
 export const soon = () => { if (q) return; q = setTimeout(() => { q = 0; if (!typing()) render(); }, 30); };
 let lastId;
 on('player', () => {

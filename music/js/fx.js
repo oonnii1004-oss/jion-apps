@@ -89,9 +89,13 @@ export async function setTint(s) {               // 재생 화면에서만, 효�
 
 /* ---- 움직임: 막대·강아지 (재생 중·화면이 보일 때만) ---- */
 const F = { bars: null, dog: null, id: null, an: null, raf: 0, h: [] };
-export const BARS = 20;
+export const BARS = 14;
+const LO = 6, HI = 28;                          // 막대 높이 6~28px
+// 막대마다 출렁이는 빠르기·시작 시점을 조금씩 다르게 (늘 같은 값이라 화면이 매번 같다)
+const SP = Array.from({ length: BARS }, (_, i) => 2.2 + ((i * 7) % 5) * .45), PH = Array.from({ length: BARS }, (_, i) => (i * 2.39) % (2 * Math.PI));
+const px = v => (LO + (HI - LO) * Math.max(0, Math.min(1, v))).toFixed(1) + 'px';
 export function attach({ id, bars, dog }) {
-  F.bars = bars; F.dog = dog; F.id = id; F.an = null; F.h = new Array(BARS).fill(.12);
+  F.bars = bars; F.dog = dog; F.id = id; F.an = null; F.h = new Array(BARS).fill(0);
   if (id && (bars || dog) && fxOn()) analysis(id).then(r => { if (F.id === id) F.an = r; });
   kick();
 }
@@ -100,7 +104,7 @@ export const running = () => !!F.raf;
 export function kick() { if (!F.raf && live()) F.raf = requestAnimationFrame(frame); else if (!live()) rest(); }
 function rest() {
   if (F.raf) { cancelAnimationFrame(F.raf); F.raf = 0; }
-  if (F.bars) [...F.bars.children].forEach(b => b.style.transform = 'scaleY(.12)');
+  if (F.bars) [...F.bars.children].forEach(b => b.style.height = LO + 'px');
   if (F.dog) F.dog.style.transform = '';
 }
 function frame() {
@@ -108,11 +112,12 @@ function frame() {
   const t = pl.time().cur, a = F.an, kids = F.bars.children;
   for (let i = 0; i < kids.length; i++) {
     const d = Math.abs(i - (BARS - 1) / 2) / ((BARS - 1) / 2);
+    const w = .5 + .5 * Math.sin(t * SP[i] + PH[i]);                       // 막대마다 다른 빠르기·시작 시점의 출렁임
     let v;
-    if (a) { const f = Math.max(0, Math.min(a.n - 1, Math.round((t - d * .12) * FPS))); v = ((1 - d) * a.lo[f] + d * a.hi[f]) / 255; }
-    else v = .25 + .15 * Math.sin(t * 3 + i * .6);  // 분석 전에는 잔잔하게
-    v = Math.max(.12, Math.min(1, v));
-    F.h[i] = v > F.h[i] ? v : F.h[i] * .88 + v * .12; kids[i].style.transform = `scaleY(${F.h[i].toFixed(3)})`;
+    if (a) { const f = Math.max(0, Math.min(a.n - 1, Math.round((t - d * .12) * FPS))); v = ((1 - d) * a.lo[f] + d * a.hi[f]) / 255; v = v * (.55 + .45 * w) + .12 * w; }   // 박자(소리 크기)에 맞춰
+    else v = .15 + .3 * w;                                                    // 분석 전에는 잔잔하게
+    v = Math.max(0, Math.min(1, v));
+    F.h[i] = v > F.h[i] ? v : F.h[i] * .85 + v * .15; kids[i].style.height = px(F.h[i]);
   }
   if (F.dog && a && a.bpm) { const beats = (t - a.t0) * a.bpm / 60; F.dog.style.transform = `rotate(${(5 * Math.sin(Math.PI * beats)).toFixed(2)}deg)`; }
   F.raf = requestAnimationFrame(frame);
