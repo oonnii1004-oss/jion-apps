@@ -210,7 +210,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612221840"></script>
+<script src="core.js?v=2612221900"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -301,10 +301,12 @@ function pToday(s, comp, rw, T) {
   });
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
+    if (id === 'hw' && !on && !b._ok && isSchool(T)) { hwAsk(T, none => { if (none) { Sync.set(`days/${T}/hwn`, 1); Sync.set(`days/${T}/at/hw`, Date.now()); Sync.set(`days/${T}/c/hw`, 1); toast('오늘은 학교 숙제 없음! 다음 칸으로 가자 👍'); } else { b._ok = true; b.click(); } }); return; }
+    if (on && id === 'hw') Sync.set(`days/${T}/hwn`, null);
     if (!on && needStart(T, id)) { toast('먼저 ▶ 시작을 눌러야 동그라미를 칠 수 있어!'); const g = b.querySelector('[data-go]'); if (g) { g.classList.add('nudge'); setTimeout(() => g.classList.remove('nudge'), 1200); } return; }
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (id === 'sch' && !on && !b._ok) { schAsk(T, () => { b._ok = true; b.click(); }); return; }
-    if (on && id === 'sch') Sync.set(`days/${T}/sn`, null);
+    if (on && id === 'sch') { Sync.set(`days/${T}/sn`, null); Sync.set(`days/${T}/sm`, null); }
     if (id === 'note' && !on && !b._ok) { noteAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (['urk', 'urw'].includes(id) && !on && !b._ok) { urccAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (PZ_IDS.includes(id) && !on && !b._ok) { pzAsk(T, id, () => { b._ok = true; b.click(); }); return; }
@@ -567,6 +569,15 @@ function shrinkPhoto(file) {   /* 긴 변 1280px · JPEG 0.6 → 약 150KB */
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.6)); }; im.src = r.result; }; r.readAsDataURL(file); });
 }
 /* 🏫 알림장·가정통신문: 하교 후 첫 칸 — 끝내기 전엔 하교 후·저녁 칸을 시작할 수 없음 (2026-12-22) */
+/* 학교 숙제: 알림장에 숙제가 없으면 '없음' — 시작 없이 바로 동그라미 (2026-12-22) */
+function hwAsk(T, cb) {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><h3>✏️ 학교 숙제</h3><p>알림장에 오늘 숙제가 있어?</p><button class="btn" id="hw_y">📝 있어 · 다 했어</button><button class="btn ghost" id="hw_n" style="margin-top:8px">🙆 오늘은 숙제 없음</button><button class="btn ghost" id="hw_x" style="margin-top:8px">닫기</button></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#hw_y').onclick = () => { o.remove(); cb(false); };
+  o.querySelector('#hw_n').onclick = () => { o.remove(); cb(true); };
+  o.querySelector('#hw_x').onclick = () => o.remove();
+}
 function schGate(T, id) {
   if (id === 'sch') return false;
   const ts = tasksFor(Sync.state, T, compute(Sync.state, T)), sc = ts.find(t => t.id === 'sch'); if (!sc || sc.checked) return false;
@@ -579,10 +590,25 @@ function schAsk(T, doCheck) {
       <button class="btn" data-sn="1">📄 있어</button><button class="btn ghost" data-sn="0" style="margin-top:8px">없어</button><button class="btn ghost" id="sc_x" style="margin-top:8px">닫기</button></div>`;
     o.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => step2(Number(b.dataset.sn)));
     o.querySelector('#sc_x').onclick = () => o.remove(); };
+  const fin = (n, how) => { Sync.set(`days/${T}/sn`, n); if (how) Sync.set(`days/${T}/sm`, how); o.remove(); doCheck();
+    setTimeout(() => toast((how === 'photo' ? '엄마가 리모컨으로 확인할게! ' + (n ? '사인은 엄마 오시면 받자. ' : '') : n ? '사인받은 건 내일 아침 가방에 넣기! ' : '') + '이제 알림장에 적힌 오늘 숙제 하러 가자 ✏️'), 400); };
   const step2 = n => { o.innerHTML = `<div class="card"><h3>🏫 엄마한테 보여주기</h3><p>${n ? '<b>알림장</b>이랑 <b>가정통신문</b>을 엄마한테 보여주고 사인받자!' : '<b>알림장</b>을 엄마한테 보여주자!'}<br><small style="color:var(--soft)">학교 일은 지오가 스스로 챙기는 거야. 중학교 가면 수행평가도 이렇게 챙겨!</small></p>
-      <button class="btn" id="sc_ok">✅ 엄마한테 보여줬어${n ? ' (사인 받음)' : ''}</button><button class="btn ghost" id="sc_b" style="margin-top:8px">← 다시 고르기</button></div>`;
+      <button class="btn" id="sc_ok">✅ 엄마한테 보여줬어${n ? ' (사인 받음)' : ''}</button><button class="btn ghost" id="sc_ph" style="margin-top:8px">📷 엄마가 외출 중이야 → 사진 찍어 보내기</button><button class="btn ghost" id="sc_b" style="margin-top:8px">← 다시 고르기</button></div>`;
     o.querySelector('#sc_b').onclick = step1;
-    o.querySelector('#sc_ok').onclick = () => { Sync.set(`days/${T}/sn`, n); o.remove(); doCheck(); setTimeout(() => toast(n ? '사인받은 건 내일 아침 가방에 넣기! 이제 알림장에 적힌 오늘 숙제 하러 가자 ✏️' : '이제 알림장에 적힌 오늘 숙제 하러 가자! ✏️'), 400); }; };
+    o.querySelector('#sc_ph').onclick = () => step3(n);
+    o.querySelector('#sc_ok').onclick = () => fin(n, 'show'); };
+  /* 엄마가 외출 중일 때: 알림장·가정통신문 사진 → 엄마는 리모컨 '사진 보기'로 확인 (2026-12-22) */
+  const step3 = n => { const cnt = Number((((Sync.state.days[T] || {}).np) || {}).sch) || 0;
+    o.innerHTML = `<div class="card"><h3>📷 사진으로 보내기</h3><p style="font-size:15px;color:var(--soft)">알림장 오늘 쪽${n ? ' + 가정통신문 앞면' : ''}이 잘 보이게 찍어 줘</p>
+      <p style="font-size:18px">${cnt ? `사진 <b>${cnt}장</b> 보냈어 ✅` : '아직 사진이 없어'}</p>
+      <label class="btn" style="display:inline-block;cursor:pointer">📷 ${cnt ? '한 장 더 찍기' : '사진 찍기'}<input type="file" accept="image/*" capture="environment" id="sc_in" style="display:none"></label>
+      ${cnt ? `<br><button class="btn" id="sc_done" style="margin-top:10px">✅ 다 찍어서 보냈어</button>` : ''}<br><button class="btn ghost" id="sc_b2" style="margin-top:10px">뒤로</button><p id="sc_st" style="font-size:14px;color:var(--soft)"></p></div>`;
+    o.querySelector('#sc_b2').onclick = () => step2(n);
+    const dn = o.querySelector('#sc_done'); if (dn) dn.onclick = () => fin(n, 'photo');
+    o.querySelector('#sc_in').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; const st = o.querySelector('#sc_st'); st.textContent = '사진 올리는 중… ⏳';
+      try { const data = await shrinkPhoto(f), r = await fetch(Sync.phURL(`${T}/sch`), { method: 'POST', body: JSON.stringify({ at: Date.now(), img: data }) });
+        if (!r.ok) throw new Error(r.status); Sync.set(`days/${T}/np/sch`, cnt + 1); setTimeout(() => step3(n), 80); }
+      catch (err) { st.textContent = '사진이 안 올라갔어 😢 인터넷을 확인하고 다시 찍어 줘'; } }; };
   step1(); document.body.appendChild(o);
 }
 function noteAsk(T, doCheck) {
