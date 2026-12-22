@@ -35,9 +35,13 @@ button:active{transform:scale(.95)}
 .now h1{font-weight:400;font-size:clamp(23px,5vw,32px);line-height:1.2;margin:2px 0 0;word-break:keep-all;overflow-wrap:anywhere}
 .now .by{color:var(--soft);font-size:17px}
 .lyr{width:100%;line-height:1.55;font-size:21px}.lyr.s1{font-size:17px}.lyr.s3{font-size:28px}
-.lyr.timed{min-height:3.3em;display:flex;flex-direction:column;justify-content:center}
-.lyr.timed p{margin:0 auto;padding:0 6px;width:fit-content;color:var(--soft);word-break:keep-all}
-.lyr.timed p.on{color:var(--ink);background:linear-gradient(transparent 62%,color-mix(in srgb,var(--point) 45%,transparent) 0)}
+.now .lyr.timed{flex:1.6 1 0;min-height:clamp(3.4em,12vh,7.5em);position:relative;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;font-size:16px;line-height:1.45;
+ -webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.lyr.timed::-webkit-scrollbar{display:none}.now .lyr.timed.s1{font-size:14px}.now .lyr.timed.s3{font-size:20px}
+.now .lyr.timed{container-type:size}.lyr.timed .pad{height:42cqh}
+.lyr.timed p{margin:0 auto;padding:5px 10px;max-width:30em;color:var(--soft);opacity:.55;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;cursor:pointer;border-radius:12px;transition:opacity .25s,color .25s,font-size .25s}
+.lyr.timed p.on{opacity:1;color:var(--ink);font-weight:700;font-size:1.22em}
+.lyr.timed p:active{background:#fff8}
 .now .lyr.plain{flex:1.6 1 0;min-height:64px;overflow:auto;background:#fffb;border-radius:20px;padding:14px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .bar{width:100%;display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;font-size:14px;color:var(--soft)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:none;margin:0;--p:0%}
@@ -57,7 +61,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media(min-width:560px) and (orientation:landscape){
  .now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;column-gap:30px}
  .now .art{grid-column:1;grid-row:1/7;height:100%;min-height:0}.now>*:not(.art){grid-column:2;justify-self:center}
- .now .lyr{align-self:center;grid-row:3}.now .lyr.plain{height:100%;min-height:0;contain:size}
+ .now .lyr{align-self:center;grid-row:3}.now .lyr.plain,.now .lyr.timed{height:100%;min-height:0;contain:size}
  .now .bar{grid-row:4}.now .ctl{grid-row:5}.now .opt{grid-row:6}
 }
 @media(max-height:620px) and (orientation:landscape){.ctl button{width:64px;height:64px}.ctl .play{width:74px;height:74px}#tabs{padding:4px}#tabs button{height:38px}.now{gap:3px}.now .which{font-size:13px;padding:2px 12px}.now h1{font-size:20px}.now .by{font-size:14px;line-height:1.2}.opt button{height:40px}#top{padding:4px 16px 2px}#top .ic,#logo .cover{width:38px;height:38px}input[type=range]{height:28px}.fit>.banner{padding:3px 10px;margin-bottom:4px}.fit>.banner button{min-height:36px;padding:4px 12px}#foot{padding-bottom:calc(4px + env(safe-area-inset-bottom))}.now{column-gap:18px}}
@@ -127,3 +131,10 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-height:420px) and (orientation:landscape){.ctl .play{width:66px;height:66px}.now .lyr.timed{font-size:16px;min-height:0;line-height:1.35}.opt button{height:36px}.now{gap:1px}.fit>.banner{padding:1px 10px;font-size:15px}.fit>.banner small{display:none!important}.fit>.banner button{min-height:32px}#mini{padding:3px 8px;margin-bottom:4px}}
+.lyrsrc{font-size:14px;margin:0 0 6px;color:var(--soft)}.lyrsrc.warn{margin:0 0 6px;padding:6px 10px}
+.tapbox{text-align:center}.tapbox .tap-was{color:var(--soft);font-size:15px;min-height:1.4em;margin:6px 0;word-break:keep-all}
+.big.tap{min-height:110px;font-size:21px;line-height:1.35;padding:12px 16px;word-break:keep-all;text-wrap:balance}
+.tapbox .tap-next{color:var(--soft);font-size:16px;margin:8px 0;word-break:keep-all}
+.tap-list{max-height:45vh;overflow:auto;text-align:left;background:#fff8;border-radius:14px;padding:6px 10px}
+.tap-list p{margin:0;padding:5px 4px;border-radius:9px;word-break:keep-all;cursor:pointer}.tap-list p small{color:var(--soft);font-size:12px}
+.tap-list p.on{background:color-mix(in srgb,var(--point) 30%,#fff);font-weight:700}

@@ -6,6 +6,9 @@ import { V, sheet, closeSheet, setMom, render, soon } from './ui.js';
 import { U, T, addFiles, shrinkCover, putCover } from './upload.js';
 import { coverEl } from './covers.js';
 import { isTimed, stripLrc } from './tags.js';
+import { findLyrics } from './lrclib.js';
+import { voiceParts, place } from './autolrc.js';
+import { tapSheet } from './tapsync.js';
 import { h, on, toast, mb, monthKey, dateText, DAY, $ } from './util.js';
 
 const FREE = 5e9;                          // 미국 지역 창고 무료 5GB
@@ -127,17 +130,39 @@ function songSheet(id) {
   } });
   const setLyr = async (text, undo) => {
     const cur = st.song(id), t = undo ? text : stripLrc(text); if (!t) return toast('붙일 가사가 없어요. 가사를 먼저 복사해 주세요');
-    keep(); await edit(id, { lyr: undo ? cur.lyrOld : { type: 'plain', text: t.slice(0, 20000) }, lyrOld: cur.lyr || null }); toast(undo ? '이전 가사로 돌렸어요' : '가사를 붙였어요'); songSheet(id);
+    keep(); await edit(id, { lyr: undo ? cur.lyrOld : { type: 'plain', text: t.slice(0, 20000), src: 'mom' }, lyrOld: cur.lyr || null }); toast(undo ? '이전 가사로 돌렸어요' : '가사를 붙였어요'); songSheet(id);
   };
+  const saveLyr = async (lyr, msg) => { const cur = st.song(id); await edit(id, { lyr, lyrOld: cur.lyr || null }); toast(msg); songSheet(id); };
+  const find = async () => {
+    keep(); toast('가사 찾는 중…', 9000);
+    if (!navigator.onLine) return toast('인터넷을 연결하고 다시 해 주세요');
+    const f = await findLyrics({ title: title.value.trim() || s.title, artist: artist.value.trim(), dur: s.dur }).catch(() => null);
+    if (!f) return toast('가사를 찾지 못했어요. 제목·가수가 맞는지 확인해 주세요', 4000);
+    if (f.type === 'timed') return saveLyr(f, '인터넷에서 가사를 찾았어요. 틀리면 "이전 가사로"를 눌러 주세요');
+    const tx = await fit(f.text); saveLyr(tx ? { type: 'timed', text: tx, src: 'auto' } : f, tx ? '가사를 찾아 대충 맞췄어요. 톡톡 맞추기로 고칠 수 있어요' : '가사를 찾았어요 (타이밍 없음)');
+  };
+  const fit = async text => {                 // 이 기기에 받아 둔 노래 파일로 목소리 구간을 찾는다
+    const buf = await st.get('audio', id).catch(() => null); if (!buf) { toast('이 기기에 노래 파일이 있어야 맞출 수 있어요'); return ''; }
+    try { const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, a = await new AC(2, 1, 44100).decodeAudioData(buf.slice(0));
+      return place(stripLrc(text), voiceParts(Array.from({ length: Math.min(2, a.numberOfChannels) }, (_, i) => a.getChannelData(i)), a.sampleRate), a.duration); }
+    catch (e) { console.warn(e); toast('노래 파일을 열지 못했어요'); return ''; }
+  };
+  const autoFit = async () => { keep(); toast('가사를 노래에 맞추는 중…', 9000); const tx = await fit(s.lyr.text); if (tx) saveLyr({ type: 'timed', text: tx, src: 'auto' }, '대충 맞췄어요. 톡톡 맞추기로 고칠 수 있어요'); };
+  const tap = () => { keep(); tapSheet(id, s.lyr.text, tx => saveLyr({ type: 'timed', text: tx, src: 'tap' }, '타이밍을 저장했어요')); };
   const paste = async () => { let t = null; try { t = await navigator.clipboard.readText(); } catch {} if (t != null) return setLyr(t); keep(); typeLyr(id, setLyr); };
   const l = s.lyr;
   sheet('노래 고치기', pic, h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:12px' }, h('div', { style: 'width:96px' }, coverEl(s)), h('button', { class: 'pill', onclick: () => pic.click() }, '표지 바꾸기')),
     h('label', {}, '제목', title), h('label', {}, '가수', artist), h('label', {}, '한 줄 소개', note), h('label', { class: 'ck' }, isNew, '🆕 새 노래로 표시하기'),
-    h('div', { class: 'card' }, h('h3', {}, '가사'), h('div', { class: 'hint', style: 'white-space:pre-wrap;max-height:110px;overflow:auto' }, l ? stripLrc(l.text) : '아직 없어요'),
-      h('div', { class: 'two', style: 'margin:0' }, h('button', { class: 'pill', onclick: paste }, '📋 가사 붙이기'), h('button', { class: 'pill', onclick: () => { keep(); typeLyr(id, setLyr); } }, '✏️ 직접 고치기'), s.lyrOld ? h('button', { class: 'pill', onclick: () => setLyr(s.lyrOld.text, true) }, '↩ 이전 가사로') : null)),
+    h('div', { class: 'card' }, h('h3', {}, '가사'), l ? h('div', { class: 'lyrsrc' + (l.src === 'auto' ? ' warn' : '') }, lyrLabel(l)) : null,
+      h('div', { class: 'hint', style: 'white-space:pre-wrap;max-height:110px;overflow:auto' }, l ? stripLrc(l.text) : '아직 없어요'),
+      h('div', { class: 'two', style: 'margin:0' }, h('button', { class: 'pill', onclick: find }, '🔎 가사 찾기'), h('button', { class: 'pill', onclick: paste }, '📋 가사 붙이기'), h('button', { class: 'pill', onclick: () => { keep(); typeLyr(id, setLyr); } }, '✏️ 직접 고치기'),
+        l ? h('button', { class: 'pill', onclick: tap }, '👆 톡톡 타이밍 맞추기') : null, l && l.type === 'plain' ? h('button', { class: 'pill', onclick: autoFit }, '🤏 노래에 대충 맞추기') : null,
+        s.lyrOld ? h('button', { class: 'pill', onclick: () => setLyr(s.lyrOld.text, true) }, '↩ 이전 가사로') : null)),
     h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => { keep(); closeSheet(); toast('저장했어요'); } }, '저장'),
     h('button', { class: 'big w', onclick: () => delSheet(id) }, '🗑️ 휴지통으로 보내기'));
 }
+const SRC = { lrclib: '🌐 인터넷(LRCLIB)에서 찾은 가사', auto: '🤏 대충 맞춘 가사 · 몇 초씩 어긋날 수 있어요', tap: '👆 엄마가 톡톡 맞춘 가사', file: '📄 노래 파일 속 가사', mom: '✏️ 엄마가 넣은 가사' };
+const lyrLabel = l => (SRC[l.src] || '가사') + ' · ' + (l.type === 'timed' ? '노래에 맞춰 바뀌어요' : '타이밍 없음(전체 보기)');
 function typeLyr(id, setLyr) {
   const s = st.song(id), t = h('textarea', { rows: '10', placeholder: '여기를 길게 눌러 가사를 붙여 넣어 주세요' }); t.value = s.lyr ? stripLrc(s.lyr.text) : '';
   sheet('가사', s.lyr && isTimed(s.lyr.text) ? h('div', { class: 'warn' }, '지금은 노래에 맞춰 바뀌는 가사예요. 새로 저장하면 전체 보기 가사로 바뀌어요. (되돌릴 수 있어요)') : null, t, h('button', { class: 'big', style: 'margin-top:10px', onclick: () => setLyr(t.value) }, '가사 저장'));

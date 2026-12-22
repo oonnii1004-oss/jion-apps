@@ -83,7 +83,13 @@ function nowView() {
   N.play = btn('play', '재생', () => pl.toggle(), 'play');
   if (ly) {
     N.lyr = h('div', { class: `lyr ${ly.type} s${st.setting('lyric', 2)}` });
-    if (ly.type === 'timed') { N.rows = parseLrc(ly.text); N.at = -2; } else N.lyr.textContent = stripLrc(ly.text);
+    if (ly.type === 'timed') {                // 모든 줄을 늘어놓고 지금 줄을 가운데로. 줄을 누르면 거기부터 재생
+      N.rows = parseLrc(ly.text); N.at = -2; N.hold = 0; N.need = true; requestAnimationFrame(() => tickNow());
+      N.ps = N.rows.map(([t, x]) => h('p', { onclick: () => { pl.seek(Math.max(0, t - .05)); if (!pl.playing()) pl.toggle(); N.hold = 0; N.at = -2; tickNow(true); } }, x));
+      N.lyr.append(h('div', { class: 'pad' }), ...N.ps, h('div', { class: 'pad' }));
+      const hold = () => { N.hold = Date.now() + 3000; };   // 손으로 넘겨 보는 동안 3초는 따라가지 않는다
+      for (const ev of ['wheel', 'touchmove', 'pointerdown']) N.lyr.addEventListener(ev, hold, { passive: true });
+    } else N.lyr.textContent = stripLrc(ly.text);
   }
   el.append(...[N.which, h('div', { class: 'art' }, coverEl(s)),
     h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!')), N.lyr,
@@ -108,10 +114,17 @@ function tickNow(force) {
   if (!N.el || (force !== true && !N.el.isConnected)) return; const { cur, dur } = pl.time();
   if (!N.drag) { const v = dur ? cur / dur * 1000 : 0; N.seek.value = v; N.seek.style.setProperty('--p', v / 10 + '%'); N.cur.textContent = fmt(cur); }
   N.dur.textContent = fmt(dur);
-  if (N.rows) {                             // 두 줄씩 바꿔 보여 주고 지금 부르는 줄을 칠한다
+  if (N.rows) {                             // 지금 부르는 줄만 진하게, 가운데로 올린다
     let i = -1; while (i + 1 < N.rows.length && N.rows[i + 1][0] <= cur + .15) i++;
-    if (i !== N.at) { N.at = i; const a = Math.max(0, i) & ~1; N.lyr.replaceChildren(...[a, a + 1].map(k => h('p', { class: k === i ? 'on' : '' }, (N.rows[k] || [0, '\u00a0'])[1]))); }
+    const moved = i !== N.at; if (moved) { N.ps.forEach((p, k) => p.className = k === i ? 'on' : k < i ? 'past' : ''); N.at = i; N.lyr.dataset.at = i; }
+    if ((moved || N.back || N.need) && Date.now() > N.hold) N.need = !centre(i, force === true || N.need);
+    N.back = Date.now() <= N.hold;
   }
+}
+function centre(i, now) {
+  const box = N.lyr, p = N.ps[Math.max(0, i)]; if (!box || !p || !box.isConnected || !box.clientHeight) return false;
+  const y = p.offsetTop - (box.clientHeight - p.offsetHeight) / 2;
+  box.scrollTo({ top: Math.max(0, y), behavior: now || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return true;
 }
 function heart(id) { const v = !st.liked(id); st.setLike(id, v); toast(v ? '❤ 좋아요에 넣었어!' : '좋아요에서 뺐어'); }
 
