@@ -2089,12 +2089,104 @@ const regionOf = id => REGIONS.find(r => r.id === id) || REGIONS[0];
 const regionOpen = r => !r.need || g.TEST || (E.CI[r.need] != null && S.cur > E.CI[r.need]);
 const STATION_SPAWN = [20.5, BASE + 2.01, 94.5];
 function travel(dest) {
+  if (TRAVELING) return; TRAVELING = true; rideTok++;
   S.region = dest === 'meadow' ? null : dest; S.rpx = S.rpx || {};
   if (dest === 'meadow') S.px3d = STATION_SPAWN.slice(); else S.rpx[dest] = STATION_SPAWN.slice();
   S.arrive = dest; g.save();
   const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:20;background:#2B2118;color:#fff;display:flex;align-items:center;justify-content:center;font:400 34px Jua,sans-serif;opacity:0;transition:opacity .4s';
-  f.textContent = dest === 'sea' ? '⛴ 부우웅~ 배를 타고 🌊 바다 섬으로!' : `🚂 칙칙폭폭… ${regionOf(dest).icon} ${regionOf(dest).ko}`; if (dest === 'sea') g.speak('All aboard!'); document.body.appendChild(f); requestAnimationFrame(() => f.style.opacity = '1');
+  const seaWay = dest === 'sea' || REGION === 'sea';
+  if (seaWay) {   // ⛴ 바다 여행 장면 → 끝나면 도착 (저장은 위에서 이미 끝났어요)
+    try { g.closeModal(); g.paused = true; seaTrip(dest === 'sea', () => { f.textContent = dest === 'sea' ? '🏝' : regionOf(dest).icon; document.body.appendChild(f); requestAnimationFrame(() => f.style.opacity = 1); setTimeout(() => location.reload(), 500); }, dest); return; }
+    catch (e) { console.warn(e); const o = document.getElementById('tripOv'); if (o) o.remove(); }
+  }
+  f.textContent = `🚂 칙칙폭폭… ${regionOf(dest).icon} ${regionOf(dest).ko}`; document.body.appendChild(f); requestAnimationFrame(() => f.style.opacity = '1');
   setTimeout(() => location.reload(), 700);
+}
+// ⛴ 바다 여행 장면: 항구에서 배 타기 → 바다 위 (지오 한마디 · 깜짝 바다 친구) → 도착 · ◀ 이전 / 다음 ▶ · 저장은 먼저 끝나 있어요
+let TRAVELING = false;
+const TRIP_CH = {
+  'All aboard! Next stop, Sea Island!': [['All aboard!', '모두 타세요!'], ['Next stop,', '다음 정류장은'], ['Sea Island!', '바다 섬!']],
+  'All aboard! Next stop, the train station!': [['All aboard!', '모두 타세요!'], ['Next stop,', '다음 정류장은'], ['the train station!', '기차역!']],
+  'Welcome to Magic Village!': [['Welcome', '어서 와요'], ['to Magic Village!', '마법 마을에!']],
+  'Wow! The sea is so blue!': [['Wow!', '와!'], ['The sea', '바다가'], ['is so blue!', '정말 파래!']],
+  'Bye, Sea Island! See you!': [['Bye, Sea Island!', '안녕, 바다 섬!'], ['See you!', '또 만나!']],
+  'Welcome to Sea Island!': [['Welcome', '어서 와요'], ['to Sea Island!', '바다 섬에!']],
+  'Welcome back to the meadow!': [['Welcome back', '돌아온 걸 환영해요'], ['to the meadow!', '초원에!']],
+  'A dolphin!': [['A dolphin!', '돌고래다!']], 'A whale!': [['A whale!', '고래다!']], 'A seagull!': [['A seagull!', '갈매기다!']] };
+function seaTrip(toSea, done, dest) {
+  const toMagic = dest === 'magic';
+  let fin = false; const finish = () => { if (fin) return; fin = true; try { cancelAnimationFrame(raf); window.removeEventListener('resize', fit); g.closeModal(); g.paused = true; ov.remove(); } catch (e) {} done(); };
+  const ov = document.createElement('div'); ov.id = 'tripOv'; ov.style.cssText = 'position:fixed;inset:0;z-index:40;background:#000;touch-action:none';
+  ov.innerHTML = `<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+    <div id="tpCap" style="position:absolute;left:50%;top:16px;transform:translateX(-50%);max-width:92%;text-align:center"></div>
+    <div id="tpSay" class="box" style="position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:min(620px,92%);display:none;padding:10px 12px;max-height:calc(100% - 110px);overflow:auto;animation:none"></div>
+    <div style="position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:space-between;padding:0 18px"><button class="bk" id="tpPrev">◀ 이전</button><button class="bk g" id="tpNext">다음 ▶</button></div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), c = cv.getContext('2d'); let W = 0, H = 0;
+  const fit = () => { const r = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight; cv.width = W * r; cv.height = H * r; c.setTransform(r, 0, 0, r, 0, 0); };
+  fit(); window.addEventListener('resize', fit);
+  const SC = toSea ? [{ k: 'port', T: 4.5, who: 'sam_', L: 'All aboard! Next stop, Sea Island!' }, { k: 'sail', T: 6, jio: 'Wow! The sea is so blue!' }, { k: 'land', T: 3.5, who: 'sam_', L: 'Welcome to Sea Island!' }]
+    : [{ k: 'port', T: 4.5, who: 'sam_', L: 'All aboard! Next stop, the train station!' }, { k: 'sail', T: 6, jio: 'Bye, Sea Island! See you!' }, { k: 'land', T: 3.5, who: 'cond_', L: toMagic ? 'Welcome to Magic Village!' : 'Welcome back to the meadow!' }];
+  const ANI = g.shuf([['🐬', 'A dolphin!'], ['🐳', 'A whale!'], ['🐦', 'A seagull!']])[0];
+  let entTok = 0, jioDone = false, si = 0, st = 0, ani = null, aniHit = null, raf = 0, last = performance.now(), sayOpen = false;
+  const cap = (L, who) => { const ch = TRIP_CH[L]; $('#tpCap').innerHTML = `<div class="npcB" style="padding-right:96px;background:#FFF8E7"><span class="en" style="font-size:26px">${g.esc(L)}</span><button class="bk npcR" data-tr="1" style="right:48px">🔍</button><button class="bk npcR" data-rp="1">🔊</button></div><div id="tpKo" style="display:none;font:400 18px Jua;color:#fff;text-shadow:0 2px 3px #000;margin-top:4px">${ch ? ch.map(([e, k]) => `${g.esc(e)} <b style="color:#FFE14D">${g.esc(k)}</b>`).join(' · ') : ''}</div>`;
+    ov.querySelector('[data-tr]').onclick = () => { const k = $('#tpKo'); k.style.display = k.style.display === 'none' ? '' : 'none'; };
+    ov.querySelector('[data-rp]').onclick = () => g.speak(L, false, g.preOf(L) || who || ''); };
+  const enter = i => {
+    g.closeModal(); g.paused = true;   // 듣던 마이크·소리를 멈춰요
+    si = Math.max(0, Math.min(SC.length - 1, i)); st = 0; ani = null; aniHit = null; sayOpen = false;
+    const s = SC[si], box_ = $('#tpSay'); box_.style.display = 'none'; box_.innerHTML = ''; $('#tpCap').innerHTML = '';
+    $('#tpPrev').disabled = si === 0; $('#tpNext').textContent = si === SC.length - 1 ? (toSea ? '🏝 도착 ▶' : toMagic ? '✨ 도착 ▶' : '🌾 도착 ▶') : '다음 ▶';
+    const tk = ++entTok; if (s.L) { cap(s.L, s.who); const sp = () => { if (fin || SC[si] !== s || tk !== entTok) return; if (g.isListening()) return setTimeout(sp, 150); g.speak(s.L, false, s.who); }; sp(); }   // 마이크가 꺼진 뒤 말해요
+  };
+  const openJio = s => {   // 🧒 지오 한마디 (여행마다 한 번 · 바다 친구가 지나간 뒤)
+    if (jioDone || fin) return; jioDone = true; sayOpen = true; cap(s.jio); const box_ = $('#tpSay'), my = si; box_.style.display = '';
+    const close = () => { if (si === my) { sayOpen = false; box_.style.display = 'none'; } };
+    g.sayBox(box_, { en: s.jio, ko: '', pron: '', id: 'sea' }, { free: true, nextLabel: '건너뛰기 ▶', skip: close, pass: close });
+  };
+  $('#tpPrev').onclick = () => enter(si - 1);
+  $('#tpNext').onclick = () => { if (si >= SC.length - 1) return finish(); enter(si + 1); };
+  cv.addEventListener('pointerdown', e => { if (aniHit && Math.hypot(e.clientX - aniHit[0], e.clientY - aniHit[1]) < 70) { const L = ANI[1]; if (ani) { ani.hit = 1.6; ani.tapped = 1; } g.speak(L); cap(L); } });
+  const sunset = !toSea;
+  function draw(t, dt) {
+    const s = SC[si], k = Math.min(1, st / s.T);
+    // 하늘 · 해
+    const sk = c.createLinearGradient(0, 0, 0, H * .6); sk.addColorStop(0, sunset ? '#FF9A6B' : '#5EB8FF'); sk.addColorStop(1, sunset ? '#FFD39A' : '#CFEFFF'); c.fillStyle = sk; c.fillRect(0, 0, W, H * .6);
+    c.fillStyle = sunset ? '#FF6B3D' : '#FFE14D'; c.beginPath(); c.arc(W * (sunset ? .25 : .8), H * (sunset ? .48 : .14), Math.min(W, H) * .06, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 4; i++) { const x = ((i * W * .33 - t * 12) % (W * 1.3) + W * 1.3) % (W * 1.3) - W * .15, y = H * (.08 + i * .07); c.beginPath(); c.ellipse(x, y, 60, 18, 0, 0, 7); c.ellipse(x + 40, y + 6, 46, 14, 0, 0, 7); c.fill(); }
+    // 섬 (가는 길: 점점 커져요 · 돌아가는 길: 점점 작아져요)
+    const isl = s.k === 'port' ? (toSea ? .15 : .55) : s.k === 'sail' ? (toSea ? .15 + .55 * k : .55 - .4 * k) : (toSea ? .7 + .5 * k : .15);
+    if (s.k !== 'port' || !toSea) { const ix = W * (toSea ? .72 : .3), iy = H * .6, sz = Math.min(W, H) * .35 * isl;
+      c.fillStyle = '#F2D98C'; c.beginPath(); c.ellipse(ix, iy, sz * 1.3, sz * .28, 0, Math.PI, 0); c.fill(); c.fillStyle = '#5DAA3E'; c.beginPath(); c.ellipse(ix, iy - sz * .08, sz * .9, sz * .3, 0, Math.PI, 0); c.fill();
+      c.fillStyle = '#fff'; c.fillRect(ix + sz * .5, iy - sz * .75, sz * .12, sz * .6); c.fillStyle = '#E5533D'; c.fillRect(ix + sz * .5, iy - sz * .55, sz * .12, sz * .08); c.fillRect(ix + sz * .48, iy - sz * .82, sz * .16, sz * .08);
+      c.fillStyle = '#7A4A22'; c.fillRect(ix - sz * .5, iy - sz * .55, sz * .05, sz * .4); c.fillStyle = '#2FA34A'; c.beginPath(); c.ellipse(ix - sz * .48, iy - sz * .58, sz * .2, sz * .07, 0, 0, 7); c.fill(); }
+    if (!toSea && s.k === 'land') {   // 🌾 돌아오는 길: 초원과 해바라기가 다가와요 (마법 마을이면 보랏빛 언덕)
+      const gx = W * (1.05 - .5 * k); c.fillStyle = toMagic ? '#B9A0E8' : '#6CC04A'; c.beginPath(); c.ellipse(gx + W * .3, H * .6, W * .55, H * .16, 0, Math.PI, 0); c.fill();
+      for (let i = 0; i < 9; i++) { const x = gx - W * .1 + i * W * .07, y = H * .55 - (i % 3) * 8; c.fillStyle = '#3F8F2E'; c.fillRect(x - 2, y, 4, 22); c.fillStyle = toMagic ? '#FF8FD8' : '#FFD21F'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.fillStyle = '#7A4A22'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } }
+    // 바다 · 물결
+    const sea = c.createLinearGradient(0, H * .6, 0, H); sea.addColorStop(0, sunset ? '#3B7DC8' : '#2A9BE0'); sea.addColorStop(1, '#155C9E'); c.fillStyle = sea; c.fillRect(0, H * .6, W, H * .4);
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; for (let r = 0; r < 6; r++) { const y = H * (.64 + r * .06), sp = 30 + r * 25; c.beginPath(); for (let x = -40; x < W + 40; x += 80) { const xx = ((x - t * sp) % (W + 80) + W + 80) % (W + 80) - 40; c.moveTo(xx, y); c.quadraticCurveTo(xx + 18, y - 8, xx + 36, y); } c.stroke(); }
+    // 항구 (출발할 때: 왼쪽으로 멀어져요)
+    if (s.k === 'port') { const px = W * .05 - k * W * .5; c.fillStyle = '#8A5A2B'; c.fillRect(px, H * .55, W * .32, H * .05); for (let i = 0; i < 5; i++) c.fillRect(px + i * W * .07, H * .55, 8, H * .18); c.fillStyle = '#C9302C'; c.fillRect(px + W * .02, H * .42, W * .05, H * .13); c.fillStyle = '#fff'; c.fillRect(px + W * .02, H * .46, W * .05, H * .03); }
+    // 갈매기
+    c.strokeStyle = '#333'; c.lineWidth = 2.5; for (let i = 0; i < 3; i++) { const x = (W * (.2 + i * .25) + Math.sin(t * .5 + i) * 40), y = H * (.22 + i * .05) + Math.sin(t + i) * 10, f = Math.sin(t * 6 + i) * 6; c.beginPath(); c.moveTo(x - 14, y - f); c.quadraticCurveTo(x - 6, y - 8, x, y); c.quadraticCurveTo(x + 6, y - 8, x + 14, y - f); c.stroke(); }
+    // 🐬 깜짝 바다 친구 (바다 위 장면 1초 뒤)
+    if (s.k === 'sail' && (ani || st > 1) && (!ani || ani.t < 3.6)) { if (!ani) ani = { t: 0, hit: 0 }; ani.t += dt; const a = ani.t / 3.2, x = W * (.22 + .5 * a), y = H * .6 - Math.sin(Math.min(1, a) * Math.PI) * H * .26;   // 하늘 쪽으로 높이 (말하기 창에 안 가려요)
+      c.font = `${Math.round(Math.min(W, H) * .1 * (1 + (ani.hit > 0 ? .25 : 0)))}px sans-serif`; c.textAlign = 'center'; c.fillText(ANI[0], x, y); aniHit = [x, y - 20];
+      if (ani.hit <= 0 && !ani.tapped) { c.font = '400 20px Jua'; c.fillStyle = '#fff'; c.strokeStyle = '#111'; c.lineWidth = 4; c.strokeText('👆 눌러 봐요!', x, y + 34); c.fillText('👆 눌러 봐요!', x, y + 34); }
+      if (ani.hit > 0) { ani.hit -= dt; c.font = '400 26px Jua'; c.fillStyle = '#fff'; c.strokeStyle = '#111'; c.lineWidth = 4; c.strokeText(ANI[1], x, y - 60); c.fillText(ANI[1], x, y - 60); }
+    } else aniHit = null;
+    // 배 난간 (앞쪽)
+    c.fillStyle = '#C98A4A'; c.fillRect(0, H * .86, W, H * .14); c.fillStyle = '#7A4A22'; c.fillRect(0, H * .8, W, 10); for (let x = 20; x < W; x += 70) c.fillRect(x, H * .8, 8, H * .06);
+    c.fillStyle = 'rgba(255,255,255,.95)'; c.font = '400 20px Jua'; c.textAlign = 'center'; c.fillText(toSea ? '⛴ → 🌊 바다 섬' : toMagic ? '⛴ → ✨ 마법 마을' : '⛴ → 🌾 초원', W / 2, H * .94);
+  }
+  const loop = now => { if (fin) return; const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+    try { if (!sayOpen) st += dt; draw(t, dt); } catch (e) { console.warn(e); return finish(); }
+    const s = SC[si]; if (s.jio && !jioDone && ani && (ani.t >= 3.6 || (ani.tapped && ani.hit <= 0))) openJio(s);
+    if (st >= s.T && !sayOpen) { if (si >= SC.length - 1) return finish(); enter(si + 1); }
+    raf = requestAnimationFrame(loop); };
+  enter(0); raf = requestAnimationFrame(loop);
+  const safe = n => setTimeout(() => (sayOpen && n < 2 ? safe(n + 1) : finish()), n ? 30000 : 70000); safe(0);   // 🛟 늦어도 70초(말하는 중이면 최대 +60초) 뒤엔 도착
 }
 // ✨ 마법 마을 땅
 function hMagic(x, z) {
@@ -2370,11 +2462,14 @@ function trainRide(dest) {
     .trWin .gr{bottom:0;height:18px;background:repeating-linear-gradient(90deg,#5DAA3E 0 30px,#69B848 30px 60px);animation-duration:1.4s}
     .trWin .pole{bottom:0;height:118px;background-image:linear-gradient(#444,#444);background-size:5px 118px;background-position:0 0;background-repeat:repeat-x;background-size:5px 118px;animation-duration:1.1s;opacity:.35;width:200%;-webkit-mask:linear-gradient(90deg,#000 2.5px,transparent 2.5px) 0 0/240px 100% repeat-x;mask:linear-gradient(90deg,#000 2.5px,transparent 2.5px) 0 0/240px 100% repeat-x}
     .trWin.stop i{animation-play-state:paused}
+    .trWin.sea{background:linear-gradient(#5EB8FF,#CFEFFF 70%)}.trWin.sea .gr{background:repeating-linear-gradient(90deg,#F2D98C 0 30px,#E8CC78 30px 60px)}
+    .trWin .wv{bottom:16px;height:46px;background-image:radial-gradient(ellipse 22px 6px at 20px 5px,#fff 90%,transparent),linear-gradient(#2A9BE0,#1F86C8);background-size:80px 46px,100% 46px;background-repeat:repeat-x;animation-duration:6s}
     .trWin .sign{position:absolute;right:18px;bottom:22px;background:#FFF8E7;border:3px solid #111;border-radius:6px;padding:2px 10px;font:400 18px Jua;display:none}
     .trWin.stop .sign{display:block}
     @keyframes trMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}`; document.head.appendChild(st); }
   const scen = { magic: ['#B9A0E8', '#9C7FD8', '#FF8FD8'], meadow: ['#7CC85A', '#5DAA3E', '#3F8F2E'] }[dest] || ['#7CC85A', '#5DAA3E', '#3F8F2E'];
-  const win = stopLbl => `<div class="trWin ${stopLbl ? 'stop' : ''}" style="--h1:${scen[0]};--h2:${scen[1]};--t:${scen[2]}"><i class="cl"></i><i class="hl"></i><i class="tr"></i><i class="gr"></i><div class="sign">${stopLbl || ''}</div></div>`;
+  const win = stopLbl => { const sea = (dest === 'sea' && i >= 2) || (here === 'sea' && i === 0), sc = sea ? ['#2A9BE0', '#57B8F0', '#2FA34A'] : scen;   // 🌊 바다 쪽 구간은 바닷가 풍경
+    return `<div class="trWin ${stopLbl ? 'stop' : ''} ${sea ? 'sea' : ''}" style="--h1:${sc[0]};--h2:${sc[1]};--t:${sc[2]}"><i class="cl"></i><i class="hl"></i>${sea ? '<i class="wv"></i>' : '<i class="tr"></i>'}<i class="gr"></i><div class="sign">${stopLbl || ''}</div></div>`; };
   const track = () => `<div style="display:flex;justify-content:center;align-items:center;gap:4px;font:400 15px Jua">${['1역', '2역', `${R_.icon} 도착`].map((n, k) => `<span style="padding:2px 8px;border:2px solid #111;border-radius:8px;background:${k < i ? '#6CC04A' : k === i ? '#FFE14D' : '#EEE'}">${n}</span>`).join('<span>━</span>')}</div>`;
   sfx('whistle');
   const ride = () => {   // 달리는 창밖 → 역에 멈춤
@@ -7433,5 +7528,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { svArrive, SV, svTalk, cartNow: () => CART, flyNow: () => FLY, spf: () => SPF, scStart, scEnd, scJio, SCG: () => SCG, getV: (x, y, z) => get(x, y, z), thStart, thBottleTap, thChestTap, nestTap, turtleTap, guestTap, sunnyTalk, resortQuestScan, slideStart, seaTap, samTalk, miaTalk, fishCast, seaS, cartTap, carts, CARTs: () => CART, cartAdd, snackMenu, snackShare, snackOrder2, SNACKS, gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, trickMenu, dragonG: () => dragonG, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { trainRide, travel, svArrive, SV, svTalk, cartNow: () => CART, flyNow: () => FLY, spf: () => SPF, scStart, scEnd, scJio, SCG: () => SCG, getV: (x, y, z) => get(x, y, z), thStart, thBottleTap, thChestTap, nestTap, turtleTap, guestTap, sunnyTalk, resortQuestScan, slideStart, seaTap, samTalk, miaTalk, fishCast, seaS, cartTap, carts, CARTs: () => CART, cartAdd, snackMenu, snackShare, snackOrder2, SNACKS, gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, trickMenu, dragonG: () => dragonG, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
