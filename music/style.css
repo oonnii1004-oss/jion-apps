@@ -187,3 +187,19 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
  .now.m-lyrics .lyr.timed{font-size:19px}.now.m-lyrics .lyr.timed.s1{font-size:16px}.now.m-lyrics .lyr.timed.s3{font-size:24px}
 }
 @media(max-height:700px) and (orientation:portrait){.now.m-cover .wave,.now.m-cover .mini .l2:not(:only-child),.now.m-cover.has .which{display:none}}   /* 작은 화면은 표지를 크게 */
+
+/* 가사 화면: 맨 위 한 줄(작은 표지+제목·가수), 나머지는 모두 가사 */
+.now .lhead{display:none}
+.banner .nx{background:none;color:var(--soft);text-shadow:none;min-width:44px;padding:0;font-size:20px;margin-right:-8px}
+@media not ((min-width:560px) and (orientation:landscape)){
+ .now.m-lyrics{gap:6px}.now.m-lyrics .ti{display:none}
+ .now.m-lyrics .lhead{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:2px 2px 4px}
+ .now .lhead .cover{width:46px;height:46px;border-radius:12px;box-shadow:none}
+ .now .lhead span{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;white-space:nowrap}
+ .now .lhead b{font-weight:400;font-size:20px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+ .now .lhead small{font-size:15px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;flex:0 2 auto;min-width:3em}
+ .now.m-lyrics .lyr.timed .pad{height:22px}   /* 첫 줄이 맨 위에서 시작해 빈자리가 없게. 가운데까지 내려온 뒤부터 줄이 올라간다 */
+ .now.m-lyrics .lyr.timed{line-height:1.4;-webkit-mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+ .now.m-lyrics .lyr.timed p{padding:4px 8px}
+}
+@media(max-height:700px) and (orientation:portrait){.now.m-lyrics .ctl button{width:64px;height:64px}.now.m-lyrics .ctl .play{width:72px;height:72px}.now.m-lyrics .lhead .cover{width:38px;height:38px}}

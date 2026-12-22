@@ -55,7 +55,7 @@ function drawSave() {
   const e = $('#save'); if (!e) return; const n = missing().length, all = st.songs().length;
   e.textContent = !all ? '' : !n ? '전체 곡 저장 완료 ✓' : S.busy ? `${S.left || n}곡 받는 중` : `${n}곡은 와이파이에서 받을게`;
 }
-function goTab(k) { V.tab = k; V.relink = false; if (V.mom) setMom(null); else render(); $('#view').scrollTop = 0; }
+function goTab(k) { if (k !== 'now') freshAt = 0; V.tab = k; V.relink = false; if (V.mom) setMom(null); else render(); $('#view').scrollTop = 0; }
 function drawTabs() {
   const t = (k, l) => h('button', { class: !V.mom && V.tab === k ? 'on' : '', onclick: () => goTab(k) }, l);
   $('#tabs').replaceChildren(t('now', '🎧 지금 재생'), t('list', '🎵 노래 목록'));
@@ -80,6 +80,7 @@ let NM = (() => { try { return localStorage.getItem('jm-now') === 'lyrics' ? 'ly
 const wide = () => matchMedia('(min-width:560px) and (orientation:landscape)').matches;   // 가로 화면은 표지와 가사를 나란히 (바꾸지 않음)
 function nowMode(m) {
   NM = m; try { localStorage.setItem('jm-now', m); } catch {}
+  if (m === 'lyrics') { freshAt = 0; document.querySelectorAll('#view .fit>.banner.newsong').forEach(e => e.remove()); }   // 가사 화면은 가사만
   if (!N.el) return; N.el.classList.toggle('m-lyrics', m === 'lyrics'); N.el.classList.toggle('m-cover', m !== 'lyrics');
   N.at = -2; N.need = true; requestAnimationFrame(() => { tickNow(true); fx.kick(); });
 }
@@ -113,8 +114,9 @@ function nowView() {
   fx.attach({ id: s && s.id, bars: N.wave, dog: s && !s.cover ? art.querySelector('svg') : null });   // 표지 없는 곡은 강아지가 박자에 맞춰 까딱
   const tapArt = () => { if (wide()) return; if (ly) nowMode('lyrics'); else toast('아직 가사가 없어요', 1300); };
   art.setAttribute('role', 'button'); art.setAttribute('aria-label', ly ? '가사 보기' : '표지'); art.addEventListener('click', tapArt);
-  el.append(...[N.which, h('div', { class: 'art' }, art), N.wave,
-    h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!'), s?.note && h('div', { class: 'memo' }, '💬 ' + s.note)), N.mini, N.lyr,   // 엄마 한 줄 소개는 전체를
+  const head = ly && h('button', { class: 'lhead', 'aria-label': '표지 크게 보기', onclick: () => nowMode('cover') }, coverEl(s), h('span', {}, h('b', {}, s.title), s.artist ? h('small', {}, s.artist) : null));   // 가사 화면 맨 위 한 줄
+  el.append(...[head, N.which, h('div', { class: 'art' }, art), N.wave,
+    h('div', { class: 'ti', style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!'), s?.note && h('div', { class: 'memo' }, '💬 ' + s.note)), N.mini, N.lyr,   // 엄마 한 줄 소개는 전체를
     h('div', { class: 'bar' }, N.cur, N.seek, N.dur),
     h('div', { class: 'ctl' }, btn('prev', '이전 노래', () => pl.prev()), N.play, btn('next', '다음 노래', () => pl.next())), N.opt].filter(Boolean));
   tickNow(true); drawCtl();
@@ -224,14 +226,19 @@ function songRow(s, { rank, n }) {
 }
 
 /* ---------- 알림 (기기마다 한 번) ---------- */
-function notices() {
+let freshAt = 0;   // 지금 재생 화면에 처음 보여 준 안내 (다른 탭에 다녀오면 노래 목록에서만)
+function notices(now) {
   const seen = st.local.seenReq || {}, out = [];
   const dn = Object.entries(st.db.requests).filter(([id, r]) => r.st === 'done' && !seen[id] && st.now() - (r.stAt || 0) < 30 * DAY);
   if (dn.length) out.push(h('div', { class: 'banner' }, h('span', {}, '🎉 신청한 노래가 들어왔어요!', h('small', { style: 'display:block' }, dn.map(([, r]) => r.title).join(', '))),
     h('button', { onclick: async () => { await st.saveLocal({ seenReq: { ...seen, ...Object.fromEntries(dn.map(([id]) => [id, 1])) } }); render(); } }, '좋아!')));
   const at = st.local.newSeen || 0, nw = st.songs().filter(s => st.isBadgeNew(s) && (s.newAt || s.added) > at);
-  if (nw.length) out.push(h('div', { class: 'banner' }, h('span', {}, `🆕 새 노래가 ${nw.length}곡 왔어!`),
-    h('button', { onclick: async () => { await st.saveLocal({ newSeen: Math.max(...nw.map(s => s.newAt || s.added)) }); V.tab = 'list'; V.list = 'new'; render(); } }, '보러 가기')));
+  const top = nw.length ? Math.max(...nw.map(s => s.newAt || s.added)) : 0, shown = st.local.newShown || 0;
+  if (now && top > shown && NM !== 'lyrics') freshAt = top;
+  if (top > shown && !(now && NM === 'lyrics')) st.saveLocal({ newShown: top });   // 한 번 봤음
+  if (nw.length && (!now || (freshAt === top && NM !== 'lyrics'))) out.push(h('div', { class: 'banner newsong' }, h('span', {}, `🆕 새 노래가 ${nw.length}곡 왔어!`),
+    h('button', { onclick: async () => { await st.saveLocal({ newSeen: Math.max(...nw.map(s => s.newAt || s.added)) }); V.tab = 'list'; V.list = 'new'; render(); } }, '보러 가기'),
+    h('button', { class: 'nx', 'aria-label': '안내 닫기', onclick: async () => { await st.saveLocal({ newSeen: top }); render(); } }, '✕')));
   return out;
 }
 
@@ -258,7 +265,7 @@ let cErr = '', cMail = '';
 function connect() {
   if (!cloud.configured()) return h('div', { class: 'empty' }, coverEl(null), '아직 준비 중이에요. 곧 만나요!');
   const e = h('input', { type: 'email', autocomplete: 'username', required: true, value: cMail }), p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), b = h('button', { class: 'big' }, '연결하기'), er = h('div', { class: 'hint', role: 'alert' }, cErr);
-  return h('form', { class: 'card conn', style: 'max-width:440px;margin:20px auto', onsubmit: async ev => {
+  return h('form', { class: 'card conn', 'data-later': st.local.synced ? '1' : null, style: 'max-width:440px;margin:20px auto', onsubmit: async ev => {
     ev.preventDefault(); b.disabled = true; cMail = e.value.trim(); cErr = ''; er.textContent = '연결하는 중…';
     try {
       await cloud.signIn(e.value.trim(), p.value);
@@ -270,8 +277,10 @@ function connect() {
 
 /* ---------- 그리기 ---------- */
 export function render() {
-  drawTabs(); const v = $('#view'), top = v.scrollTop; N = {};
-  v.replaceChildren(V.mom ? momView() : !ready() ? connect() : V.tab === 'now' ? h('div', { class: 'fit' }, notices(), nowView()) : listView());
+  drawTabs(); const v = $('#view'), top = v.scrollTop, form = !V.mom && !ready() && $('#view .conn');
+  if (form && !!form.dataset.later === !!st.local.synced) { drawMini(); drawSave(); return; }   // 연결 화면이 이미 떠 있으면 그대로 둔다 (쓰던 글이 지워지지 않게)
+  N = {};
+  v.replaceChildren(V.mom ? momView() : !ready() ? connect() : V.tab === 'now' ? h('div', { class: 'fit' }, notices(true), nowView()) : listView());
   v.scrollTop = top; drawMini(); drawSave();
   fx.setTint(!V.mom && ready() && V.tab === 'now' ? st.song(P.id) : null);   // 재생 화면만 표지 색으로 물든다
   lastFx = fx.fxOn();
