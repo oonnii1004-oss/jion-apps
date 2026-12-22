@@ -181,6 +181,7 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
 .now .lyr.timed{line-height:1.4;-webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 16px),transparent)}
 .now .lyr.timed p{padding:4px 8px}
 @media(max-height:700px){.now .wave{display:none}}
-/* 가사 없는 곡: 가사 칸 없이 표지를 크게 */
-.now:not(.has) .wave{margin:-2px auto}
-@media not ((min-width:560px) and (orientation:landscape)){.now:not(.has) .art .cover{width:min(94cqw,100cqh,520px)}}
+/* 가사 없는 곡, 표지를 눌러 가사를 숨긴 곡: 가사 칸 없이 표지를 크게 */
+.now.has .art .cover{cursor:pointer}.now.nolyr .lyr{display:none}
+.now:is(:not(.has),.nolyr) .wave{margin:-2px auto}
+@media not ((min-width:560px) and (orientation:landscape)){.now:is(:not(.has),.nolyr) .art .cover{width:min(94cqw,100cqh,520px)}}

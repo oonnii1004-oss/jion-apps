@@ -75,8 +75,9 @@ export function drawMini() {
 let N = {};
 const which = () => label(P.list) + ' 재생 중';
 const sig = s => s ? JSON.stringify([s.id, s.title, s.artist, s.note, s.cover, s.lyr, st.setting('lyric', 2)]) : '';
+let noLyr = false;   // 표지를 눌러 가사를 숨겼는지. 앱을 새로 열면 다시 가사가 보인다
 function nowView() {
-  const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') });
+  const s = st.song(P.id), ly = s && s.lyr && s.lyr.text ? s.lyr : null, el = h('div', { class: 'now' + (ly ? ' has' : '') + (ly && noLyr ? ' nolyr' : '') });
   N = { id: P.id, el, sig: sig(s) };
   N.which = h('div', { class: 'which' });
   N.seek = h('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': '노래 위치',
@@ -99,6 +100,10 @@ function nowView() {
   }                                         // 가사 없는 곡은 가사 칸 없이 표지를 크게
   const art = coverEl(s); N.wave = s && fx.fxOn() ? h('div', { class: 'wave', 'aria-hidden': 'true' }, ...Array.from({ length: fx.BARS }, () => h('i'))) : null;
   fx.attach({ id: s && s.id, bars: N.wave, dog: s && !s.cover ? art.querySelector('svg') : null });   // 표지 없는 곡은 강아지가 박자에 맞춰 까딱
+  if (ly) {                                 // 표지를 누르면 가사 숨기고 큰 표지 ↔ 작은 표지 + 가사
+    const name = () => art.setAttribute('aria-label', noLyr ? '가사 보이기' : '가사 숨기기'); art.setAttribute('role', 'button'); name();
+    art.addEventListener('click', () => { noLyr = !noLyr; name(); el.classList.toggle('nolyr', noLyr); N.at = -2; N.need = true; N.hold = 0; requestAnimationFrame(() => tickNow(true)); });
+  }
   el.append(...[N.which, h('div', { class: 'art' }, art), N.wave,
     h('div', { style: 'max-width:100%' }, h('h1', {}, s ? s.title : '노래가 아직 없어'), h('div', { class: 'by' }, s ? s.artist || '' : '새 노래가 오면 알려 줄게!'), s?.note && h('div', { class: 'memo' }, '💬 ' + s.note)), N.lyr,   // 엄마 한 줄 소개는 전체를
     h('div', { class: 'bar' }, N.cur, N.seek, N.dur),
