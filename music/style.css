@@ -158,7 +158,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 /* 재생 화면 효과: 표지 색 파스텔 배경, 소리 물결 막대, 강아지 까딱 */
 body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--tint,transparent);opacity:0;transition:opacity .6s,background-color .6s;pointer-events:none;-webkit-mask-image:linear-gradient(#000 30%,transparent 95%);mask-image:linear-gradient(#000 30%,transparent 95%)}
 body.tinted{background:transparent}body.tinted::before{opacity:1}
-.now .wave{flex:none;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;margin:-2px auto;width:max-content}
+.now .wave{flex:none;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;margin:-4px auto;width:max-content}
 .now .wave i{display:block;flex:none;width:6px;height:6px;border-radius:3px;background:linear-gradient(to top,var(--a),var(--b))}
 .now .art .cover.dog svg{transform-origin:50% 82%}
 .now .wave[hidden]{display:none}
@@ -174,32 +174,13 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
 .cvpick small{opacity:.7}
 .row2{display:flex;gap:8px;margin-top:4px}.row2 input{flex:1;min-width:0}
 
-/* 재생 화면: 큰 표지 ↔ 가사 전체 (세로 화면) */
-.now .mini{display:none;flex:none;flex-direction:column;gap:2px;max-width:100%;padding:2px 10px;background:none;border:0;color:var(--soft);font:inherit;font-size:15px;line-height:1.35;cursor:pointer}
-.now .mini span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.now .mini .l1{color:var(--ink);font-weight:600}.now .mini .l2{opacity:.7;font-size:14px}
-.now .art .cover{cursor:pointer}
-@media not ((min-width:560px) and (orientation:landscape)){
- .now.m-cover .lyr{display:none}.now.m-cover.has .mini{display:flex}
- .now.m-cover .art .cover{width:min(94cqw,100cqh,520px)}
- .now.m-lyrics .art,.now.m-lyrics .wave,.now.m-lyrics .memo,.now.m-lyrics .which{display:none}
- .now.m-lyrics h1{font-size:clamp(19px,4.6vw,24px)}.now.m-lyrics .by{font-size:15px}
- .now.m-lyrics .lyr.timed,.now.m-lyrics .lyr.plain{flex:1 1 0;min-height:0}
- .now.m-lyrics .lyr.timed{font-size:19px}.now.m-lyrics .lyr.timed.s1{font-size:16px}.now.m-lyrics .lyr.timed.s3{font-size:24px}
-}
-@media(max-height:700px) and (orientation:portrait){.now.m-cover .wave,.now.m-cover .mini .l2:not(:only-child),.now.m-cover.has .which{display:none}}   /* 작은 화면은 표지를 크게 */
-
-/* 가사 화면: 맨 위 한 줄(작은 표지+제목·가수), 나머지는 모두 가사 */
-.now .lhead{display:none}
 .banner .nx{background:none;color:var(--soft);text-shadow:none;min-width:44px;padding:0;font-size:20px;margin-right:-8px}
-@media not ((min-width:560px) and (orientation:landscape)){
- .now.m-lyrics{gap:6px}.now.m-lyrics .ti{display:none}
- .now.m-lyrics .lhead{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:2px 2px 4px}
- .now .lhead .cover{width:46px;height:46px;border-radius:12px;box-shadow:none}
- .now .lhead span{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;white-space:nowrap}
- .now .lhead b{font-weight:400;font-size:20px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
- .now .lhead small{font-size:15px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;flex:0 2 auto;min-width:3em}
- .now.m-lyrics .lyr.timed .pad{height:22px}   /* 첫 줄이 맨 위에서 시작해 빈자리가 없게. 가운데까지 내려온 뒤부터 줄이 올라간다 */
- .now.m-lyrics .lyr.timed{line-height:1.4;-webkit-mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 26px),transparent)}
- .now.m-lyrics .lyr.timed p{padding:4px 8px}
-}
-@media(max-height:700px) and (orientation:portrait){.now.m-lyrics .ctl button{width:64px;height:64px}.now.m-lyrics .ctl .play{width:72px;height:72px}.now.m-lyrics .lhead .cover{width:38px;height:38px}}
+
+/* 재생 화면 한 장: 작은 표지 → 물결 → 제목·가수 → 가사. 제목 바로 아래부터 재생 막대 위까지 모두 가사 */
+.now .lyr.timed .pad{height:6px}   /* 첫 줄은 맨 위에서 시작하고, 가운데까지 내려온 뒤부터 줄이 올라간다 */
+.now .lyr.timed{line-height:1.4;-webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 16px),transparent)}
+.now .lyr.timed p{padding:4px 8px}
+@media(max-height:700px){.now .wave{display:none}}
+/* 가사 없는 곡: 가사 칸 없이 표지를 크게 */
+.now:not(.has) .wave{margin:-2px auto}
+@media not ((min-width:560px) and (orientation:landscape)){.now:not(.has) .art .cover{width:min(94cqw,100cqh,520px)}}
