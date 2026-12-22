@@ -195,26 +195,37 @@
   const CONTR = { "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not', "weren't": 'were not', "haven't": 'have not', "hasn't": 'has not', "hadn't": 'had not', "won't": 'will not', "wouldn't": 'would not', "can't": 'can not', cannot: 'can not', "couldn't": 'could not', "shouldn't": 'should not', "i'm": 'i am', "it's": 'it is', "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is', "she's": 'she is', gonna: 'going to', "mustn't": 'must not' };
   Object.keys(CONTR).forEach(k => { if (k.includes("'")) CONTR[k.replace("'", '')] = CONTR[k]; });
   delete CONTR.its; delete CONTR.wont; CONTR.wont = 'will not';
-  const norm = s => s.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean).map(w => CONTR[w] || w).join(' ').split(' ').filter(Boolean);
+  const NUMW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  const norm = s => s.toLowerCase().replace(/[’`]/g, "'").replace(/\b(\d{1,2})\b/g, (m, n) => ' ' + (NUMW[+n] || n) + ' ').replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean).map(w => CONTR[w] || w).join(' ').split(' ').filter(Boolean);
+  // 🗣 말하기 너그럽게: 이름은 인식기가 못 적으니 아무 말이나 OK(문장에 다른 단어가 있을 때만) · 아이 발음 자음(r/l · f/p · v/b · th/t · z/s)만 같게 봐요
+  //    모음·어미는 그대로 비교해요 → sing/sang · play/played 같은 시제는 정확히 말해야 통과
+  const NAMES = new Set(['jio', 'mia', 'sparky', 'ruby', 'tutu', 'coco', 'luna', 'leo', 'sophie', 'jenny', 'bella', 'sam', 'oliver', 'emma', 'rungji']);
+  const addNames = l => (l || []).forEach(n => n && NAMES.add(String(n).toLowerCase()));
+  const snd = w => w.replace(/ph/g, 'f').replace(/th/g, 't').replace(/ck|q|c(?=[aou])/g, 'k').replace(/r/g, 'l').replace(/f/g, 'p').replace(/v/g, 'b').replace(/z/g, 's').replace(/(.)\1+/g, '$1');
+  let WILD = true;
+  function eqW(h, t) {   // h 들린 단어 · t 원래 단어
+    if (h === t) return true; if (WILD && NAMES.has(t)) return true;
+    return t.length >= 3 && snd(h) === snd(t);
+  }
   function score(said, target) {
-    const a = norm(said), b = norm(target);
+    const a = norm(said), b = norm(target); WILD = b.some(w => !NAMES.has(w));
     const m = a.length, n = b.length; if (!n) return 0;
     const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
     for (let j = 1; j <= n; j++) d[0][j] = j;
-    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (eqW(a[i - 1], b[j - 1]) ? 0 : 1));
     return 1 - d[m][n] / Math.max(m, n);
   }
 
   // 엄격 채점: 단어가 모두 같아야 통과. 틀린 단어 위치도 알려줌
   function strict(said, target) {
-    const a = norm(said), b = norm(target);
-    const ok = a.length === b.length && a.every((w, i) => w === b[i]);
+    const a = norm(said), b = norm(target); WILD = b.some(w => !NAMES.has(w));
+    const ok = a.length === b.length && a.every((w, i) => eqW(w, b[i]));
     // 목표 문장 단어 중 들린 말에 순서대로 맞은 것 표시 (LCS)
     const m = a.length, n = b.length, L = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
-    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = eqW(a[i], b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
     const hit = Array(n).fill(false); let i = 0, j = 0;
-    while (i < m && j < n) { if (a[i] === b[j]) { hit[j] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    while (i < m && j < n) { if (eqW(a[i], b[j])) { hit[j] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
     return { ok, hit, words: b };
   }
-  window.ENG = { strict, norm, VERBS, VBY, make, byId, isOpen, verbsOpen, sentencesOf, passiveT, questionT, score, CI, SUBJ };
+  window.ENG = { eqW, addNames, strict, norm, VERBS, VBY, make, byId, isOpen, verbsOpen, sentencesOf, passiveT, questionT, score, CI, SUBJ };
 })();

@@ -252,14 +252,16 @@ let LISTENING = false;
 const audioBusy = () => { try { if (AUD && !AUD.paused && !AUD.ended) return true; if (window.speechSynthesis && speechSynthesis.speaking) return true; } catch (e) {} return false; };
 // 🔊 짧은 단어·감탄사: 다른 소리·대화창·지오가 말하는 중이면 조용히 건너뛰어요 (겹침 방지)
 function wordSay(t) { if (LISTENING || api.paused || audioBusy()) return; speak(t); }
-const stopAudio = () => { try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
-let SPK_T = 0;
+const stopAudio = () => { try { if (SPK_CUR && SPK_CUR.fin) SPK_CUR.fin(); } catch (e) {} try { if (AUD) { AUD.onended = AUD.onerror = null; AUD.pause(); } } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
+let SPK_T = 0, SPK_CUR = null; const SPK_PRE = {};   // 지금 나오는 말 (다른 사람 말이 끝나야 지오 차례)
 function speak(text, slow, pre) {
-  SPK_T = performance.now();
+  SPK_T = performance.now(); if (!LISTENING) SPK_PRE[text] = pre || '';
   const rate = (S.rate || 1) * (slow ? 0.72 : 1);
   if (LISTENING) return Promise.resolve();   // 지오가 말하는 중엔 소리 없음
-  return new Promise(res => {
-    stopAudio();
+  stopAudio(); const cur = { text, t: performance.now(), done: false }; let fin0;
+  cur.p = new Promise(res0 => { fin0 = () => { if (!cur.done) { cur.done = true; res0(); } }; }); cur.fin = fin0; SPK_CUR = cur;
+  return new Promise(res1 => {
+    const res = () => { fin0(); res1(); };
     const a = new Audio((window.AUDIO_BASE || 'audio/') + (pre || '') + slug(text) + '.mp3'); AUD = a; a.playbackRate = rate; try { a.preservesPitch = true; } catch (e) {}
     let d = false; const f = () => { if (!d) { d = true; res(); } };
     a.onended = f; const fb = e => { if (d) return; d = true; if (AUD !== a || (e && e.name === 'AbortError')) return res(); ttsFallback(text, 0.85 * rate).then(res); };   // 다음 소리에 밀려 멈춘 건 기계음으로 다시 말하지 않아요 (겹침 방지)
@@ -286,7 +288,7 @@ const words = s => s.replace(/[.?!]/g, '').split(' ');
 const EXP = { "don't": ['do', 'not'], "doesn't": ['does', 'not'], "didn't": ['did', 'not'], "isn't": ['is', 'not'], "aren't": ['are', 'not'], "wasn't": ['was', 'not'], "weren't": ['were', 'not'], "won't": ['will', 'not'], "can't": ['can', 'not'], "haven't": ['have', 'not'], "hasn't": ['has', 'not'], "hadn't": ['had', 'not'], "wouldn't": ['would', 'not'], "couldn't": ['could', 'not'], "shouldn't": ['should', 'not'] };
 function diffWords(said, target) {
   const pool = said.toLowerCase().replace(/[’]/g, "'").replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean).flatMap(w => EXP[w] || [w]);
-  return words(target).map(w => (EXP[w.toLowerCase()] || [w.toLowerCase()]).every(p => { const i = pool.indexOf(p); if (i >= 0) { pool.splice(i, 1); return true; } return false; }));
+  return words(target).map(w => (EXP[w.toLowerCase()] || [w.toLowerCase().replace(/[^a-z']/g, '')]).every(p => { const i = pool.findIndex(h => E.eqW ? E.eqW(h, p) : h === p); if (i >= 0) { pool.splice(i, 1); return true; } return false; }));
 }
 
 // ───────── 화면 도구 ─────────
@@ -301,12 +303,14 @@ const formLabel = x => `${x.voice === 'a' ? '' : '수동 '}${{ s: '평서문', q
 
 // ───────── 말하기 (원어민과 몇 % 같은지, 기준 이상이면 통과 · 언제든 넘기기 가능) ─────────
 function sayBox(host, x, o) {
-  const my = STOP; let tries = 0, busy = false;
+  const my = STOP; let tries = 0, busy = false, passed = false, lastPct = 0; host.classList.remove('waitTurn');
+  const waitP = o.auto !== false && SPK_CUR && !SPK_CUR.done && SPK_CUR.text !== x.en && performance.now() - SPK_CUR.t < 15000 ? SPK_CUR.p : null;   // 👂 상대가 먼저 말하고 → 지오 차례
+  const need = () => Math.max(60, S.pass - Math.max(0, tries - 1) * 5);   // 두 번 넘게 막히면 기준을 조금씩 낮춰요
   host.innerHTML = `${x.ko ? `<div class="ko">${esc(x.ko)}</div>` : ''}
     <div class="en">${words(x.en).map((w, i) => `<span>${esc(w)}</span>`).join(' ')}${/\?$/.test(x.en) ? '?' : '.'}</div>
     ${S.showPron ? `<div class="pr">${esc(x.pron)}</div>` : ''}
     <div class="row"><button class="bk" data-a="hear">🔊 듣기</button><button class="bk" data-a="slow">🐢 천천히</button><button class="bk r mic" data-a="mic">🎤 말하기</button>${SRc ? '' : '<button class="bk g" data-a="self">✋ 말했어요</button>'}</div>
-    <div class="meter" style="display:none"><i></i><b></b></div><div class="res"></div>
+    <div class="meter" style="display:none"><i></i><b></b></div><div class="res"></div><div class="help2 row" style="display:none"></div>
     <div class="nav">${o.prev ? '<button class="bk" data-a="prev">◀ 이전</button>' : '<span></span>'}<button class="bk" data-a="next">${o.nextLabel || '다음 ▶'}</button></div>`;
   const q = s => host.querySelector(s), A = a => host.querySelector(`[data-a="${a}"]`), spans = () => [...host.querySelectorAll('.en span')], res = q('.res');
   A('hear').onclick = () => speak(x.en);
@@ -323,17 +327,50 @@ function sayBox(host, x, o) {
     if (r.err === 'not-allowed' || r.err === 'service-not-allowed') { res.textContent = '마이크 허용이 필요해요 (주소창 왼쪽 → 마이크 허용)'; res.className = 'res no'; return; }
     const pct = Math.round((r.best || 0) * 100), m = q('.meter'); m.style.display = '';
     m.querySelector('i').style.cssText = `width:${pct}%;background:${pct >= S.pass ? '#6CC04A' : pct >= 70 ? '#F2C230' : '#E5533D'}`; m.querySelector('b').textContent = `원어민과 ${pct}% 똑같아요`;
-    if (pct >= S.pass) return pass(pct);
+    lastPct = Math.max(lastPct, pct);
+    if (pct >= need()) return pass(pct);
     tries++; res.className = 'res no';
-    if (!r.heard) { res.textContent = '잘 안 들렸어요. 조금 더 크게!'; return; }
-    const ok = diffWords(r.heard, x.en); spans().forEach((s, i) => { if (!ok[i]) s.classList.add('bad'); });
-    if (tries === 1) { res.textContent = `빨간 단어를 잘 들어 봐요! ${S.pass}% 넘으면 통과`; await speak(x.en); }
-    else { res.textContent = '한 단어씩 천천히 들어 봐요'; await slowRead(); }
+    if (!r.heard) { res.textContent = '잘 안 들렸어요. 조금 더 크게!'; showHelp([]); return; }
+    const ok = diffWords(r.heard, x.en), bad = []; spans().forEach((s, i) => { if (!ok[i]) { s.classList.add('bad'); bad.push(words(x.en)[i]); } });
+    logHard(bad); showHelp(bad);
+    if (tries === 1) { res.textContent = `빨간 단어를 잘 들어 봐요! ${need()}% 넘으면 통과`; await speak(x.en); }
+    else { res.textContent = `한 단어씩 천천히 들어 봐요 · ${need()}% 넘으면 통과`; await slowRead(); }
   }
   A('mic').onclick = doListen;
-  function pass(pct) { if (STOP !== my) return; const kind = earn(x.id, pct, o.free); res.className = 'res ok'; res.textContent = pct >= 98 ? '🌟 완벽해요! 보너스 블록!' : kind === 'fix' ? '🔧 녹슨 블록 수리!' : '✔ 통과!'; setTimeout(() => { if (STOP === my) o.pass(pct); }, 900); }
-  if (o.auto !== false) speak(x.en).then(() => { if (STOP === my && SRc) doListen(); });
+  function showHelp(bad) {   // 🎯 막힌 단어만 따로 연습 (두 번째부터) · ✋ 네 번 넘게 막히면 넘어가는 길
+    const hb = q('.help2'); if (!hb || STOP !== my) return; const bw = [...new Set(bad.map(w => w.replace(/[^A-Za-z']/g, '')).filter(Boolean))].slice(0, 3);
+    hb.innerHTML = (tries >= 2 && bw.length ? `<button class="bk y" data-a="drill">🎯 빨간 단어만 연습</button>` : '') + (tries >= 4 ? `<button class="bk g" data-a="self2">✋ 말했어요</button>` : '');
+    hb.style.display = hb.innerHTML ? '' : 'none';
+    if (A('drill')) A('drill').onclick = () => drill(bw);
+    if (A('self2')) A('self2').onclick = () => pass(Math.max(50, lastPct));
+  }
+  async function drill(list) {   // 단어 하나씩: 듣고 → 말하기 · 다 맞히면 문장 통과
+    if (busy || STOP !== my) return; const hb = q('.help2'); busy = true; try {
+    for (let k = 0; k < list.length; k++) {
+      const w = list[k]; let got = false;
+      for (let t = 0; t < 3 && !got; t++) {
+        if (STOP !== my) return; hb.innerHTML = `<div class="en" style="font-size:30px;width:100%">🎯 ${esc(w)} <span class="note">(${k + 1}/${list.length})</span></div>`;
+        res.className = 'res'; res.textContent = t ? '한 번 더! 천천히 또박또박' : '잘 듣고 따라 해요';
+        await speak(w, t > 0); if (STOP !== my) return; const r = await listen(w); if (STOP !== my) return;
+        got = (r.best || 0) >= .99; if (!got && r.heard) res.textContent = `"${r.heard}"(으)로 들렸어요`; if (!got) await sleep(700);
+      }
+      markHard(w, got); if (!got) { res.className = 'res no'; res.textContent = '괜찮아요! 이 단어는 엄마랑 같이 연습해요'; await sleep(1200); }
+    }
+    } finally { busy = false; }
+    if (STOP !== my) return; hb.innerHTML = ''; hb.style.display = 'none'; pass(Math.max(need(), lastPct));
+  }
+  function pass(pct) { if (STOP !== my || passed) return; passed = true; const kind = earn(x.id, pct, o.free); res.className = 'res ok'; res.textContent = pct >= 98 ? '🌟 완벽해요! 보너스 블록!' : kind === 'fix' ? '🔧 녹슨 블록 수리!' : '✔ 통과!'; setTimeout(() => { if (STOP === my) o.pass(pct); }, 900); }
+  if (o.auto !== false) {
+    if (waitP) {   // 👂 친구가 먼저 말해요 → 다 끝나면 지오 차례
+      host.classList.add('waitTurn'); res.className = 'res'; res.textContent = '👂 먼저 잘 들어 봐요…'; document.querySelectorAll('#box .dlgOff, #box .dlgOn, #box .npcB').forEach(e => e.classList.add('talking'));
+      Promise.race([waitP, sleep(10000)]).then(() => sleep(350)).then(() => { host.classList.remove('waitTurn'); if (STOP !== my) return; document.querySelectorAll('#box .talking').forEach(e => e.classList.remove('talking')); res.textContent = '🧒 이제 지오 차례!';
+        speak(x.en).then(() => { if (STOP === my && SRc) doListen(); }); });
+    } else speak(x.en).then(() => { if (STOP === my && SRc) doListen(); });
+  }
 }
+// 📝 자꾸 막히는 단어 (엄마 리모컨에서만 보여요)
+function logHard(list) { try { const H = S.hardW = S.hardW || {}; list.forEach(w0 => { const w = w0.toLowerCase().replace(/[^a-z']/g, ''); if (!w || w.length < 2) return; const h = H[w] = H[w] || { n: 0, ok: 0 }; h.n++; h.d = dkey(); }); const ks = Object.keys(H); if (ks.length > 80) ks.sort((a, b) => (H[a].d < H[b].d ? -1 : 1)).slice(0, ks.length - 80).forEach(k => delete H[k]); save(); } catch (e) {} }
+function markHard(w0, ok) { try { const w = w0.toLowerCase().replace(/[^a-z']/g, ''), h = (S.hardW || {})[w]; if (h && ok) { h.ok++; save(); } } catch (e) {} }
 
 // ───────── 블록 조립 (주어 파랑 · 도우미 노랑 · 동사 초록) ─────────
 const HELP = new Set(['am', 'is', 'are', 'was', 'were', 'do', 'does', 'did', "don't", "doesn't", "didn't", 'have', 'has', 'had', "haven't", "hasn't", "hadn't", 'will', "won't", 'would', "wouldn't", 'may', 'might', 'can', "can't", 'could', "couldn't", 'must', 'should', "shouldn't", 'not', 'be', 'been', 'being', "isn't", "aren't", "wasn't", "weren't"]);
@@ -632,7 +669,7 @@ function gameLimit() {
   return base + (d.bonusOpen ? jarMin() : 0) + (d.ext || 0);
 }
 
-const api = { vacRM, wordSay, audioBusy, isListening: () => LISTENING, TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
+const api = { preOf: t => SPK_PRE[t], vacRM, wordSay, audioBusy, isListening: () => LISTENING, TENSES17, TEST, testify, resetAllTest, jarMin, bonusMax, bonusMin, inVac, dayKind, addDays, parent, R, RULES, FOOD, gameLimit, skipped, sayBox, tileBoard, chunks, listen, toolCanvas, toolImg, TOOLS, TIERN, E, T, CURR, S, $, esc, shuf, dkey, sleep, josa, canvas16, img, ITEMS, MATOF, save, day, give, earn, isRust, rustIds, speak, stopAudio, toast, openModal, closeModal, openMission, openBoss, stageSeq, bag, renameDog, radioMenu, parentGate, paused: false, onChange: null, reload: null };
 // 전체 초기화: 책 진도·비밀번호·설정·리모컨 연결은 남겨요
 function resetAllTest() { localStorage.removeItem(KEY); }
 function resetAll() { const keep = { cur: S.cur, pin: S.pin, goal: S.goal, opt: S.opt, pass: S.pass, newPerDay: S.newPerDay, rate: S.rate, showPron: S.showPron, dogName: S.dogName, pause: S.pause, rules: S.rules, fam: S.fam, cmdSeq: S.cmdSeq, mig1: 1, mig2: 1 }; S = Object.assign(fresh(), keep); save(); }

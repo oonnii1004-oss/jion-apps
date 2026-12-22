@@ -17,6 +17,7 @@
     const d = g.day(), R = g.R(), s = S(), nx = g.checkin ? g.checkin.nextLesson() : null;
     return {
       t: Date.now(), date: g.dkey(), kind: g.dayKind(), play: Math.round(d.play || 0), limit: g.gameLimit(), bonus: g.bonusMin(), jar: g.jarMin(), luck: d.luckGot || 0, luckPend: d.luckPend || 0, gbPend: d.gbPend || 0, vr: (() => { const rm = g.vacRM && g.vacRM(); if (!rm) return null; const v = rm.v; return { n: v.n, max: rm.max, wait: !!v.wait, openAt: v.wait ? v.endAt + rm.brk * 60000 : 0, gift: v.gift || 0, stop: !!v.stop, mode: rm.mode, plan: v.plan || [], did: v.did || [], mini: v.mini || [] }; })(), visitPend: d.visitPend || '', visitGo: d.visitGo || 0, friends: [g.S.jen && g.S.jen.met && 'jen', g.S.leo && g.S.leo.met && 'leo', g.S.sop && g.S.sop.met && 'sop'].filter(Boolean), gbGot: d.gbGot || 0, gbRes: d.gbRes || [], et: g.etest ? g.etest.status() : null, etGot: d.etGot || 0, bonusOpen: !!d.bonusOpen, bonusMax: g.bonusMax(), ext: d.ext || 0,
+      hardW: (() => { const H = s.hardW || {}; return Object.keys(H).filter(w => H[w].n >= 2).sort((a, b) => H[b].n - H[a].n).slice(0, 12).map(w => [w, H[w].n, H[w].ok || 0]); })(),
       said: d.said || 0, avg: d.pN ? Math.round(d.pSum / d.pN) : null, wMis: d.wMis || 0,
       ck: !!(d.ck && d.ck.done), ckSkip: !!(d.ck && d.ck.skip), ckL: d.ck && d.ck.u ? `${d.ck.u} LESSON ${d.ck.n}` : '', train: !!(d.train && d.train.done),
       forceEnd: !!d.forceEnd, ended: !!d.ended, backupT: s.backupT || 0, streak: s.streak || 0, wStreak: s.wStreak || 0, dog: s.dogName,

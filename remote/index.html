@@ -65,6 +65,7 @@ function render() {
       ${lim ? `<div class="bar"><i style="width:${Math.min(100, used / lim * 100)}%"></i></div>` : ''}
       ${st.diag ? `<p class="note">🩺 저장 상태: 블록 기록 ${st.diag.vox}개 · 저장 ${st.diag.kb}KB${st.diag.all ? ` (사이트 전체 ${st.diag.all}KB)` : ''}${st.diag.err ? ' · <b style="color:#E5533D">⚠ 저장 실패 중</b>' : ' · 저장 정상'}</p>` : ''}
       <p class="note">다음 강의: ${esc(st.next)} · 🔥 연속 ${st.streak}일</p></div>
+      ${st.hardW && st.hardW.length ? `<div class="card"><div class="h2">🗣 자꾸 막히는 단어</div><p class="note">지오에게는 보이지 않아요 · 같이 천천히 소리 내어 연습해 주세요</p><p style="font-size:20px;line-height:1.9">${st.hardW.map(([w, n, ok]) => `<b>${esc(w)}</b> <span class="note">${n}번${ok ? ` · 연습 통과 ${ok}` : ''}</span>`).join(' &nbsp; ')}</p></div>` : ''}
       <div class="row"><button class="bk y" id="ref">🔄 새로고침</button></div>`;
     $('#ref').onclick = () => { load(); toast('새로 불러왔어요'); };
   }
