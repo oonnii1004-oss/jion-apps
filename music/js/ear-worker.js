@@ -1,8 +1,9 @@
 // 노래 듣는 일꾼: 화면이 멈추지 않게 무거운 계산은 모두 여기서 한다.
-//  load: 노래를 듣고 특징을 뽑는다 (소리는 그대로 돌려준다) · same: 미리듣기와 같은 녹음인가 · fit: 가사를 몇 초 옮기면 맞나 · place: 통가사를 대충 놓기
+//  load: 노래를 듣고 특징을 뽑는다 (소리는 그대로 돌려준다) · same: 미리듣기와 같은 녹음인가 · fit: 가사를 몇 초 옮기면 맞나 · place: 통가사를 대충 놓기 · print: 소리 지문
 import { voiceParts, place } from './autolrc.js';
+import { thin, print } from './print.js';
 const SR = 22050, N = 1024, H = 441;          // 0.02초 단위로 본다
-let F = null, parts = [], dur = 0;
+let F = null, parts = [], dur = 0, low = null;
 
 function fft(re, im) {
   const n = re.length;
@@ -57,7 +58,7 @@ function fit(st) {
 }
 onmessage = ({ data: { n, job, chs, sr, x } }) => {
   try {
-    if (job === 'load') { dur = chs[0].length / sr; F = listen(chs, sr); parts = voiceParts(chs, sr); return postMessage({ n, r: chs }, [...new Set(chs.map(c => c.buffer))]); }
-    postMessage({ n, r: job === 'same' ? same(chs, sr) : job === 'fit' ? fit(x) : place(x, parts, dur) });
+    if (job === 'load') { dur = chs[0].length / sr; low = thin(chs, sr); F = listen(chs, sr); parts = voiceParts(chs, sr); return postMessage({ n, r: chs }, [...new Set(chs.map(c => c.buffer))]); }
+    postMessage({ n, r: job === 'same' ? same(chs, sr) : job === 'fit' ? fit(x) : job === 'print' ? print(low) : place(x, parts, dur) });
   } catch (e) { postMessage({ n, e: String(e && e.message || e) }); }
 };

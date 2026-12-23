@@ -3,8 +3,8 @@
 // 영어 제목으로만 올라 있는 곡(체포하겠어 → You're Under Arrest)도 있어서, 노래 길이(3초 안)를 함께 본다. 찾은 표지는 엄마가 확인한다.
 import { sameName, lookup } from './lrclib.js';
 
-const API = 'https://itunes.apple.com/search';
-const ODD = /karaoke|instrumental|\binst\b|\bmr\b|remix|sped\s*up|slowed|nightcore|\b8d\b|japanese\s*ver|-japanese|originally performed|tribute|music box|lullaby|piano ver/i;
+const API = 'https://itunes.apple.com/';
+const ODD = /karaoke|instrumental|\binst\b|\bmr\b|remix|sped\s*up|slowed|nightcore|\b8d\b|japanese\s*ver|\bjp\s*ver|-japanese|originally performed|tribute|music box|lullaby|piano ver/i;
 // 다른 사람이 따라 부르거나 연주한 앨범 (원곡이 아님): 뒤로 미루고 자동으로는 안 고른다
 const COPY = /\bcover(s|ed)?\b|guitar|piano|acoustic|k-?pop idol|inspo|fantasy for solo|in the style of|made famous|orgel|오르골|피아노|기타로|태교|자장가|연주곡|8-?bit|cello|violin|string quartet/i;
 export const odd = (x, title) => (!ODD.test(title || '') && ODD.test(`${x.trackName} ${x.collectionName || ''}`)) || (!COPY.test(title || '') && COPY.test(`${x.trackName} ${x.collectionName || ''} ${x.artistName || ''}`));
@@ -28,9 +28,13 @@ export function pickCover(list, { title, artist, dur }) {
 export const coverOf = (x, sure) => ({ url: big(x.artworkUrl100), track: x.trackName, artist: x.artistName, album: x.collectionName || '', sure });
 
 let turn = Promise.resolve(), last = 0;             // 몰아서 묻지 않게 1초씩 띄운다
-export async function songs(term, limit = 15) {
+export const songs = (term, limit = 15, more = {}) => apple('search', { term, media: 'music', entity: 'song', limit: String(limit), ...more });
+// 한국 iTunes 에 적힌 이름(대개 한글): Way Back Home · SHAUN → Way Back Home · 숀
+export const KR = { country: 'KR', lang: 'ko_kr' };
+export const korean = async id => (await apple('lookup', { id: String(id), ...KR })).find(x => x.trackName) || null;
+async function apple(what, q) {
   await (turn = turn.then(async () => { const w = last + 1000 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }));
-  const r = await fetch(`${API}?${new URLSearchParams({ term, media: 'music', entity: 'song', limit: String(limit) })}`, { signal: AbortSignal.timeout(9000), credentials: 'omit', referrerPolicy: 'no-referrer' });
+  const r = await fetch(`${API}${what}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(9000), credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!r.ok) throw new Error('iTunes ' + r.status); return (await r.json()).results || [];
 }
 export async function findCover({ title, artist, dur }) {
