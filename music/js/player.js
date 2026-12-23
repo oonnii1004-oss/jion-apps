@@ -153,13 +153,13 @@ function snapshot() { return { list: P.list, id: P.id, pos: Math.round(time().cu
 export function remember(send) {
   lastSave = Date.now(); if (!st.local.device || !P.id || st.frozen) return; const s = snapshot();
   try { localStorage.setItem(KEY, JSON.stringify({ ...s, order: P.shuffle || P.list === 'top' ? P.order : null, sel: P.list === 'sel' ? P.sel : null })); } catch {}
-  if (send && Date.now() - lastSent > 3000) { lastSent = Date.now(); st.write('last/' + st.local.device, s); }
+  if (send && Date.now() - lastSent > 3000) { lastSent = Date.now(); st.write('last/' + st.local.device, { ...s, sel: P.list === 'sel' ? P.sel : null }); }
 }
 addEventListener('pagehide', () => remember());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { lastSent = 0; remember(true); } });
-export function restore() {                // 듣던 목록·곡·위치 되살리기. 새 기기면 가장 최근에 듣던 기기를 따른다
+export function restore() {                // 듣던 목록·곡·위치 되살리기. 이 기기의 기록만 쓴다 (다른 기기에서 듣던 곳은 따라가지 않는다)
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  if (!s || !s.id) s = st.db.last[st.local.device] || Object.values(st.db.last).sort((a, b) => b.t - a.t)[0];
+  if (!s || !s.id) s = st.db.last[st.local.device] || null;
   if (s && s.list === 'sel') P.sel = s.sel || s.order || [];
   if (s) { P.list = okKind(s.list) ? s.list : 'all'; P.repeat = ['all', 'one', 'off'].includes(s.repeat) ? s.repeat : 'all'; P.shuffle = !!s.shuffle; }
   if (!listSongs(P.list).length && !(s && s.order && s.order.some(st.alive))) P.list = 'all';

@@ -2,7 +2,7 @@
 // 앱 열쇠(APP)는 공개돼도 되는 열쇠라 여기에 적는다. 비어 있으면 이 단계는 건너뛴다.
 // 개인 열쇠는 여기에 적지 않는다: 엄마가 설정에서 넣으면 가족만 보는 서버(settings/aid)에 둔다. 2027-01-01 부터는 찾기에도 꼭 필요하다.
 import * as st from './store.js';
-export const APP = '';
+export const APP = 'vDLHUOdMT5';
 const API = 'https://api.acoustid.org/v2/lookup';
 export const keys = () => ({ app: APP, user: st.setting('aid', '') || '' });
 

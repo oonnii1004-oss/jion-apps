@@ -24,10 +24,10 @@ async function run(full) {
   const m = monthKey(), pm = prevMonth(m), all = full || first || st.local.syncMonth !== m, part = p => cloud.rtdb(p);
   const [songs, likes, heard, settings, requests, last, mom, plays] = await Promise.all([
     cloud.rtdb('songs', { query: u ? `&orderBy=${encodeURIComponent('"u"')}&startAt=${u}` : '' }),
-    part('likes'), part('heard'), part('settings'), part('requests'), part('last'), part('mom'),
+    part('likes'), part('heard'), part('settings'), part('requests'), part('last/' + st.local.device), part('mom'),
     all ? part('plays') : Promise.all([part('plays/' + m), part('plays/' + pm)]).then(([a, b]) => ({ [m]: a || {}, [pm]: b || {} })),
   ]);
-  st.receive('last', last);                  // 새 기기가 듣던 곳을 찾을 수 있게 가장 먼저
+  st.receive('last', last ? { [st.local.device]: last } : {});   // 듣던 곡·위치·목록은 이 기기 것만 받는다. 곡 목록보다 먼저
   st.receive('songs', songs, true);
   st.receive('likes', likes); st.receive('heard', heard); st.receive('settings', settings); st.receive('requests', requests); st.receive('mom', mom);
   st.receive('plays', plays, true);
