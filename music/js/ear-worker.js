@@ -38,7 +38,8 @@ function same(chs, sr) {
     at.push([best, pos - a]);
   }
   const ok = at.filter(x => x[0] >= .55), yes = ok.some(x => ok.some(y => x !== y && Math.abs(x[1] - y[1]) <= 5));
-  return { same: yes, score: at.map(x => Math.round(x[0] * 100) / 100) };
+  const top = at.reduce((a, x) => !a || x[0] > a[0] ? x : a, null);          // at: 미리듣기가 시작되는 곳이 내 노래의 몇 초인지 (같은 부분부터 들려줄 때 쓴다)
+  return { same: yes, at: top ? Math.max(0, Math.round(top[1] * .2) / 10) : 0, score: at.map(x => Math.round(x[0] * 100) / 100) };
 }
 // 줄이 시작될 때 목소리가 커지는 자리를 찾아 -12~+12초를 다 대 본다
 function peaks(st) {

@@ -6,7 +6,8 @@ import { saved } from './player.js';
 import { readTags, fingerprint, isMp4 } from './tags.js';
 import { scan } from './mp3gain.js';
 import { loadCover } from './coverfind.js';
-import { hear, whoIs, doubt, findAll, mark } from './fill.js';
+import { hear, whoIs, doubt, findAll, mark, newCover } from './fill.js';
+import { checkKey } from './recheck.js';
 import { emit } from './util.js';
 
 export const U = { jobs: [], busy: false, isNew: true };
@@ -70,7 +71,7 @@ async function one0(j, ears) {
   if (r0.lyr && (r0.lyr.type === 'timed' || !lyr)) {
     lyr = r0.lyr; lyrNew = mark(r0); notes.push('가사를 인터넷에서 찾았어요. 맞는지 확인해 주세요'); if (r0.fit && r0.fit.sure) notes.push('가사 타이밍을 노랫소리에 맞췄어요');
   }
-  const nameAsk = doubt(who || {}, r0, q, weak); if (nameAsk) notes.push('제목·가수가 맞는지 확인해 주세요');   // 애매하면 바꾸지 않고 표시만 한다
+  const nameAsk = doubt(who || {}, r0, q, weak); if (nameAsk && nameAsk.t) notes.push('비슷한 노래를 찾았어요. 엄마 모드에서 들어 보고 골라 주세요');   // 애매하면 바꾸지 않고 표시만 한다
   const twin = st.songs().find(s => s.id !== id && norm(s.title) === norm(t.title) && norm(s.artist) === norm(t.artist));
   if (lyr && lyr.type === 'plain' && ear) {
     say('가사를 노래에 맞추는 중…');
@@ -88,12 +89,12 @@ async function one0(j, ears) {
   if (t.cover) try { const c = await shrinkCover(new Blob([t.cover.data], { type: t.cover.type })); await putCover(id, c, 1); cover = 1; csize = c.length; } catch (e) { console.warn(e); }
   if (!cover) try {                        // 파일에 표지가 없으면 인터넷에서 찾아 넣고, 엄마가 확인하도록 표시
     const f = r0.cover;
-    if (f) { const c = await shrinkCover(await loadCover(f.url)); await putCover(id, c, 1); cover = 1; csize = c.length; if (who && who.name && who.hit) notes.push('표지도 찾았어요'); else { coverNew = { track: f.track, artist: f.artist, album: f.album }; notes.push('표지를 인터넷에서 찾았어요. 맞는지 확인해 주세요'); } }
+    if (f) { const c = await shrinkCover(await loadCover(f.url)); await putCover(id, c, 1); cover = 1; csize = c.length; coverNew = newCover(f); if (!coverNew) notes.push('표지도 찾았어요'); else { notes.push('표지를 인터넷에서 찾았어요. 맞는지 확인해 주세요'); } }
   } catch (e) { console.warn(e); r0.trouble = true; }
   await st.put('audio', id, out.slice().buffer); saved.add(id);
   const now = st.now();
-  await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr, lyrOld, lyrNew, nameAsk, nameOld, coverNew, auto: { n: r0.trouble || (who && who.trouble) ? 0 : 1, at: now }, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
-  j.state = 'ok'; say((twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓') + (t.tidied && !nameOld ? ' · 이름 앞 번호나 끝의 (Official Audio) 같은 말을 뗐어요' : '') + (t.fromName && !(who && who.name) ? ' · 파일 이름에서 가수·제목을 나눴어요. 맞는지 확인해 주세요' : '') + notes.map(n => ' · ' + n).join(''));
+  await st.write('songs/' + id, { title: t.title || '제목 없는 노래', artist: t.artist || '', file: `audio/${id}.mp3`, size: out.length, csize, cover, dur: Math.round(dur * 10) / 10, lufs: lufs == null ? null : Math.round(lufs * 100) / 100, peak: peak == null ? null : Math.round(peak * 1000) / 1000, fp, lyr, lyrOld, lyrNew, nameAsk, nameOld, coverNew, chk: who && who.sure && who.name && r0.cover && r0.cover.heard ? checkKey({ title: t.title || '제목 없는 노래', artist: t.artist, cover }) : null, auto: { n: r0.trouble || (who && who.trouble) ? 0 : 1, at: now }, added: now, isNew: U.isNew, newAt: now, deleted: null, purged: null, gone: null, u: T });
+  j.state = 'ok'; say((twin ? '올렸어요 · 제목이 같은 곡이 또 있어요. 확인해 주세요' : '올렸어요 ✓') + (t.tidied && !nameOld ? ' · 이름 앞 번호나 끝의 (Official Audio) 같은 말을 뗐어요' : '') + (t.fromName && !(who && who.name) ? ' · 파일 이름에서 가수·제목을 나눴어요' : '') + notes.map(n => ' · ' + n).join(''));
 }
 export async function addFiles(files) {
   U.jobs = [...U.jobs.filter(j => j.state === 'wait' || j.state === 'run'), ...[...files].map(f => ({ file: f, title: f.name, text: '기다리는 중', state: 'wait' }))]; emit('upload');

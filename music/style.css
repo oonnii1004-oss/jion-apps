@@ -210,4 +210,7 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
 .counts b{display:block;font-weight:400;font-size:20px;color:var(--ink)}
 /* 확인할 곡 */
 .ckline{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:52px;padding:0 16px;margin-bottom:11px;background:#FFF4D6;border-radius:18px;font-size:16px;color:var(--ink)}
+.ckline.ok{background:#E3F6E8}.asksw{margin:4px 0 12px}
+.ask{margin:8px 0}.askrow{display:flex;gap:12px;align-items:center}.askrow>div:last-child{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.askrow small{color:var(--soft)}
+.askpic{width:72px;flex:none}.askpic img{width:72px;height:72px;border-radius:12px;object-fit:cover;display:block}.noart{display:grid;place-items:center;width:72px;height:72px;border-radius:12px;background:#eee;font-size:28px}.mean:empty{display:none}
 .ckline b{font-weight:400;font-size:18px}

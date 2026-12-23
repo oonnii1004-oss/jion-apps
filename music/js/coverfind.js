@@ -4,11 +4,11 @@
 import { sameName, lookup } from './lrclib.js';
 
 const API = 'https://itunes.apple.com/';
-const ODD = /karaoke|instrumental|\binst\b|\bmr\b|remix|sped\s*up|slowed|nightcore|\b8d\b|japanese\s*ver|\bjp\s*ver|-japanese|originally performed|tribute|music box|lullaby|piano ver/i;
+const ODD = /karaoke|instrumental|\binst\b|\bmr\b|remix|sped\s*up|slowed|nightcore|\b8d\b|japanese\s*ver|\bjp\s*ver|-japanese|カラオケ|原曲歌手|originally performed|tribute|music box|lullaby|piano ver/i;
 // 다른 사람이 따라 부르거나 연주한 앨범 (원곡이 아님): 뒤로 미루고 자동으로는 안 고른다
-const COPY = /\bcover(s|ed)?\b|guitar|piano|acoustic|k-?pop idol|inspo|fantasy for solo|in the style of|made famous|orgel|오르골|피아노|기타로|태교|자장가|연주곡|8-?bit|cello|violin|string quartet/i;
+const COPY = /\bcover(s|ed)?\b|guitar|piano|acoustic|k-?pop idol|inspo|fantasy for solo|in the style of|made famous|orgel|오르골|피아노|기타로|태교|자장가|연주곡|8-?bit|cello|violin|string quartet|カバー|歌ってみた|オルゴール/i;
 export const odd = (x, title) => (!ODD.test(title || '') && ODD.test(`${x.trackName} ${x.collectionName || ''}`)) || (!COPY.test(title || '') && COPY.test(`${x.trackName} ${x.collectionName || ''} ${x.artistName || ''}`));
-const big = u => u.replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, '/600x600bb.jpg');
+export const big = u => u.replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, '/600x600bb.jpg');
 export const bare = s => (s || '').replace(/\s*[([].*?[)\]]\s*/g, ' ').trim();
 
 export function pickCover(list, { title, artist, dur }) {
@@ -31,12 +31,15 @@ let turn = Promise.resolve(), last = 0;             // 몰아서 묻지 않게 1
 export const songs = (term, limit = 15, more = {}) => apple('search', { term, media: 'music', entity: 'song', limit: String(limit), ...more });
 // 한국 iTunes 에 적힌 이름(대개 한글): Way Back Home · SHAUN → Way Back Home · 숀
 export const KR = { country: 'KR', lang: 'ko_kr' };
+export const JP = { country: 'JP', lang: 'ja_jp' };        // 일본 노래는 일본 iTunes 에서 일본어 이름으로
 export const korean = async id => (await apple('lookup', { id: String(id), ...KR })).find(x => x.trackName) || null;
 async function apple(what, q) {
   await (turn = turn.then(async () => { const w = last + 1000 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }));
   const r = await fetch(`${API}${what}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(9000), credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!r.ok) throw new Error('iTunes ' + r.status); return (await r.json()).results || [];
 }
+// 그 앨범에 들어 있는 노래들 (같은 앨범 표지를 다른 노래 표지로 잘못 보지 않게)
+export const album = async (id, more = {}) => (await apple('lookup', { id: String(id), entity: 'song', limit: '200', ...more })).filter(x => x.trackName);
 export async function findCover({ title, artist, dur }) {
   if (!title || !navigator.onLine) return null;
   return pickCover(await songs(artist ? `${artist} ${title}` : title), { title, artist, dur });
