@@ -11,7 +11,14 @@ export const key = s => (s || '').normalize('NFC').toLowerCase()
 const names = s => (s || '').normalize('NFC').toLowerCase().split(/[()[\],&/·]|\s+(?:x|and|feat\.?|ft\.?)\s+/).map(key).filter(Boolean);
 export const sameArtist = (a, b) => { const x = names(a), y = names(b); return !x.length || x.some(n => y.some(m => n === m || (n.length > 2 && m.includes(n)) || (m.length > 2 && n.includes(m)))); };
 
+// 가사 사이트에 한꺼번에 몰아서 묻지 않는다: 물음 사이를 0.5초 넘게 띄운다
+let turn = Promise.resolve(), last = 0;
+const queue = () => (turn = turn.then(async () => { const w = last + 500 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }));
+// 괄호 안에 한글 제목을 같이 적은 곡이 많다: "If I have you only (그대만 있다면)" → 조각마다 본다
+const pieces = s => new Set([key(s), ...(s || '').split(/[()[\],]/).map(key)].filter(Boolean));
+const OTHER = /karaoke|instrumental|\(inst|\binst\.|\bmr\b|remix|sped\s*up|slowed|nightcore|japanese\s*ver|\bjp\s*ver|english\s*ver|piano ver/i;   // 다른 판
 async function get(q, ms) {
+  await queue();
   const r = await fetch(API + '?' + new URLSearchParams(q), { signal: AbortSignal.timeout(ms), credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!r.ok) throw new Error('LRCLIB ' + r.status);
   let d; try { d = await r.json(); } catch { throw new Error('LRCLIB 답이 이상해요'); }
@@ -23,14 +30,15 @@ async function get(q, ms) {
 //  2: 위와 같은데 길이가 3~10초 다름 (파일 앞뒤가 잘림) — 타이밍이 몇 초 어긋날 수 있다
 //  1: 제목만 같음 (가수가 다르거나 모름) — 길이가 2초 안일 때만
 export function pick(list, { title, artist, dur }) {
-  const T = key(title), A = key(artist), ok = [];
+  const T = key(title), B = key((title || '').replace(/[([].*?[)\]]/g, ' ')) || T, A = key(artist), ok = [], other = OTHER.test(title || '');
   for (const x of list) {
     if (!x || x.instrumental || !(x.syncedLyrics || x.plainLyrics)) continue;
+    if (!other && OTHER.test(x.trackName || '')) continue;
     const d = dur && x.duration ? Math.abs(x.duration - dur) : 0; if (d > NEAR) continue;
-    const tk = key(x.trackName); let sc = 0, how = '';
-    if (tk === T && (!artist || sameArtist(artist, x.artistName))) { sc = d <= LIMIT ? 3 : artist ? 2 : 0; how = 'same'; }
+    const tk = key(x.trackName), ps = pieces(x.trackName), hit = tk === T || ps.has(T) || (!other && ps.has(B)); let sc = 0, how = '';
+    if (hit && (!artist || sameArtist(artist, x.artistName))) { sc = d <= LIMIT ? 3 : artist ? 2 : 0; how = 'same'; }
     else if (A && tk === A && sameArtist(title, x.artistName)) { sc = d <= LIMIT ? 3 : 2; how = 'swap'; }
-    else if (dur && d <= 2 && (tk === T || (A && tk === A))) { sc = 1; how = 'title'; }
+    else if (dur && d <= 2 && (hit || (A && tk === A))) { sc = 1; how = 'title'; }
     if (sc) ok.push({ x, sc, how, d });
   }
   const tm = x => !!x.syncedLyrics && isTimed(x.syncedLyrics);
@@ -50,7 +58,7 @@ export async function lookup({ title, artist, dur }, ms = 8000) {
   let best = null, ok = 0, net = 0, busy = 0;
   for (const q of tries) {
     try { const r = pick(await get(q, ms), { title, artist, dur }); ok++; if (r && (!best || r.sc > best.sc || (r.sc === best.sc && r.lyr.type === 'timed' && best.lyr.type !== 'timed'))) best = r; if (best && best.sc === 3 && best.lyr.type === 'timed') break; }
-    catch (e) { console.warn('가사 찾기', e.message); if (e.name === 'TimeoutError' || e.name === 'TypeError' || e.name === 'AbortError') { net++; break; } busy++; await new Promise(r => setTimeout(r, 700)); }   // 인터넷이 안 되면 더 묻지 않는다
+    catch (e) { console.warn('가사 찾기', e.message); if (e.name === 'TimeoutError' || e.name === 'TypeError' || e.name === 'AbortError') { net++; break; } if (++busy >= 2) break; await new Promise(r => setTimeout(r, 700)); }   // 인터넷이 안 되거나 사이트가 두 번 바쁘다고 하면 더 묻지 않는다
   }
   return { best, why: best ? '' : ok && !net ? 'none' : net ? 'offline' : busy ? 'busy' : 'none' };
 }

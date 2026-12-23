@@ -208,3 +208,6 @@ body.tinted{background:transparent}body.tinted::before{opacity:1}
 .chips .cnt{margin-left:5px;font-size:13px;opacity:.8}
 .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#fff;border-radius:18px;padding:12px 6px;margin-bottom:10px;text-align:center;font-size:14px;color:var(--soft)}
 .counts b{display:block;font-weight:400;font-size:20px;color:var(--ink)}
+/* 확인할 곡 */
+.ckline{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:52px;padding:0 16px;margin-bottom:11px;background:#FFF4D6;border-radius:18px;font-size:16px;color:var(--ink)}
+.ckline b{font-weight:400;font-size:18px}

@@ -7,9 +7,9 @@ const API = 'https://itunes.apple.com/search';
 const ODD = /karaoke|instrumental|\binst\b|\bmr\b|remix|sped\s*up|slowed|nightcore|\b8d\b|japanese\s*ver|-japanese|originally performed|tribute|music box|lullaby|piano ver/i;
 // 다른 사람이 따라 부르거나 연주한 앨범 (원곡이 아님): 뒤로 미루고 자동으로는 안 고른다
 const COPY = /\bcover(s|ed)?\b|guitar|piano|acoustic|k-?pop idol|inspo|fantasy for solo|in the style of|made famous|orgel|오르골|피아노|기타로|태교|자장가|연주곡|8-?bit|cello|violin|string quartet/i;
-const odd = (x, title) => (!ODD.test(title || '') && ODD.test(`${x.trackName} ${x.collectionName || ''}`)) || (!COPY.test(title || '') && COPY.test(`${x.trackName} ${x.collectionName || ''} ${x.artistName || ''}`));
+export const odd = (x, title) => (!ODD.test(title || '') && ODD.test(`${x.trackName} ${x.collectionName || ''}`)) || (!COPY.test(title || '') && COPY.test(`${x.trackName} ${x.collectionName || ''} ${x.artistName || ''}`));
 const big = u => u.replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, '/600x600bb.jpg');
-const bare = s => (s || '').replace(/\s*[([].*?[)\]]\s*/g, ' ').trim();
+export const bare = s => (s || '').replace(/\s*[([].*?[)\]]\s*/g, ' ').trim();
 
 export function pickCover(list, { title, artist, dur }) {
   const odd = ODD.test(title || '');
@@ -23,10 +23,13 @@ export function pickCover(list, { title, artist, dur }) {
   });
   c.sort((p, q) => (q.t * 2 + q.a) - (p.t * 2 + p.a) || p.i - q.i);   // 그다음은 iTunes 가 "가수 제목"으로 먼저 보여 준 순서 (같은 제목 다른 가수보다 믿을 만함)
   const b = c[0]; if (!b) return null;
-  return { url: big(b.x.artworkUrl100), track: b.x.trackName, artist: b.x.artistName, album: b.x.collectionName || '', sure: b.t };
+  return coverOf(b.x, b.t);
 }
+export const coverOf = (x, sure) => ({ url: big(x.artworkUrl100), track: x.trackName, artist: x.artistName, album: x.collectionName || '', sure });
 
-async function songs(term, limit = 15) {
+let turn = Promise.resolve(), last = 0;             // 몰아서 묻지 않게 1초씩 띄운다
+export async function songs(term, limit = 15) {
+  await (turn = turn.then(async () => { const w = last + 1000 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }));
   const r = await fetch(`${API}?${new URLSearchParams({ term, media: 'music', entity: 'song', limit: String(limit) })}`, { signal: AbortSignal.timeout(9000), credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!r.ok) throw new Error('iTunes ' + r.status); return (await r.json()).results || [];
 }
@@ -60,10 +63,14 @@ export async function coverChoices(q, term = '') {
 // 길이 3초 안, 원곡, 같은 가수이거나 "가수 제목"으로 찾은 맨 앞 3곡 안일 때만 믿는다.
 export async function officialName({ title, artist, dur }) {
   if (!title || !artist || !dur) return null;
-  const l = await songs(`${artist} ${title}`, 10);
+  const x = byRule(await songs(`${artist} ${title}`, 10), { title, artist, dur });
+  return x ? { title: x.trackName, artist: x.artistName } : null;
+}
+export function byRule(l, { title, artist, dur }) {
+  if (!title || !artist || !dur) return null;
   const x = l.find((x, i) => x.trackName && x.trackTimeMillis && Math.abs(x.trackTimeMillis / 1000 - dur) <= 3 && !odd(x, title) && (sameName(x.artistName, artist) || i < 3));
   if (!x || (sameName(x.trackName, title) && sameName(x.artistName, artist))) return null;
-  return { title: x.trackName, artist: x.artistName };
+  return x;
 }
 // 가사 찾기 전체: 지금 이름으로 → 없으면 공식(영어) 이름으로 한 번 더. via: 영어 이름으로 찾았을 때 그 이름.
 export async function lyricsLookup(q) {

@@ -7,10 +7,10 @@ import { U, T, addFiles, shrinkCover, putCover } from './upload.js';
 import { coverEl } from './covers.js';
 import { REQ } from './theme.js';
 import { isTimed, stripLrc, shiftLrc } from './tags.js';
-import { search, rename, otherArtist } from './lrclib.js';
-import { voiceParts, place } from './autolrc.js';
+import { rename } from './lrclib.js';
+import { hear, findAll, autoFill, toCheck, A } from './fill.js';
 import { tapSheet } from './tapsync.js';
-import { findCover, loadCover, coverChoices, lyricsLookup } from './coverfind.js';
+import { loadCover, coverChoices } from './coverfind.js';
 import { allMyLists, saveMyList } from './player.js';
 import * as pl from './player.js';
 import { h, on, emit, toast, mb, monthKey, dateText, DAY, $, fmt } from './util.js';
@@ -59,7 +59,8 @@ export async function openMom() {
     return '숫자가 달라요';
   });
 }
-const enter = () => { unlocked = true; setMom('home'); sync(); cloud.checkStore(); };
+const enter = () => { unlocked = true; setMom('home'); autoFill({ skip: () => U.busy }); sync(); cloud.checkStore(); };   // 빠진 가사·표지는 뒤에서 저절로 다시 찾는다
+on('fill', () => { if (V.mom === 'home') soon(); });
 export function momClosed() { unlocked = false; }
 let hidAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (V.mom && !U.busy && Date.now() - hidAt > 10 * 60000) setMom(null); });
@@ -72,7 +73,7 @@ const trashed = () => Object.entries(st.db.songs).filter(([, s]) => s.deleted &&
 const edit = (id, body) => st.write('songs/' + id, { ...body, u: T });
 let find = '';
 
-export function momView() { return ({ home, add, songs: manage, trash, requests, stats, space, setup }[V.mom] || home)(); }
+export function momView() { return ({ home, add, check, songs: manage, trash, requests, stats, space, setup }[V.mom] || home)(); }
 
 function stopWarn() {
   if (!cloud.stopAt) return null;
@@ -95,7 +96,10 @@ function status0() {
 function spaceWarn() { return used() >= FREE * .8 ? h('div', { class: 'warn' }, `⚠ 저장 공간을 ${Math.round(used() / FREE * 100)}% 썼어요. 무료 범위(5GB)를 넘으면 요금이 나올 수 있어요.`) : null; }
 function home() {
   const n = Object.values(st.db.requests).filter(r => r.st === 'new').length, m = (e, t, p, c) => h('button', { onclick: go(p) }, h('em', {}, e), t, c ? h('span', { class: 'n' }, String(c)) : null);
+  const ck = st.songs().filter(toCheck).length;
   return h('div', {}, head('엄마 모드', null), status(), spaceWarn(),
+    ck ? h('button', { class: 'ckline', onclick: go('check') }, h('b', {}, `⚠ 확인할 곡 ${ck}곡`), h('span', {}, '보러 가기 ›')) : null,
+    A.on ? h('p', { class: 'hint', role: 'status' }, `🔎 빠진 가사·표지를 찾는 중이에요 (${A.i}/${A.n})`) : null,
     h('div', { class: 'menu' }, m('➕', '노래 추가', 'add'), m('🎵', '노래 관리', 'songs', st.songs().length), m(h('span', { class: 'reqi', html: REQ }), '노래 신청', 'requests', n), m('📊', '지오 기록', 'stats'), m('🗑️', '휴지통', 'trash', trashed().length), m('💾', '저장 용량', 'space'), m('⚙️', '설정', 'setup')),
     h('button', { class: 'big w', onclick: () => setMom(null) }, '지오 화면으로 돌아가기'));
 }
@@ -112,11 +116,21 @@ function add() {
 }
 on('upload', () => { if (V.mom === 'add') soon(); });
 
+/* 확인할 곡: 인터넷에서 저절로 찾아 넣은 것만 모아 본다. 누르지 않아도 이미 쓰이고 있다 */
+const warns = s => [s.named && '⚠ 인터넷 이름으로 바꿨어요 · 확인해 주세요', s.coverNew && '⚠ 인터넷에서 찾은 표지예요 · 확인해 주세요', s.lyrNew && (s.lyrNew.rough ? '⚠ 대충 맞춘 가사예요 · 타이밍을 확인해 주세요' : s.lyrNew.d == null ? '⚠ 인터넷에서 찾은 가사예요 · 타이밍도 확인해 주세요' : '⚠ 인터넷에서 찾은 가사예요 · 확인해 주세요')].filter(Boolean).map(t => h('small', { class: 'named' }, t));
+const okAll = s => edit(s.id, { ...(s.coverNew ? { coverNew: null, coverOk: true } : {}), ...(s.named ? { named: null, nameOk: true } : {}), ...(s.lyrNew ? { lyrNew: null } : {}) });
+function check() {
+  const l = st.songs().filter(toCheck).sort((a, b) => b.added - a.added);
+  return h('div', {}, head('확인할 곡'), status(), l.length ? h('p', { class: 'hint' }, `${l.length}곡이에요. 이미 쓰이고 있으니 천천히 봐도 돼요. 노래를 누르면 고칠 수 있어요.`) : h('p', { class: 'empty' }, '다 확인했어요 👍'),
+    h('div', { class: 'list' }, l.map(s => h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, s.artist || ' '), h('small', { class: 'named' }, '⚠ ' + [s.named && '이름', s.coverNew && '표지', s.lyrNew && (s.lyrNew.d == null ? '가사·타이밍' : '가사')].filter(Boolean).join(', ')))),
+      h('button', { class: 'pill', 'aria-label': `${s.title} 맞아요`, onclick: () => { okAll(s); toast('확인했어요'); } }, '👍 맞아요')))));
+}
+
 /* 노래 관리 */
 function manage() {
   const box = h('div', { class: 'list' });
   const draw = () => { const k = find.trim().toLowerCase(); box.replaceChildren(...st.songs().filter(s => !k || (s.title + ' ' + s.artist).toLowerCase().includes(k)).sort((a, b) => b.added - a.added).map(s =>
-    h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, [s.artist, s.lyr ? (s.lyr.type === 'timed' ? '가사(타이밍)' : '가사') : '가사 없음', mb(s.size || 0)].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note), s.named && h('small', { class: 'named' }, '⚠ 인터넷 이름으로 바꿨어요 · 확인해 주세요'), s.coverNew && h('small', { class: 'named' }, '⚠ 인터넷에서 찾은 표지예요 · 확인해 주세요'))),
+    h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => songSheet(s.id) }, coverEl(s, 'thumb'), h('div', { class: 'tx' }, h('b', {}, s.title), h('small', {}, [s.artist, s.lyr ? (s.lyr.type === 'timed' ? '가사(타이밍)' : '가사') : '가사 없음', mb(s.size || 0)].filter(Boolean).join(' · ')), s.note && h('small', { class: 'note' }, '💬 ' + s.note), warns(s))),
       h('button', { class: 'pill' + (s.isNew ? ' on' : ''), 'aria-label': `${s.title} 새 노래 표시 ${s.isNew ? '끄기' : '켜기'}`, onclick: () => setNew(s.id, !s.isNew) }, '🆕')))); };
   draw();
   const all = st.songs(), ly = all.filter(s => s.lyr && s.lyr.text).length, c = (t, n) => h('div', {}, h('b', {}, `${n}곡`), t);   // 전체 = 휴지통을 뺀 곡
@@ -126,18 +140,20 @@ const setNew = (id, v) => { edit(id, v ? { isNew: true, newAt: st.now() } : { is
 
 const nextV = s => Math.max(s.cover || 0, s.coverV || 0) + 1;   // 표지 번호는 줄어들지 않게 (다른 기기가 옛 그림을 계속 보여 주지 않도록)
 let sheetId = null;
+const earOf = async id => { const buf = await st.get('audio', id).catch(() => null); if (!buf) return null;
+  try { const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, a = await new AC(2, 1, 22050).decodeAudioData(buf.slice(0)); return await hear(Array.from({ length: Math.min(2, a.numberOfChannels) }, (_, i) => a.getChannelData(i).slice()), a.sampleRate); } catch (e) { console.warn(e); return null; } };
 function songSheet(id) {
   const s = st.song(id); if (!s) return; sheetId = id;
   const title = h('input', { type: 'text', value: s.title }), artist = h('input', { type: 'text', value: s.artist || '' }), note = h('input', { type: 'text', value: s.note || '', maxlength: '80', placeholder: '예: 요즘 친구들이 많이 듣는 노래야' });
   const isNew = h('input', { type: 'checkbox', checked: !!s.isNew });
-  const keep = () => { const b = {}; if (title.value.trim() && title.value.trim() !== s.title) b.title = title.value.trim(); if (artist.value.trim() !== (s.artist || '')) b.artist = artist.value.trim(); if (b.title || b.artist != null) Object.assign(b, { nameOk: true, named: null }); if (note.value.trim() !== (s.note || '')) b.note = note.value.trim() || null; if (isNew.checked !== !!s.isNew) Object.assign(b, isNew.checked ? { isNew: true, newAt: st.now() } : { isNew: false }); if (Object.keys(b).length) edit(id, b); };   // 직접 고친 이름은 인터넷 이름으로 안 바꾼다
+  const keep = () => { const b = {}; if (title.value.trim() && title.value.trim() !== s.title) b.title = title.value.trim(); if (artist.value.trim() !== (s.artist || '')) b.artist = artist.value.trim(); if (b.title || b.artist != null) Object.assign(b, { nameOk: true, named: null, auto: null }); if (note.value.trim() !== (s.note || '')) b.note = note.value.trim() || null; if (isNew.checked !== !!s.isNew) Object.assign(b, isNew.checked ? { isNew: true, newAt: st.now() } : { isNew: false }); if (Object.keys(b).length) edit(id, b); };   // 직접 고친 이름은 인터넷 이름으로 안 바꾼다
   const pic = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
     const f = pic.files[0]; if (!f) return; keep(); toast('표지를 바꾸는 중…');
     try { const d = await shrinkCover(f), v = nextV(st.song(id)); await putCover(id, d, v); await edit(id, { cover: v, csize: d.length, coverNew: null, coverOk: true }); toast('표지를 바꿨어요'); songSheet(id); } catch (e) { toast('표지를 바꾸지 못했어요. ' + e.message); }
   } });
   const setLyr = async (text, undo, next) => {
     const cur = st.song(id), t = undo ? text : stripLrc(text); if (!t) return toast('붙일 가사가 없어요. 가사를 먼저 복사해 주세요');
-    keep(); await edit(id, { lyr: undo ? cur.lyrOld : { type: 'plain', text: t.slice(0, 20000), src: 'mom' }, lyrOld: cur.lyr || null }); toast(undo ? '이전 가사로 돌렸어요' : '가사를 붙였어요');
+    keep(); await edit(id, { lyr: undo ? cur.lyrOld : { type: 'plain', text: t.slice(0, 20000), src: 'mom' }, lyrOld: cur.lyr || null, lyrNew: null, lyrNone: null }); toast(undo ? '이전 가사로 돌렸어요' : '가사를 붙였어요');
     if (next && !undo) return fitSheet(); songSheet(id);
   };
   const fitSheet = () => sheet('이제 노래에 맞출까요?', h('p', {}, '가사를 붙였어요. 노래가 나올 때 가사가 따라 넘어가게 맞춰요.'),
@@ -148,10 +164,7 @@ function songSheet(id) {
     h('p', { class: 'hint' }, '제목·가수가 맞는지 한 번 봐 주세요. 맞는데도 없으면 멜론 같은 곳에서 가사를 복사한 뒤 아래 순서대로 해 주세요.'),
     h('button', { class: 'big', onclick: () => paste(true) }, '① 📋 가사 붙이기'), h('button', { class: 'big w', disabled: true }, '② 🤏 노래에 대충 맞추기'),
     h('p', { class: 'hint' }, '①을 누르면 ②가 바로 나와요.'), h('button', { class: 'pill', onclick: () => songSheet(id) }, '뒤로'));
-  const findCv = async auto => {             // 표지 자동 찾기 (가사 찾기 때 표지가 없으면 같이). 엄마가 누를 때는 후보를 보여 준다
-    if (!auto) return pickCv();
-    if (!navigator.onLine) return;
-    const cur = st.song(id), f = await findCover({ title: cur.title, artist: cur.artist || '', dur: cur.dur }).catch(() => null);
+  const putCv = async f => {                 // 가사 찾기 때 표지가 없으면 같이 찾은 표지를 넣는다. 엄마가 표지 찾기를 누를 때는 후보를 보여 준다
     if (!f || st.song(id).cover) return;
     let d; try { d = await shrinkCover(await loadCover(f.url)); } catch { return; }
     const v = nextV(st.song(id)); await putCover(id, d, v); await edit(id, { cover: v, csize: d.length, coverNew: { track: f.track, artist: f.artist, album: f.album }, coverOk: null, coverBack: null, coverNone: null });
@@ -185,52 +198,57 @@ function songSheet(id) {
     await edit(id, { cover: 0, csize: 0, coverV: Math.max(v, st.song(id).coverV || 0), coverNew: null, coverOk: true, ...extra }); emit('cover', id); };
   const noCover = async () => { if (st.song(id).cover) await dropCover({ coverNone: true, coverBack: null }); else await edit(id, { coverOk: true, coverNew: null, coverNone: true, coverBack: null }); toast('강아지 기본 표지로 둘게요'); songSheet(id); };
   const coverBack = async () => { await dropCover({ coverBack: true, coverNone: null }); toast('강아지 기본 표지로 돌렸어요. "다른 표지 찾기"로 다시 고를 수 있어요', 4000); songSheet(id); };
-  const saveLyr = async (lyr, msg) => { const cur = st.song(id); await edit(id, { lyr, lyrOld: cur.lyr || null }); toast(msg); songSheet(id); };
+  const saveLyr = async (lyr, msg) => { const cur = st.song(id); await edit(id, { lyr, lyrOld: cur.lyr || null, lyrNew: null, lyrNone: null }); toast(msg); songSheet(id); };
   const find = async () => {
-    keep(); toast('가사 찾는 중…', 9000);
+    keep(); toast('가사 찾는 중… 노랫소리와도 비교해 봐요', 20000);
     if (!navigator.onLine) return toast('인터넷 연결 문제예요. 인터넷을 연결하고 다시 "가사 찾기"를 눌러 주세요', 5000);
-    if (!st.song(id).cover && !st.song(id).coverOk) findCv(true);   // 표지가 없으면 표지도 같이 찾는다
     const nt = title.value.trim() || s.title, na = artist.value.trim();
-    const { best: r, why, via } = await lyricsLookup({ title: nt, artist: na, dur: s.dur }).catch(() => ({ best: null, why: 'offline' }));
+    const cv = !st.song(id).cover && !st.song(id).coverOk, ear = await earOf(id), a = await findAll({ title: nt, artist: na, dur: s.dur }, ear, { lyrics: true, cover: cv }).catch(e => { console.warn(e); return { why: 'offline' }; }); if (ear) ear.close();
+    if (a.cover) putCv(a.cover);
+    const why = a.why, via = a.via, r = a.lyr ? { ...a.best, lyr: a.lyr, off: a.lyr.off || 0, fit: a.fit } : null;
+    if (a.other) return sheet('다른 노래일 수 있어요', h('p', {}, `다른 가수(${a.other})의 같은 제목 노래 가사를 찾았어요. 다른 노래일 수 있어요.`), h('p', { class: 'hint' }, '쓰기를 누르면 가사만 넣고, 제목·가수는 그대로 둬요.'),
+      h('div', { class: 'two' }, h('button', { class: 'big w', onclick: () => { toast('넣지 않았어요'); songSheet(id); } }, '안 쓰기'), h('button', { class: 'big', onclick: () => use(a.otherBest, null) }, '쓰기')));
     if (!r) {
       if (why === 'offline') return toast('인터넷 연결 문제예요. 인터넷을 연결하고 다시 "가사 찾기"를 눌러 주세요', 5000);
       if (why === 'busy') return toast('가사 사이트가 지금 바빠요. 조금 뒤에 다시 눌러 주세요', 5000);
       toast('가사 사이트에 없어요', 1500); return missSheet(nt, na);
     }
     if (via) return use(r, null, nt, na, via);                                       // 영어 이름으로 찾음: 이름은 그대로 둔다
-    if (otherArtist(r, na)) return sheet('다른 노래일 수 있어요', h('p', {}, `다른 가수(${r.artist})의 같은 제목 노래 가사를 찾았어요. 다른 노래일 수 있어요.`), h('p', { class: 'hint' }, '쓰기를 누르면 가사만 넣고, 제목·가수는 그대로 둬요.'),
-      h('div', { class: 'two' }, h('button', { class: 'big w', onclick: () => { toast('넣지 않았어요'); songSheet(id); } }, '안 쓰기'), h('button', { class: 'big', onclick: () => use(r, null) }, '쓰기')));
     use(r, st.song(id).nameOk ? null : rename(r, nt, na), nt, na);                      // 엄마가 한 번 정한 이름은 다시 바꾸지 않는다
   };
   const use = async (r, n, nt, na, via) => {
     if (n) await edit(id, { title: n.title, artist: n.artist, named: { title: nt, artist: na } });   // 찾은 곳의 이름으로 채우고 확인 표시
-    const f = { ...r.lyr, off: r.off > 3 ? r.off : null }, also = (n ? ' 제목·가수도 인터넷 이름으로 바꿨어요.' : '') + (via ? ` (영어 이름 "${via.title}"로 찾았어요)` : '') + (f.off ? ` 길이가 ${f.off}초 달라서 조금 어긋나면 ⏪⏩로 맞춰 주세요` : '');
+    const f = { ...r.lyr, off: r.off > 3 ? r.off : null }, also = (n ? ' 제목·가수도 인터넷 이름으로 바꿨어요.' : '') + (via ? ` (영어 이름 "${via.title}"로 찾았어요)` : '') + (r.fit && r.fit.sure ? ' 타이밍도 노랫소리에 맞췄어요.' : '') + (f.off ? ` 길이가 ${f.off}초 달라서 조금 어긋나면 ⏪⏩로 맞춰 주세요` : '');
     if (f.type === 'timed') return saveLyr(f, '인터넷에서 가사를 찾았어요.' + also);
     const tx = await fit(f.text); saveLyr(tx ? { type: 'timed', text: tx, src: 'auto' } : f, (tx ? '가사를 찾아 대충 맞췄어요.' : '가사를 찾았어요 (타이밍 없음).') + also);
   };
-  const fit = async text => {                 // 이 기기에 받아 둔 노래 파일로 목소리 구간을 찾는다
-    const buf = await st.get('audio', id).catch(() => null); if (!buf) { toast('이 기기에 노래 파일이 있어야 맞출 수 있어요'); return ''; }
-    try { const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, a = await new AC(2, 1, 44100).decodeAudioData(buf.slice(0));
-      return place(stripLrc(text), voiceParts(Array.from({ length: Math.min(2, a.numberOfChannels) }, (_, i) => a.getChannelData(i)), a.sampleRate), a.duration); }
-    catch (e) { console.warn(e); toast('노래 파일을 열지 못했어요'); return ''; }
+  const fit = async text => {                 // 이 기기에 받아 둔 노래 파일로 목소리 구간을 찾는다 (뒤에서 계산)
+    const ear = await earOf(id); if (!ear) { toast('이 기기에 노래 파일이 있어야 맞출 수 있어요'); return ''; }
+    try { return await ear.place(stripLrc(text)); } catch (e) { console.warn(e); toast('노래 파일을 열지 못했어요'); return ''; } finally { ear.close(); }
   };
   const autoFit = async () => { keep(); toast('가사를 노래에 맞추는 중…', 9000); const tx = await fit(st.song(id).lyr.text); if (tx) saveLyr({ type: 'timed', text: tx, src: 'auto' }, '대충 맞췄어요. 톡톡 맞추기로 고칠 수 있어요'); };
-  const shift = async dt => { const l = st.song(id).lyr; await edit(id, { lyr: { ...l, text: shiftLrc(l.text, dt) } }); toast(dt < 0 ? '가사를 0.5초 당겼어요' : '가사를 0.5초 미뤘어요', 1500); songSheet(id); };
+  const shift = async dt => { const l = st.song(id).lyr; await edit(id, { lyr: { ...l, text: shiftLrc(l.text, dt) }, lyrNew: null }); toast(dt < 0 ? '가사를 0.5초 당겼어요' : '가사를 0.5초 미뤘어요', 1500); songSheet(id); };
   const tap = () => { keep(); tapSheet(id, st.song(id).lyr.text, tx => saveLyr({ type: 'timed', text: tx, src: 'tap' }, '타이밍을 저장했어요')); };
   const paste = async next => { let t = null; try { t = await navigator.clipboard.readText(); } catch {} if (t != null && t.trim()) return setLyr(t, false, next === true); keep(); typeLyr(id, (x, u) => setLyr(x, u, next === true)); };
   const l = s.lyr;
   sheet('노래 고치기', pic, h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:12px' }, h('div', { style: 'width:96px' }, coverEl(s)), h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('button', { class: 'pill', onclick: () => pic.click() }, '표지 바꾸기'), h('button', { class: 'pill', onclick: () => pickCv() }, s.coverBack ? '🔍 다른 표지 찾기' : '🖼️ 표지 찾기'))),
     s.coverNew ? h('div', { class: 'warn' }, h('b', {}, '⚠ 인터넷에서 찾은 표지예요 · 맞는지 확인해 주세요'), h('div', {}, [s.coverNew.artist, s.coverNew.album].filter(Boolean).join(' · ')),
-      h('div', { class: 'two', style: 'margin:8px 0 0' }, h('button', { class: 'pill', onclick: async () => { await edit(id, { coverNew: null, coverOk: true }); toast('확인했어요'); songSheet(id); } }, '👍 맞아요'),
+      h('div', { class: 'two', style: 'margin:8px 0 0' }, h('button', { class: 'pill', 'aria-label': '표지 맞아요', onclick: async () => { await edit(id, { coverNew: null, coverOk: true }); toast('확인했어요'); songSheet(id); } }, '👍 맞아요'),
         h('button', { class: 'pill', onclick: coverBack }, '↩ 되돌리기'))) : null,
     s.named ? h('div', { class: 'warn' }, h('b', {}, '⚠ 가사를 찾은 곳의 이름으로 바꿨어요'), h('div', {}, `원래: ${s.named.title}${s.named.artist ? ' · ' + s.named.artist : ''}`),
-      h('div', { class: 'two', style: 'margin:8px 0 0' }, h('button', { class: 'pill', onclick: async () => { await edit(id, { named: null, nameOk: true }); toast('확인했어요'); songSheet(id); } }, '👍 맞아요'),
+      h('div', { class: 'two', style: 'margin:8px 0 0' }, h('button', { class: 'pill', 'aria-label': '이름 맞아요', onclick: async () => { await edit(id, { named: null, nameOk: true }); toast('확인했어요'); songSheet(id); } }, '👍 맞아요'),
         h('button', { class: 'pill', onclick: async () => { await edit(id, { title: s.named.title, artist: s.named.artist, named: null, nameOk: true }); toast('원래 이름으로 돌렸어요'); songSheet(id); } }, '↩ 되돌리기'))) : null,
+    s.lyrNew ? h('div', { class: 'warn' }, h('b', {}, s.lyrNew.rough ? '⚠ 저절로 대충 맞춘 가사예요 · 확인해 주세요' : '⚠ 인터넷에서 찾은 가사예요 · 맞는지 확인해 주세요'), h('div', {}, [s.lyrNew.t, s.lyrNew.by].filter(Boolean).join(' · ')),
+      h('div', {}, s.lyrNew.rough ? '몇 초씩 어긋날 수 있어요. 👆 톡톡 타이밍 맞추기로 고칠 수 있어요.' : s.lyrNew.d != null ? '타이밍은 노랫소리에 맞춰 봤어요.' : '타이밍이 맞는지는 확실하지 않아요. 들어 보고 어긋나면 아래 ⏪⏩로 맞춰 주세요.'),
+      h('div', { class: 'two', style: 'margin:8px 0 0' }, h('button', { class: 'pill', 'aria-label': '가사 맞아요', onclick: async () => { await edit(id, { lyrNew: null }); toast('확인했어요'); songSheet(id); } }, '👍 맞아요'),
+        h('button', { class: 'pill', onclick: async () => { const c = st.song(id); await edit(id, { lyr: null, lyrOld: c.lyr || null, lyrNew: null, lyrNone: true }); toast('가사를 뺐어요. 저절로 다시 찾지 않아요'); songSheet(id); } }, '✕ 가사 빼기'))) : null,
     h('label', {}, '제목', title), h('label', {}, '가수', artist), h('label', {}, '한 줄 소개', note), h('label', { class: 'ck' }, isNew, '🆕 새 노래로 표시하기'),
     h('div', { class: 'card' }, h('h3', {}, '가사'), l ? h('div', { class: 'lyrsrc' + (l.src === 'auto' ? ' warn' : '') }, lyrLabel(l)) : null,
-      h('div', { class: 'hint', style: 'white-space:pre-wrap;max-height:110px;overflow:auto' }, l ? stripLrc(l.text) : '아직 없어요'),
+      h('div', { class: 'hint', style: 'white-space:pre-wrap;max-height:110px;overflow:auto' }, l ? stripLrc(l.text) : s.lyrNone ? '가사 없이 두기로 했어요' : '아직 없어요'),
       h('div', { class: 'two', style: 'margin:0' }, h('button', { class: 'pill', onclick: find }, '🔎 가사 찾기'), h('button', { class: 'pill', onclick: () => paste() }, '📋 가사 붙이기'), h('button', { class: 'pill', onclick: () => { keep(); typeLyr(id, setLyr); } }, '✏️ 직접 고치기'),
         l ? h('button', { class: 'pill', onclick: tap }, '👆 톡톡 타이밍 맞추기') : null, l && l.type === 'timed' ? h('button', { class: 'pill', onclick: () => shift(-.5) }, '⏪ 0.5초 당기기') : null, l && l.type === 'timed' ? h('button', { class: 'pill', onclick: () => shift(.5) }, '⏩ 0.5초 미루기') : null, l && l.type === 'plain' ? h('button', { class: 'pill', onclick: autoFit }, '🤏 노래에 대충 맞추기') : null,
+        !l && !s.lyrNone ? h('button', { class: 'pill', onclick: async () => { keep(); await edit(id, { lyrNone: true }); toast('가사 없이 둘게요. 저절로 찾지 않아요'); songSheet(id); } }, '🚫 가사 없이 두기') : null,
+        !l && s.lyrNone ? h('button', { class: 'pill', onclick: async () => { keep(); await edit(id, { lyrNone: null, auto: null }); toast('다시 저절로 찾을게요'); songSheet(id); } }, '🔁 저절로 찾기 켜기') : null,
         s.lyrOld ? h('button', { class: 'pill', onclick: () => setLyr(s.lyrOld.text, true) }, '↩ 이전 가사로') : null)),
     h('button', { class: 'big', style: 'margin-bottom:10px', onclick: () => { keep(); closeSheet(); toast('저장했어요'); } }, '저장'),
     h('button', { class: 'big w', onclick: () => delSheet(id) }, '🗑️ 휴지통으로 보내기'));
