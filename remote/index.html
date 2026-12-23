@@ -65,9 +65,11 @@ function render() {
       ${lim ? `<div class="bar"><i style="width:${Math.min(100, used / lim * 100)}%"></i></div>` : ''}
       ${st.diag ? `<p class="note">🩺 저장 상태: 블록 기록 ${st.diag.vox}개 · 저장 ${st.diag.kb}KB${st.diag.all ? ` (사이트 전체 ${st.diag.all}KB)` : ''}${st.diag.err ? ' · <b style="color:#E5533D">⚠ 저장 실패 중</b>' : ' · 저장 정상'}</p>` : ''}
       <p class="note">다음 강의: ${esc(st.next)} · 🔥 연속 ${st.streak}일</p></div>
+      ${st.pup && st.pup.ask && !st.pup.ok ? `<div class="card" style="background:#FFF3D6"><div class="h2">🐶 강아지 입양 요청이 왔어요</div><p style="font-size:17px">지오가 숲에서 떠돌이 강아지와 친해졌어요.<br>지오가 <b>"Mom, can I keep the puppy?"</b>라고 영어로 물어보면 허락 버튼을 눌러 주세요.</p><p class="note">지오가 진짜로 물어보면 눌러 주세요 · 누르면 숲에서 강아지가 지오에게 달려가요</p><div class="row"><button class="bk g" id="pupOk" style="font-size:20px">🐶 입양 허락</button></div></div>` : st.pup && st.pup.ok && !st.pup.name ? `<div class="card"><div class="h2">🐶 입양 허락 완료</div><p class="note">지오가 숲에 가면 강아지가 달려가서 이름을 지어요</p></div>` : ''}
       ${st.hardW && st.hardW.length ? `<div class="card"><div class="h2">🗣 자꾸 막히는 단어</div><p class="note">지오에게는 보이지 않아요 · 같이 천천히 소리 내어 연습해 주세요</p><p style="font-size:20px;line-height:1.9">${st.hardW.map(([w, n, ok]) => `<b>${esc(w)}</b> <span class="note">${n}번${ok ? ` · 연습 통과 ${ok}` : ''}</span>`).join(' &nbsp; ')}</p></div>` : ''}
       <div class="row"><button class="bk y" id="ref">🔄 새로고침</button></div>`;
     $('#ref').onclick = () => { load(); toast('새로 불러왔어요'); };
+    if ($('#pupOk')) $('#pupOk').onclick = () => confirm('지오에게 강아지 입양을 허락할까요?') && (send({ adopt: 1 }, '🐶 입양을 허락했어요'), setTimeout(load, 21000));
   }
   const DW = ['일', '월', '화', '수', '목', '금', '토'], fmtD = k => { if (!k) return '–'; const [y, m, d] = k.split('-').map(Number); return `${m}/${d}(${DW[new Date(y, m - 1, d).getDay()]})`; };
   const etCard = () => { const R = st.rules || {}, et = st.et || {}, L = et.last, dates = String(R.testDates || '').split(',').filter(Boolean).sort();
