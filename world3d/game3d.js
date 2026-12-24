@@ -2335,13 +2335,13 @@ function forestInit() {
   const cap = lam(0xE5333D), dot = lam(0xFFFFFF), mstem = lam(0xF3E9D2);
   for (let i = 0; i < 26; i++) { const x = 50 + Math.floor(rnd() * 27), z = 68 + Math.floor(rnd() * 32), h = hForest(x, z); if (get(x, h + 1, z) || get(x, h, z) !== B.grass) continue;
     const m = new THREE.Group(), st = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .22, 6), mstem); st.position.y = .11; const cp = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6, 0, 6.283, 0, 1.6), cap); cp.position.y = .2; const dt = box(.05, .02, .05, dot); dt.position.set(.06, .34, .02); m.add(st, cp, dt); m.position.set(x + .5, h + 1, z + .5); scene.add(m); fDeco.push(m); }
-  faBigShrooms(); faPlace(); fpkPlace(); try { fBugsInit(); gardenInit(); campInit(); } catch (e) { console.warn(e); } faDayKey = today();
+  faBigShrooms(); faPlace(); fpkPlace(); try { fvDlg(); fBugsInit(); gardenInit(); campInit(); } catch (e) { console.warn(e); } faDayKey = today();
   mk('🌳 지오 나무 · Jio\'s Tree', F_JTREE[0] + 1, BASE + 4.5, F_JTREE[1] - 1.5); mk("🏡 Toby's Tree House", F_TREE[0] + .5, BASE + 10.6, F_TREE[1] + 4.5);
   if (!fS().met) setTimeout(() => dogSay('저기 모자 쓴 친구가 있어! 가 보자! 🌲'), 2500);
 }
 let faDayKey = '';
-function hitForest() { if (!finnG) return null; const objs = []; [finnG, ...(gardenG ? [gardenG] : []), ...(campG && campG.visible ? [campG] : []), ...pkM, ...Object.values(faM).filter(o => o.m.visible).map(o => o.m)].forEach(m => m.traverse(o => { if (o.isMesh) objs.push(o); })); const hs = ray.intersectObjects(objs, false); if (!hs.length || hs[0].distance > (hs[0].object.userData.fa === 'owl' ? 16 : 10)) return null; if ((hs[0].object.userData.fa || hs[0].object.userData.pk || hs[0].object.userData.fg) && holding() && B[holding()] != null) return null; if (hs[0].object.userData.fa !== 'owl') { const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; } return hs[0].object.userData.pk ? 'pk:' + hs[0].object.userData.pk : hs[0].object.userData.fa ? 'fa:' + hs[0].object.userData.fa : hs[0].object.userData.fg ? (hs[0].object.userData.fg === 'camp' ? 'camp' : 'garden') : 'finn'; }
-function forestTap(k) { if (k === 'finn' && ghostOn()) return ghostWho(t => say('🌲 Toby: ' + t), 'tob_'); if (k === 'finn') return finnTalk(); if (k === 'garden') return gardenView(); if (k === 'camp') return ghostOn() ? say('👻 투명할 땐 토비가 지오를 못 봐요') : campMenu(); if (k.startsWith('pk:')) return pkTap(k.slice(3)); if (k.startsWith('fa:')) { if (!fS().met) { dogSay('먼저 오두막 앞의 토비를 만나 보자! 🌲'); return; } return faTap(k.slice(3)); } }
+function hitForest() { if (!finnG) return null; const objs = []; [finnG, ...(FV.a ? [FV.a.m] : []), ...(gardenG ? [gardenG] : []), ...(campG && campG.visible ? [campG] : []), ...pkM, ...Object.values(faM).filter(o => o.m.visible).map(o => o.m)].forEach(m => m.traverse(o => { if (o.isMesh) objs.push(o); })); const hs = ray.intersectObjects(objs, false); if (!hs.length || hs[0].distance > (hs[0].object.userData.fa === 'owl' ? 16 : 10)) return null; if ((hs[0].object.userData.fa || hs[0].object.userData.pk || hs[0].object.userData.fg) && holding() && B[holding()] != null) return null; if (hs[0].object.userData.fa !== 'owl') { const bh = pick(); if (bh && bh.t < hs[0].distance - .3) return null; } return hs[0].object.userData.pk ? 'pk:' + hs[0].object.userData.pk : hs[0].object.userData.fa ? 'fa:' + hs[0].object.userData.fa : hs[0].object.userData.fv ? 'fv' : hs[0].object.userData.fg ? (hs[0].object.userData.fg === 'camp' ? 'camp' : 'garden') : 'finn'; }
+function forestTap(k) { if (k === 'finn' && ghostOn()) return ghostWho(t => say('🌲 Toby: ' + t), 'tob_'); if (k === 'fv') return fvTalk(); if (k === 'finn') return finnTalk(); if (k === 'garden') return gardenView(); if (k === 'camp') return ghostOn() ? say('👻 투명할 땐 토비가 지오를 못 봐요') : campMenu(); if (k.startsWith('pk:')) return pkTap(k.slice(3)); if (k.startsWith('fa:')) { if (!fS().met) { dogSay('먼저 오두막 앞의 토비를 만나 보자! 🌲'); return; } return faTap(k.slice(3)); } }
 function finnTalk(menu) {
   const F = fS();
   if (!F.met) {   // 처음 만남: 토비가 먼저 → 지오 대답 → 숲지기 수첩
@@ -2383,7 +2383,7 @@ function fTour(i) {   // 🗺 숲 안내: 위치 말하기 (next to · in the mi
 }
 function tickForest(dt) {
   if (faDayKey && faDayKey !== today() && !g.paused) { faDayKey = today(); faPlace(); fpkPlace(); try { fBugsInit(); } catch (e) { console.warn(e); } }
-  try { tickBugs(dt, performance.now() / 1000); tickGarden(dt); tickCamp(dt); } catch (e) { console.warn(e); }
+  try { tickBugs(dt, performance.now() / 1000); tickGarden(dt); tickCamp(dt); tickForestVisit(dt); } catch (e) { console.warn(e); }
   if ((thScanT -= dt) <= 0) { thScanT = 3; if (thS()) thScan(); }   // 자정이 지나면 새 숨는 곳
   tickForestAnimals(dt);
   if (finnG) { if (!ghostOn()) finnG.rotation.y = Math.atan2(P_.pos.x - finnG.position.x, P_.pos.z - finnG.position.z); const sq = finnG.userData.sq; if (sq) sq.rotation.y = Math.sin(performance.now() / 600) * .5; if (finnG.userData.mark) finnG.userData.mark.visible = !fS().met; }
@@ -2469,7 +2469,7 @@ function faTap(k) {
 function faFound(k) {
   const A_ = FA[k], day = fDay(), dex = fDex(), first = !dex[k]; if (day.got.includes(k)) return g.closeModal();
   day.got.push(k); dex[k] = { n: (dex[k] ? dex[k].n : 0) + 1, last: FA_REL[faM[k].rel], d: today() }; g.give('emerald', 1); g.save(); paintHot(); hud(); sfx('ding');
-  g.closeModal(); finnSpeak('You found it! Great job!'); hearts({ b: { pos: faM[k].m.position.clone(), h: .6 } }, 4);
+  g.closeModal(); finnSpeak('You found it! Great job!'); hearts({ b: { pos: faM[k].m.position.clone(), h: .6 } }, 4); fvReact(`Wow! You found ${FA_THE(k)}!`, A_.ic, 2600);
   if (first) giftReveal(`🔍 도감에 새 동물! ${A_.ic}`, [{ t: `${A_.en} · ${A_.ko}` }, { t: dex[k].last }, { t: '💎 에메랄드 1개' }], () => {}); else say(`${A_.ic} 찾았다! 💎 +1 (도감 ${A_.ko} ${dex[k].n}번째)`);
   if (FA_DAY.every(x => dex[x])) fBadge('detective', 'You are an animal detective!');
 }
@@ -2538,7 +2538,7 @@ function fCatch(i) {
   const nm = B_.en[0].toUpperCase() + B_.en.slice(1);
   g.openModal(`<div class="h2">🥅 잡았다!</div><div style="text-align:center">${bugImg(b.k, 96)}</div><div id="fcBox"></div>`);
   g.sayBox($('#fcBox'), { en: 'I caught it!', ko: '', pron: '', id: 'forest' }, { free: true, nextLabel: '◀ 놓아주기', skip: () => { b.on = true; D.got = D.got.filter(x => x !== i); g.save(); g.closeModal(); }, pass: () => {
-    const bs = bugSeen(), first = !bs.seen[b.k]; bs.seen[b.k] = (bs.seen[b.k] || 0) + 1; dinc('bug_' + b.k); g.save(); hud(); g.speak(B_.en);
+    const bs = bugSeen(), first = !bs.seen[b.k]; bs.seen[b.k] = (bs.seen[b.k] || 0) + 1; dinc('bug_' + b.k); g.save(); hud(); g.speak(B_.en); fvReact(`Wow! ${/^[aeiou]/.test(B_.en) ? 'An' : 'A'} ${B_.en}!`, '🐞', 1500);
     if (b.k === 'caterpillar') { g.give('caterpillar', 1); if (!S.gotJar) { S.gotJar = 1; g.give('bugjar', 1); } g.save(); paintHot(); g.closeModal(); g.toast(`${first ? '📖 도감에 새 곤충! ' : ''}애벌레 · Caterpillar → 🫙 곤충 병에 넣어 키워요 · 나비가 되면 🌸 나비 정원으로!`); return; }
     g.openModal(`<div class="h2">${first ? '📖 도감에 새 곤충!' : '🐞 곤충 도감'}</div><div style="text-align:center">${bugImg(b.k, 96)}<div style="font:700 26px 'Gowun Dodum'">${nm}</div><div style="font:400 18px Jua">${B_.ko} · ${B_.pr}</div><button class="bk" id="fcHear">🔊 듣기</button></div><p class="note">숲의 곤충은 이름을 알고 나면 놓아줘요 · 📖 곤충 도감 ${Object.keys(BUGS).filter(k => bs.seen[k]).length}/${Object.keys(BUGS).length}</p><div id="fcBox"></div>`);
     $('#fcHear').onclick = () => g.speak(B_.en);
@@ -2890,6 +2890,103 @@ function pupCare() {   // 🐶 하루 돌봄: 밥 · 산책 · 공놀이 (안 �
 const addDaysK = (k, n) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 function pupLeash() { if (!pupWalk) return; if (!pupWalk.line) { pupWalk.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xE5333D })); pupWalk.line.frustumCulled = false; scene.add(pupWalk.line); } const pa = pupWalk.line.geometry.attributes.position; pa.setXYZ(0, P_.pos.x, P_.pos.y + .9, P_.pos.z); pa.setXYZ(1, PUP_B.pos.x, PUP_B.pos.y + .47, PUP_B.pos.z); pa.needsUpdate = true; }
 function pupWalkEnd() { const P = pupS(); if (pupWalk.line) { scene.remove(pupWalk.line); pupWalk.line.geometry.dispose(); pupWalk.line.material.dispose(); } pupWalk = null; const C = P.care; if (C.d === today() && !C.walk) { C.walk = 1; const d = g.day(); d.wMis = (d.wMis || 0) + 1; checkBonus(); } g.save(); pupSay('🐶 신나는 산책! 💙', 3); g.speak(`Good walk, ${P.name}!`); say(`🦮 산책 끝! Good walk, ${P.name}!`); }
+// 🚂 ⑦ 친구가 기차 타고 숲에 놀러 와요 (바다섬 배 방문처럼 하루 한 명, 돌아가며) · 역에서 내려 지오에게 와서 먼저 인사 · 지오가 한 일에 맞춰 반응해요
+const FV = { a: null, id: '', mode: '', T: 0, bub: null, sayT: 0, wait: 45, did: {}, hunt: 0 };
+const FA_THE = k => ({ owl: 'the owl' }[k] || 'the ' + k);
+const fvDlg = () => Object.assign(DLG, {
+  'Hi, Jio! I came by train! Can I play in the forest?': [['Hi, Jio!', '안녕, 지오!'], ['I came', '나 왔어'], ['by train!', '기차 타고!'], ['Can I play', '놀아도 돼?'], ['in the forest?', '숲에서?']],
+  'Wow! Your tree house is so cool!': [['Wow!', '와!'], ['Your tree house', '네 트리하우스'], ['is so cool!', '정말 멋지다!']],
+  'Wow! So many butterflies!': [['Wow!', '와!'], ['So many', '정말 많다'], ['butterflies!', '나비들이!']],
+  "Let's find the animals together!": [["Let's find", '찾자'], ['the animals', '동물들을'], ['together!', '같이!']],
+  "Wow! You're so fast!": [['Wow!', '와!'], ["You're", '너'], ['so fast!', '정말 빠르다!']] });
+const fvSpeak = t => FV.id && g.speak(t, false, SV_INFO[FV.id].pre);
+const fvName = () => FV.id ? SV_INFO[FV.id].name : '';
+function fvSay(t, sec) { t = ghostFix(t, ' 👀'); if (!FV.a) return; if (FV.bub) FV.a.m.remove(FV.bub); FV.bub = makeLabel(t); FV.bub.position.set(0, 3, 0); FV.a.m.add(FV.bub); FV.sayT = sec || 4; }
+function fvWho() { const L = ['jen', ...['leo', 'sop'].filter(id => g.TEST || (nbS(id) && nbS(id).d))], n = Math.floor(Date.parse(today() + 'T00:00') / 864e5); return L[(n + 1) % L.length]; }   // 바다섬과 하루 엇갈려요
+const fvBusy = () => !!(ZIP || g.paused || document.querySelector('#modal.on'));
+const fvNear = (r = 14) => FV.a && FV.mode === 'follow' && !ghostOn() && Math.hypot(P_.pos.x - FV.a.b.pos.x, P_.pos.z - FV.a.b.pos.z) < r;
+function fvReact(L, ic, delay = 1800) { if (!fvNear()) return; setTimeout(() => { if (!fvNear()) return; fvSay(L + ' ' + (ic || '')); fvSpeak(L); hearts(FV.a, 3); }, delay); }   // 지오가 한 일 바로 뒤에 친구가 칭찬해요
+function fvArrive() {
+  const F = fS(); F.vis = { d: today(), id: fvWho() }; g.save(); FV.id = F.vis.id; FV.did = {}; FV.hunt = 0;
+  const m = SV_INFO[FV.id].mk(); scene.add(m); m.traverse(o => o.userData.fv = 1);
+  const [x, y, z] = STATION_SPAWN; FV.a = { v: { id: 'fv', name: fvName() }, m, b: { pos: new THREE.Vector3(x + 1, y, z), vel: new THREE.Vector3(), w: .28, h: 1.8, ground: false }, tgt: null, tt: 0, homeOK: true };
+  m.position.copy(FV.a.b.pos); FV.mode = 'coming'; FV.T = 0; fvSay('👋', 3); sfx('pop');
+  dogSay(`🚂 칙칙폭폭! ${{ jen: '제니', leo: '레오', sop: '소피' }[FV.id]}가 기차 타고 숲에 놀러 왔어!`);
+}
+function fvSpawn() {   // 숲에선 나무 위 말고 땅 위로 (발밑이 나뭇잎·통나무면 다시 골라요)
+  for (let i = 0; i < 10; i++) { const v = navSpawnNear(12); if (!v) continue; const x = Math.floor(v.x), z = Math.floor(v.z), y = hForest(x, z) + 1; if (!get(x, y, z) && !get(x, y + 1, z) && !isWater(get(x, y - 1, z))) { v.y = y + .01; return v; } }
+  return null;
+}
+function fvLeave(line) { if (!FV.a || FV.mode === 'going') return; FV.mode = 'going'; FV.a.nav = null; if (line) { fvSay(line + ' 👋'); fvSpeak(line); } }
+function fvGone() { if (FV.a) scene.remove(FV.a.m); FV.a = null; FV.mode = 'done'; }
+function tickForestVisit(dt) {
+  const F = fS();
+  if (!FV.mode) {   // 오늘 아직이면: 숲에 온 지 45초 뒤 (낮 · 토비를 만난 뒤 · 다른 창 없을 때)
+    if ((F.vis && F.vis.d === today()) || isNight() || !F.met || fvBusy()) return;
+    if ((FV.wait -= dt) <= 0) { if (Math.hypot(P_.pos.x - STATION_SPAWN[0], P_.pos.z - STATION_SPAWN[2]) < 18) { FV.wait = 8; return; } fvArrive(); } return;   // 역에 지오가 있으면 조금 뒤에 (기차 없이 뿅 나타나지 않게)
+  }
+  if (FV.mode === 'done' || !FV.a) return;
+  const a = FV.a, p = a.b.pos, dp = Math.hypot(P_.pos.x - p.x, P_.pos.z - p.z);
+  if (FV.sayT > 0 && (FV.sayT -= dt) <= 0 && FV.bub) { a.m.remove(FV.bub); FV.bub = null; }
+  const walk = (tx, tz, sp) => { const r = navTo(a, tx, tz, sp, dt); a.m.position.copy(p); return r; };
+  if (FV.mode === 'coming') {
+    FV.T += dt; if (FV.T > 50 && dp > 20 && navHidden(p)) { const v = fvSpawn(); if (v) { p.copy(v); a.nav = null; } }
+    if (ghostOn()) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y += dt * 1.5; }
+    else if (walk(P_.pos.x, P_.pos.z, 3.4) < 2.6 || dp < 2.6) { a.b.vel.set(0, 0, 0); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z);
+      if (isNight()) return fvLeave('I have to go home now. Bye, Jio!');
+      if (!fvBusy()) { FV.mode = 'follow'; FV.T = 0; fvGreet(); } }
+    return;
+  }
+  if (FV.mode === 'follow') {   // 같이 다녀요 · 8분 뒤나 밤이면 기차역으로
+    if (!fvBusy()) { FV.T += dt; if (isNight() || FV.T > 480) return fvLeave('I have to go home now. Bye, Jio!'); }
+    if (ZIP) { a.b.vel.x = a.b.vel.z = 0; a.m.position.copy(p); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z); return; }   // 짚라인 타는 동안은 아래에서 구경
+    if (dp > 28 && !ghostOn() && navHidden(p)) { const v = fvSpawn(); if (v) { p.copy(v); a.nav = null; } }
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), tx = P_.pos.x - fz * 1.6 - fx * .8, tz = P_.pos.z + fx * 1.6 - fz * .8;
+    if (ghostOn()) { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y += dt * 1.4; }
+    else if (Math.hypot(tx - p.x, tz - p.z) > 1.2 && !inWater()) walk(tx, tz, 3.6); else { a.b.vel.x = a.b.vel.z = 0; moveBody(a.b, dt); a.m.position.copy(p); a.m.rotation.y = Math.atan2(P_.pos.x - p.x, P_.pos.z - p.z); }
+    return;
+  }
+  if (FV.mode === 'going') { if ((dp > 24 && navHidden(p)) || walk(STATION_SPAWN[0], STATION_SPAWN[2], 3.4) < 1.2) fvGone(); }
+}
+function fvGreet() {
+  const L = 'Hi, Jio! I came by train! Can I play in the forest?', nm = fvName(); fvSay(L + ' 🚂'); fvSpeak(L);
+  g.openModal(`<div class="h2">🚂 ${nm}</div>${dlgLine(L)}<div class="row">${dlgBtn()}</div><div id="fvBox"></div>`); dlgBind();
+  g.sayBox($('#fvBox'), { en: 'Sure! Welcome to the forest!', ko: '', pron: '', id: 'forest' }, { free: true, nextLabel: '◀ 나중에', skip: () => g.closeModal(), pass: () => { g.closeModal(); if (!FV.a) return; hearts(FV.a, 4); say(`🌲 ${josa(nm, '이랑', '랑')} 숲에서 같이 놀아요! (친구를 누르면 할 것을 골라요)`); } });
+}
+function fvTalk() {
+  if (ghostOn()) return ghostWho(t => say(t), (SV_INFO[FV.id] || {}).pre);
+  if (!FV.a) return g.closeModal(); const nm = fvName(), F = fS(), P = pupS(), L = 'What do you want to do?';
+  if (FV.mode === 'coming') { FV.mode = 'follow'; FV.T = 0; return fvGreet(); }
+  if (FV.mode === 'going') { g.closeModal(); return say(`👋 ${josa(nm, '이가', '가')} 기차 타러 가요`); }
+  if (FV.mode !== 'follow') return g.closeModal();
+  const inTH = P_.pos.x >= TH_BOX[0] - 3 && P_.pos.x <= TH_BOX[1] + 3 && P_.pos.z >= TH_BOX[2] - 3 && P_.pos.z <= TH_BOX[3] + 3;
+  const atGd = gardenG && gardenG.position.distanceTo(P_.pos) < 12;
+  fvSpeak(L);
+  const it = [['th', '🏡 내 트리하우스 보여 주기', inTH && F.th && F.th.all && !FV.did.th, '트리하우스 옆에서 골라요'],
+    ['gd', '🦋 나비 정원 보여 주기', atGd && (F.bg || 0) > 0 && !FV.did.gd, '꽃 언덕 나비 정원에서 골라요'],
+    ['pup', `🐶 ${g.esc(P.name || '')} 소개하기`, !!P.name && !FV.did.pup, ''],
+    ['hunt', '🔍 같이 숨은 동물 찾기', !FV.hunt && FA_DAY.some(k => faM[k] && !fDay().got.includes(k)), ''], ['bye', '👋 잘 가! 인사하기', 1, '']];
+  const hint = it.filter(q => !q[2] && q[3] && !FV.did[q[0]] && (q[0] !== 'th' || (F.th && F.th.all)) && (q[0] !== 'gd' || (F.bg || 0) > 0)).map(q => q[1] + ' → ' + q[3]);
+  g.openModal(`<button class="bk close" data-c="1">✕</button><div class="h2">🚂 ${nm}</div>${dlgLine(L)}<div class="row">${dlgBtn()}</div><div style="display:flex;flex-direction:column;gap:8px;align-items:center">${it.filter(q => q[2]).map(([k, t]) => `<button class="bk y" data-fv="${k}" style="min-width:280px">${t}</button>`).join('')}</div>${hint.length ? `<p class="note">${hint.join('<br>')}</p>` : ''}${FV.hunt ? '<p class="note">🔍 숨은 동물을 찾으면 친구가 칭찬해 줘요</p>' : ''}<div class="nav"><button class="bk" id="fvX">◀ 이전</button><span></span></div>`); dlgBind();
+  document.querySelector('#box [data-c]').onclick = () => g.closeModal(); $('#fvX').onclick = () => g.closeModal();
+  document.querySelectorAll('#box [data-fv]').forEach(b => b.onclick = () => fvDo(b.dataset.fv));
+}
+function fvDo(k) {
+  const nm = fvName(), pn = pupS().name;
+  const R = { th: ['Welcome to my tree house!', 'Wow! Your tree house is so cool!'], gd: ['Look at my butterfly garden!', 'Wow! So many butterflies!'], pup: [`This is my puppy, ${pn}!`, `So cute! Hi, ${pn}!`], hunt: ["Let's find the animals together!", "Let's find the animals together!"], bye: ['Bye! Come again!', 'Bye, Jio! See you!'] }[k];
+  g.openModal(`<div class="h2">🚂 ${nm}</div><div id="fvBox"></div>`);
+  g.sayBox($('#fvBox'), { en: R[0], ko: '', pron: '', id: 'forest' }, { free: true, nextLabel: '◀ 이전', skip: fvTalk, pass: () => {
+    if (!FV.a || FV.mode !== 'follow') return g.closeModal();
+    if (k === 'bye') { g.closeModal(); fvLeave(R[1]); return; }
+    if (k === 'hunt') FV.hunt = 1; else FV.did[k] = 1;
+    const d = g.day(); d.wMis = (d.wMis || 0) + 1; g.save(); checkBonus();
+    if (k === 'pup') { pupSay('🐶 멍멍! 💕', 3); }
+    if (k !== 'hunt') { fvSay(R[1], 4); fvSpeak(R[1]); hearts(FV.a, 3); }
+    else { g.closeModal(); fvSay("Let's go! 🔍", 3); return say(`🔍 ${josa(nm, '이랑', '랑')} 같이 숨은 동물을 찾아요! 오늘의 동물 힌트는 토비 수첩에 있어요`); }
+    g.openModal(`<div class="h2">🚂 ${nm}</div>${dlgLine(R[1])}<div class="row">${dlgBtn()}</div><div class="nav"><button class="bk" id="fvB">◀ 이전</button><button class="bk g" id="fvN">다음 ▶</button></div>`); dlgBind();
+    $('#fvB').onclick = fvTalk; $('#fvN').onclick = () => g.closeModal();
+  } });
+}
 // 🏡 ③ 트리하우스 · 짚라인 · 숲 재료 (나뭇가지·덩굴 줍기 → 밧줄) · Toby 견본 + 짓기 체크리스트
 const F_JTREE = [70, 60], TH_BOX = [62, 79, 52, 69], ZIP_ANCHOR = [47, 68];
 const TH_REQ = [['floor', '🪵 나무 바닥 12칸', 'a floor'], ['ladder', '🪜 밧줄 사다리 3칸', 'a rope ladder'], ['rail', '🚧 울타리 난간 4칸', 'a railing'], ['lamp', '🏮 랜턴 1개', 'a lantern'], ['zip', '🛝 짚라인 (2개 연결)', 'a zipline'], ['deco', '🚩 깃발이나 🐦 새집', 'a flag']];
@@ -2909,7 +3006,7 @@ function zipStart(h) {
   const i = ZIPS.findIndex(a => a[0] === h.x && a[1] === h.y && a[2] === h.z), j = i < 0 ? -1 : zipPairIdx(i);
   if (j < 0) return say('🛝 짚라인은 2개를 이어야 해요! 8~40칸 떨어진 곳에 하나 더 놓아요');
   const a = ZIPS[i], b = ZIPS[j], A_ = new THREE.Vector3(a[0] + .5, a[1] + 2.6 - 2.05, a[2] + .5), B_ = new THREE.Vector3(b[0] + .5, b[1] + 2.6 - 2.05, b[2] + .5);
-  ZIP = { A: A_, B: B_, t: 0, T: Math.max(1.5, A_.distanceTo(B_) / 7), b }; sitting = true; g.speak('Wheee!'); say('🛝 짚라인 슝~!');
+  ZIP = { A: A_, B: B_, t: 0, T: Math.max(1.5, A_.distanceTo(B_) / 7), b }; sitting = true; g.speak('Wheee!'); say('🛝 짚라인 슝~!'); fvReact("Wow! You're so fast!", '🛝', 1200);
 }
 function tickZip(dt) {
   if (!ZIP) return; ZIP.t += dt; const k = Math.min(1, ZIP.t / ZIP.T), e = k * k * (3 - 2 * k);
@@ -8387,5 +8484,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-window.__w = { pupTap, pupS, PUPB: () => PUP_B, pupG: () => pupG, pupCare, campMenu, finnTalk, starShow, roastMm, spongeSoak, fCatch, gardenView, BUGSL: () => bugs, gardenAdd, ghostFix, invKeys, gameStart, friendObj, GMnow: () => GM, NBFx: () => NBF, zipStart, ZIPS: () => ZIPS, zipNow: () => ZIP, thScan, treeStart, thView, pkM: () => pkM, pkTap, faPlace, faM: () => faM, faTap, fDexView, faSpots: () => faSpots, finnTalk, fBook, fTour, trainRide, travel, svArrive, SV, svTalk, cartNow: () => CART, flyNow: () => FLY, spf: () => SPF, scStart, scEnd, scJio, SCG: () => SCG, getV: (x, y, z) => get(x, y, z), thStart, thBottleTap, thChestTap, nestTap, turtleTap, guestTap, sunnyTalk, resortQuestScan, slideStart, seaTap, samTalk, miaTalk, fishCast, seaS, cartTap, carts, CARTs: () => CART, cartAdd, snackMenu, snackShare, snackOrder2, SNACKS, gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, trickMenu, dragonG: () => dragonG, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
+window.__w = { FVg: () => FV, fvTalk, fvDo, pupTap, pupS, PUPB: () => PUP_B, pupG: () => pupG, pupCare, campMenu, finnTalk, starShow, roastMm, spongeSoak, fCatch, gardenView, BUGSL: () => bugs, gardenAdd, ghostFix, invKeys, gameStart, friendObj, GMnow: () => GM, NBFx: () => NBF, zipStart, ZIPS: () => ZIPS, zipNow: () => ZIP, thScan, treeStart, thView, pkM: () => pkM, pkTap, faPlace, faM: () => faM, faTap, fDexView, faSpots: () => faSpots, finnTalk, fBook, fTour, trainRide, travel, svArrive, SV, svTalk, cartNow: () => CART, flyNow: () => FLY, spf: () => SPF, scStart, scEnd, scJio, SCG: () => SCG, getV: (x, y, z) => get(x, y, z), thStart, thBottleTap, thChestTap, nestTap, turtleTap, guestTap, sunnyTalk, resortQuestScan, slideStart, seaTap, samTalk, miaTalk, fishCast, seaS, cartTap, carts, CARTs: () => CART, cartAdd, snackMenu, snackShare, snackOrder2, SNACKS, gameStart, friendObj, GM: () => GM, CO, startRide, coFriend, dbgPut: (k, x, y, z, r) => { if (!g.TEST) return; (S.rot = S.rot || {})[fkey(x, y, z)] = r || 0; (S.fcol = S.fcol || {})[fkey(x, y, z)] = Math.floor(Math.random() * FCOL.length); setBlock(x, y, z, B[k]); }, dbgTap: (x, y, z) => g.TEST && furnTap({ x, y, z, id: get(x, y, z) }), JF, jenAct: () => jenA, SPX, SPX_FN, castSpell, learnMenu, SPELLS, NBF, nbComeStart, talkNB, sopPaintStart, navPath, jioDoorOut, friendDoorTap, leo: () => ({ leoA, LF: NBF.leo.st, LPK }), leoPKStart, talkLeo, leoComeStart, vacStart, vacPlanAsk, vacEnMatch, roundEnd, inviteSay, inviteOpen, jfComeStart, newLetter, letterOpen, gbStart, gbArrive, gbPick, jfVisitTap, tapAnimal, animals: () => animals, jfSnowStart, snowAim, throwSnow, jPlayTurn, askOpen, askReply, askTarget, tapSnowman, JB, kidsTap, kidsEntry, kidsS, kidsOpen, trainStart, findHideSpot, jenConvo, J_INTRO, talkStudent, testPanel, groundY, height, broomMenu, ringDay, giftReveal, shop3, eatCandy, placeThChest, thDay, students: () => students, shopOliver, feedYard, starGame, broomStart, broomEnd, broom: () => broom, trickMenu, dragonG: () => dragonG, dragonTap, eggTap, chooseHouse, hcup, addHP, magicPlusTap, yardA: () => yardA, JF, jfInvite, jfHideStart, jfFound, jenA: () => jenA, thDay, boardTap, openThChest, digX, secretShelf, thChest: () => thChest, TH_POS, mapModal, protAt, pgTap, startRide, ride: () => ride, pgDay, hitPG, EXT, SZ, tickFriends, stuData, placeFriend, phaseNow, potionClass, potionRecipe, drinkPotion, potFx: () => potFx, owlArrive, letterOpen, letterBox, letterToday, newLetter, OWL_MS, dc, owlP: () => owlP, cauldron: () => cauldron, students: () => students, bugs: () => bugs, catchBug, bugBook, jarMenu, jarStage, talkStudent, hitStudent, hitBug, pickItem: k => selectItem(k, true), itemPicker, snowScoop, snowThrow, snowMan, look, shopEmma, tryOn, wardrobeMenu, salonMenu, redressGeo, girl: () => girl, REGION, travel, trainRide, lunaMenu, learnMenu, rungjiTest, spellBook, castSpell, SPELLS, mg, mgLevel, hitLuna, lunaG: () => lunaG, genRegion, cmdMenu, dogDo, dAct: () => dAct, magic: () => magic, startMagic, lifeT: () => lifeT, pasForm, pickTense, martTap, martClerkTalk, martList, martDisp, MART_LISTS, shearSheep, sheepLook, snowAction, throwSnow, balls: () => balls, drawSnowmen, coatVis: () => [coatG.visible, dogCoatG.visible], hitSnowman, LIFE, lifeMoment, lifeConvo, lifeCur: () => lifeCur, lifeLv, worldMap, trainParts, initStation, TIPS, tipCur: () => tipCur, tickTips, tipsMenu, giveLuck, clover: () => clover, setLuckAge: v => { luckAge = v; }, bonusReveal, setAirLow: () => { air = .3; }, flying: () => flying, setFly, jump, air: () => air, inWater, recomputeFlow, flowQ: () => flowQ, tickFlow, setJHeld: v => { jHeld = v; }, skyAt, blkAt, chunksOf: () => chunks, env, setEnv: (t, w) => { env().t = t; if (w) env().w = w; lastPhase = null; hud(); }, isNight, sleepNight, useBed, newMorning, U, owlVis: () => owl.visible, action, aimAt: (x, y) => aim(x, y), jenFast: v => { jenSpeed = v; }, jenWorld, jen: () => S.jen, jenUnlock, talkJenny, jenMenu, jenA: () => jenA, JSTAGE, stageCells, jenOwn, jHearts, jenXP, sunDecor: () => sunDecor, jenAni: () => jenAni, jenBuildQ: () => jenBuild, paintHot, debugHits: (x, y) => { aim(x, y); return JSON.stringify({ dog: ray.intersectObject(dog, true).length, disp: hitDisplay(), drop: !!hitDrop(), vill: (hitVillager() || {}).v && hitVillager().v.id }); }, orderItem, shopMenu, furnTap, wordQuiz, displays: () => displays, isSitting: () => sitting, VSHOP, vreqOf: vreq, reqSentence, mapMenu, ZONES, tickGuide, height, FIELD_CHESTS, CAVE, lightAt, relight, bpCheck, bpMenu, placeBlueprint, DESIGNS, bpProgress, bpCells, chestMenu, useBed, toggleDoor, setYaw: v => { yaw = v; }, cam: () => camera, dogPos: () => D_.pos, villagers: () => villagers, talkVillager, todayReq, reqProgress, feedDog, cnt, tableMenu, furnaceMenu, drops: () => drops, rebuildFences, toggleGate, animalIn, tapCrop, plant, crops: () => crops, potMenu, recipeBook, RECIPES, cookDone, S, animals: () => animals, P_, KIND, penOf, tapAnimal, setBlock, B, get, eat, birth, smallGift, bigGiftCheck, tickTime, missionThen, holding, setSel: (k, m) => { sel = k; mode = m || 'place'; paintHot(); }, gateCheck, isLocked: () => locked };
 document.fonts.load('28px Jua').catch(() => {}).finally(init);
