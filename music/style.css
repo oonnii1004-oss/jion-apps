@@ -1,6 +1,6 @@
 @font-face{font-family:Jua;src:url(vendor/jua-korean-400-normal.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Jua;src:url(vendor/jua-latin-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0020-007E}
-:root{--a:#60A5FA;--b:#C084FC;--bg:#F0F6FF;--point:#C084FC;--ink:#4A3B5C;--soft:#76688A;--line:color-mix(in srgb,var(--a) 22%,#fff);--grad:linear-gradient(135deg,var(--a),var(--b));--sh:0 8px 24px color-mix(in srgb,var(--b) 24%,transparent)}
+:root{--a:#60A5FA;--b:#C084FC;--bg:#F0F6FF;--point:#C084FC;--btn:#2F6FDB;--one:#E06A00;--ink:#4A3B5C;--soft:#76688A;--line:color-mix(in srgb,var(--a) 22%,#fff);--grad:linear-gradient(135deg,var(--a),var(--b));--sh:0 8px 24px color-mix(in srgb,var(--b) 24%,transparent)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overscroll-behavior:none}
@@ -60,6 +60,13 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .opt button{min-width:48px;height:50px;padding:0 10px;border-radius:17px;background:#fff;font-size:20px;color:var(--soft)}
 .opt button.on{background:color-mix(in srgb,var(--point) 30%,#fff);color:var(--ink)}
 .opt button small{font-size:14px;margin-left:4px}
+.opt .st{position:relative;width:48px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:#878D98}
+.opt .st svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;display:block}
+.opt .st.on{background:var(--btn);color:#fff}.opt .st.one{background:var(--one);color:#fff}
+.opt .st b{position:absolute;right:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;color:#4A3B5C;font-size:13px;line-height:17px;text-align:center}
+.opt .st.lk{color:#E11D2E}.opt .st.lk svg{fill:currentColor}
+.opt .st em{font-style:normal;filter:grayscale(1);opacity:.55}
+.opt .st.zz{flex-direction:column;background:#7C3AED;color:#fff}.opt .st.zz em{filter:none;opacity:1;font-size:18px;line-height:20px}.opt .st.zz small{margin:0;font-size:12px;line-height:14px;white-space:nowrap}
 .opt .off{opacity:.55}
 @media(min-width:560px) and (orientation:landscape){
  .now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;column-gap:30px}

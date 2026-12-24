@@ -107,11 +107,11 @@ export function prev() {
 }
 function replay(natural) { if (mounted !== P.id) return start(P.id); audio.currentTime = 0; lastCur = 0; if (natural) { listened = 0; counted = false; } go(); }
 export function seek(t) { if (!audio.readyState) { pendingPos = t; } else { audio.currentTime = t; lastCur = t; } update(); remember(); }
-export function cycleRepeat() { P.repeat = { all: 'one', one: 'off', off: 'all' }[P.repeat]; toast({ all: '🔁 전체 반복', one: '🔂 이 노래만 반복', off: '반복 안 해' }[P.repeat]); remember(true); update(); }
+export function cycleRepeat() { P.repeat = { all: 'one', one: 'off', off: 'all' }[P.repeat]; toast({ all: '🔁 전체 반복', one: '🔂 한 곡 반복', off: '반복 꺼짐' }[P.repeat], 1500); remember(true); update(); }
 export function toggleShuffle() {
   P.shuffle = !P.shuffle; const now = listSongs(P.list).map(s => s.id), ids = P.list === 'top' && P.order.length ? now.filter(x => P.order.includes(x)).concat(P.order.filter(x => !now.includes(x))) : now;
   P.order = P.shuffle ? [P.id, ...mix(ids.filter(x => x !== P.id))].filter(Boolean) : ids;
-  toast(P.shuffle ? '🔀 노래를 섞었어' : '차례대로 들을게'); remember(true); update(); preloadNext();
+  toast(P.shuffle ? '🔀 랜덤 듣기' : '순서대로', 1500); remember(true); update(); preloadNext();
 }
 export function setSleep(v) { P.sleep = v === 'song' ? { song: true } : v ? { until: Date.now() + v * 60000 } : null; volume(); update(); }
 

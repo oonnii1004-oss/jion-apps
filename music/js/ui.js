@@ -3,7 +3,7 @@ import * as st from './store.js';
 import * as cloud from './cloud.js';
 import * as pl from './player.js';
 import { P, LISTS, label, myLists, myList, saveMyList } from './player.js';
-import { S, missing, sync } from './sync.js';
+import { S, missing, sync, sendNow } from './sync.js';
 import { coverEl } from './covers.js';
 import { THEMES, chosen, current, REQ } from './theme.js';
 import * as fx from './fx.js';
@@ -114,18 +114,24 @@ function nowView() {
   if (N.wave) requestAnimationFrame(() => { if (el.isConnected && el.scrollHeight > el.clientHeight + 1) { N.wave.hidden = true; fx.kick(); } });   // 자리가 모자라면 물결 막대는 빼고
   return el;
 }
+const B = {                                  // 켜짐이 한눈에 보이는 버튼 그림 (색은 style.css 의 .st)
+  rep: '<svg viewBox="0 0 24 24"><path d="M17 2.500l3.500 3.500L17 9.500M3.500 11.500V10a4 4 0 0 1 4-4h13M7 21.500L3.500 18 7 14.500M20.500 12.500V14a4 4 0 0 1-4 4h-13"/></svg>',
+  mix: '<svg viewBox="0 0 24 24"><path d="M17 3.500l3.500 3.500L17 10.500M17 13.500l3.500 3.500-3.500 3.500M3.500 7h3.200c1.600 0 3 .8 3.900 2.100l2.800 5.800c.9 1.300 2.300 2.100 3.900 2.100h3M3.500 17h3.200c1.300 0 2.500-.5 3.300-1.500M14 8.500c.8-1 2-1.500 3.300-1.500h3"/></svg>',
+  like: '<svg viewBox="0 0 24 24"><path d="M12 20.500C5 15.800 3 12.500 3 8.900A4.900 4.900 0 0 1 12 6.300a4.900 4.900 0 0 1 9 2.600c0 3.600-2 6.900-9 11.600z"/></svg>',
+};
 function drawCtl() {
   if (!N.el) return; const p = pl.playing();
   N.which.textContent = which(); N.play.innerHTML = I[p ? 'pause' : 'play']; N.play.setAttribute('aria-label', p ? '잠깐 멈추기' : '재생');
   const o = (l, t, f, c) => h('button', { 'aria-label': l, class: c, onclick: f }, t), like = P.id && st.liked(P.id), sz = st.setting('lyric', 2), sl = P.sleep;
+  const st3 = (l, x, f, c) => o(l, x, f, 'st ' + c), pic = k => h('span', { html: B[k] });
   const set = d => () => { const v = Math.min(3, Math.max(1, sz + d)); st.setSetting('lyric', v); toast('가사 글자 ' + ['', '작게', '보통', '크게'][v]); };
   N.opt.replaceChildren(
-    o({ all: '전체 반복', one: '한 곡 반복', off: '반복 안 함' }[P.repeat], P.repeat === 'one' ? '🔂' : '🔁', pl.cycleRepeat, P.repeat === 'off' ? 'off' : 'on'),
-    o(P.shuffle ? '섞기 켜짐' : '섞기 꺼짐', '🔀', pl.toggleShuffle, P.shuffle ? 'on' : 'off'),
-    o(like ? '좋아요 빼기' : '좋아요', like ? '❤️' : '🤍', () => P.id && heart(P.id), like ? 'on' : ''),
+    st3({ all: '전체 반복', one: '한 곡 반복', off: '반복 꺼짐' }[P.repeat], [pic('rep'), P.repeat === 'one' ? h('b', {}, '1') : ''], pl.cycleRepeat, { all: 'on', one: 'one', off: '' }[P.repeat]),
+    st3(P.shuffle ? '섞기 켜짐' : '섞기 꺼짐', pic('mix'), pl.toggleShuffle, P.shuffle ? 'on' : ''),
+    st3(like ? '좋아요 빼기' : '좋아요', pic('like'), () => P.id && heart(P.id), like ? 'lk' : ''),
     o('가사 글자 작게', h('span', { style: 'font-size:15px' }, '가'), set(-1), sz === 1 ? 'off' : ''),
     o('가사 글자 크게', h('span', { style: 'font-size:25px' }, '가'), set(1), sz === 3 ? 'off' : ''),
-    o('잠들기 타이머', ['😴', sl ? h('small', {}, sl.song ? '이 곡까지' : Math.max(1, Math.ceil((sl.until - Date.now()) / 60000)) + '분') : ''], sleepSheet, sl ? 'on' : ''));
+    st3('잠들기 타이머', [h('em', {}, '😴'), sl ? h('small', {}, sl.song ? '이 곡만' : Math.max(1, Math.ceil((sl.until - Date.now()) / 60000)) + '분') : ''], sleepSheet, sl ? 'zz' : ''));
 }
 function tickNow(force) {
   if (!N.el || (force !== true && !N.el.isConnected)) return; const { cur, dur } = pl.time();
@@ -273,7 +279,7 @@ function request() {
   const t = h('input', { type: 'text', maxlength: '60', placeholder: '노래 제목' }), a = h('input', { type: 'text', maxlength: '40', placeholder: '몰라도 괜찮아' });
   const mine = Object.values(st.db.requests).sort((x, y) => y.at - x.at).slice(0, 5);
   sheet('듣고 싶은 노래', h('label', {}, '어떤 노래야?', t), h('label', {}, '누가 불렀어?', a),
-    h('button', { class: 'big', onclick: () => { const title = t.value.trim(); if (!title) return toast('노래 제목을 적어 줘!'); st.write('requests/' + rid('r'), { title, artist: a.value.trim(), at: st.now(), st: 'new' }); closeSheet(); toast('신청했어! 조금만 기다려 줘 🎵'); } }, '신청하기'),
+    h('button', { class: 'big', onclick: () => { const title = t.value.trim(); if (!title) return toast('노래 제목을 적어 줘!'); const p = 'requests/' + rid('r'); st.write(p, { title, artist: a.value.trim(), at: st.now(), st: 'new' }); closeSheet(); toast('엄마한테 전하는 중… 🎵', 20000); sendNow(p).then(ok => toast(ok ? '엄마한테 전했어! 💌' : '인터넷이 되면 엄마한테 전할게!', 3500)); } }, '신청하기'),
     mine.length ? h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, '내가 신청한 노래'), mine.map(r => h('div', {}, `${r.title} · ${{ new: '신청했어', seen: '찾고 있어', done: '들어왔어! 🎉' }[r.st] || ''}`))) : null);
   $('#sheet h2').prepend(h('span', { class: 'reqi', html: REQ }));   // 버튼과 같은 편지 문 강아지
 }

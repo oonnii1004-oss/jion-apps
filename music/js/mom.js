@@ -9,6 +9,7 @@ import { REQ } from './theme.js';
 import { isTimed, stripLrc, shiftLrc } from './tags.js';
 import { rename } from './lrclib.js';
 import { hear, findAll, whoIs, autoFill, toCheck, newCover, A } from './fill.js';
+import { pushCard, mayOpen } from './push.js';
 import { askSheet, listenBtns, fixedSongs, fixedList, askOn, askSwitch } from './ask.js';
 import * as aid from './aid.js';
 import { tapSheet } from './tapsync.js';
@@ -63,12 +64,13 @@ export async function openMom() {
 }
 const enter = () => { unlocked = true; setMom('home'); autoFill({ skip: () => U.busy }); sync(); cloud.checkStore(); };   // 빠진 가사·표지는 뒤에서 저절로 다시 찾는다
 on('fill', () => { if (V.mom === 'home') soon(); });
+export function openRequests() { if (!mayOpen()) return; closeSheet(); setMom('requests'); sync(); }      // 알림을 눌렀을 때: 신청 목록만 바로 연다. 다른 엄마 화면은 비밀번호를 묻는다
 export function momClosed() { unlocked = false; }
 let hidAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (V.mom && !U.busy && Date.now() - hidAt > 10 * 60000) setMom(null); });
 
 /* ---------- 화면 ---------- */
-const go = p => () => { if (p === 'stats') sync(true); V.mom = p; render(); $('#view').scrollTop = 0; };
+const go = p => () => { if (!unlocked && p !== 'requests') return openMom(); if (p === 'stats') sync(true); V.mom = p; render(); $('#view').scrollTop = 0; };
 const head = (t, back = 'home') => h('div', { class: 'hd' }, h('button', { class: 'ic', 'aria-label': '뒤로', onclick: back ? go(back) : () => setMom(null) }, '←'), h('h2', {}, t));
 const used = () => Object.values(st.db.songs).filter(s => !s.gone).reduce((a, s) => a + (s.size || 0) + (s.csize || 0), 0);
 const trashed = () => Object.entries(st.db.songs).filter(([, s]) => s.deleted && !s.purged && st.now() - s.deleted < 30 * DAY).map(([id, s]) => ({ id, ...s })).sort((a, b) => b.deleted - a.deleted);
@@ -344,7 +346,7 @@ function setup() {
     h('div', { class: 'card' }, h('h3', {}, '이 기기에 노래 받기'), h('div', { class: 'two' }, h('button', { class: 'pill' + (any ? '' : ' on'), onclick: pick('wifi') }, '와이파이에서만'), h('button', { class: 'pill' + (any ? ' on' : ''), onclick: pick('any') }, '언제나 받기')),
       h('p', { class: 'hint' }, w === null ? '이 기기는 와이파이인지 알 수 없어요. 와이파이에 연결한 뒤 아래 버튼을 눌러 주세요.' : w ? '지금 와이파이에 연결돼 있어요.' : '지금은 와이파이가 아니에요. 아래 버튼을 누르면 휴대폰 데이터를 써요.'),
       h('button', { class: 'big', disabled: !n || S.busy || !cloud.signedIn(), onclick: async () => { const p = downloads(true); soon(); const ok = await p; toast(ok === false ? '몇 곡을 받지 못했어요. 인터넷을 확인해 주세요' : '다 받았어요 ✓'); } }, S.busy ? `${S.left}곡 받는 중` : n ? `지금 받기 (${n}곡)` : '전체 곡 저장 완료 ✓')),
-    fxCard(), aidCard(), verCard(),
+    pushCard(), fxCard(), aidCard(), verCard(),
     h('div', { class: 'card' }, h('h3', {}, '엄마 모드 비밀번호'), h('button', { class: 'pill', onclick: () => newPin('새 비밀번호', () => { toast('비밀번호를 바꿨어요'); render(); }) }, '비밀번호 바꾸기')));
 }
 on('sync', () => { if (V.mom === 'setup' || V.mom === 'home') soon(); });

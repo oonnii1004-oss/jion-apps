@@ -4,4 +4,8 @@ window.JIOMUSIC_CONFIG = {
   apiKey: 'AIzaSyComXkLldMJ-U9XBEgLMTaDSI6EidThOGM',
   databaseURL: 'https://jio-music-e1861-default-rtdb.asia-southeast1.firebasedatabase.app',
   storageBucket: 'jio-music-e1861.firebasestorage.app',
+  // 신청 알림을 받을 때만 쓴다
+  projectId: 'jio-music-e1861',
+  senderId: '647534681507',
+  appId: '1:647534681507:web:d34bb9697ad92a2290ce16',
 };

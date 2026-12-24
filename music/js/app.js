@@ -4,6 +4,7 @@ import * as pl from './player.js';
 import { sync } from './sync.js';
 import { applyTheme } from './theme.js';
 import { drawTop, render, soon } from './ui.js';
+import { openRequests } from './mom.js';
 import { U } from './upload.js';
 import { on } from './util.js';
 
@@ -23,6 +24,10 @@ applyTheme(); drawTop(); render();
 await pl.boot(); soon();                  // 입력 중이면 화면을 다시 그리지 않는다 (연결 화면에서 쓰던 글이 지워지지 않게)
 sync();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// 신청 알림을 눌러서 열었을 때
+const fromPush = () => openRequests();
+if (new URLSearchParams(location.search).get('go') === 'req') { history.replaceState(history.state, '', location.pathname); fromPush(); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'open-requests') fromPush(); });
 setInterval(applyTheme, 3600000);          // 계절이 바뀌면 색도 바뀐다
 
 // 새 버전: 앱을 켤 때, 다시 열 때(화면으로 돌아올 때)마다 확인하고, 받아 두면 안전할 때 바로 바꾼다.

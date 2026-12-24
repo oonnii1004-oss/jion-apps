@@ -1,10 +1,11 @@
 import { setting } from './store.js';
 import { on, emit } from './util.js';
+// btn: 켜진 반복·섞기 버튼 색. one: 한 곡 반복 색 (기본 주황, 가을은 테마 색이 붉어서 청록)
 export const THEMES = {
-  spring: { name: '코튼캔디', season: '봄', a: '#FF4FA3', b: '#8B5CF6', bg: '#FFF0F7', point: '#FF4FA3' },
-  summer: { name: '민트 소다', season: '여름', a: '#2DD4BF', b: '#38BDF8', bg: '#ECFEFF', point: '#FACC15' },
-  autumn: { name: '선셋 팝', season: '가을', a: '#FF6B6B', b: '#FFA94D', bg: '#FFF7ED', point: '#FF6B6B' },
-  winter: { name: '눈꽃', season: '겨울', a: '#60A5FA', b: '#C084FC', bg: '#F0F6FF', point: '#C084FC' },
+  spring: { name: '코튼캔디', season: '봄', a: '#FF4FA3', b: '#8B5CF6', bg: '#FFF0F7', point: '#FF4FA3', btn: '#DB2777' },
+  summer: { name: '민트 소다', season: '여름', a: '#2DD4BF', b: '#38BDF8', bg: '#ECFEFF', point: '#FACC15', btn: '#0B857B' },
+  autumn: { name: '선셋 팝', season: '가을', a: '#FF6B6B', b: '#FFA94D', bg: '#FFF7ED', point: '#FF6B6B', btn: '#BE2A3E', one: '#0E7490' },
+  winter: { name: '눈꽃', season: '겨울', a: '#60A5FA', b: '#C084FC', bg: '#F0F6FF', point: '#C084FC', btn: '#2F6FDB' },
 };
 export const seasonOf = m => m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 export const chosen = () => { const v = setting('theme', 'auto'); return THEMES[v] ? v : 'auto'; };
@@ -13,7 +14,7 @@ let shown = '';
 export function applyTheme() {
   const k = current(), t = THEMES[k]; if (shown === k) return; shown = k;
   const s = document.documentElement.style;
-  s.setProperty('--a', t.a); s.setProperty('--b', t.b); s.setProperty('--bg', t.bg); s.setProperty('--point', t.point);
+  s.setProperty('--a', t.a); s.setProperty('--b', t.b); s.setProperty('--bg', t.bg); s.setProperty('--point', t.point); s.setProperty('--btn', t.btn); s.setProperty('--one', t.one || '#E06A00');
   document.querySelector('meta[name=theme-color]').content = t.bg; emit('themed');
 }
 on('data', p => p === 'settings' && applyTheme());

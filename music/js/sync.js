@@ -47,6 +47,12 @@ async function send() {
   if (err) throw err;
 }
 
+// 한 가지 기록만 지금 바로 보내 본다. 서버에 저장됐으면 true (못 보내면 대기열에 남아 나중에 저절로 간다)
+export async function sendNow(path) {
+  const body = st.outbox[path]; if (!body) return true; if (!navigator.onLine || !cloud.signedIn()) return false;
+  try { await cloud.rtdb(path, { method: 'PATCH', body }); await st.done(path, body); return true; } catch { return false; }
+}
+
 /* ---------- 노래 받기 ---------- */
 export const missing = () => st.songs().filter(s => !saved.has(s.id));
 const inflight = {}; let netFail = false;
