@@ -43,6 +43,7 @@ textarea{min-height:120px}
 .nav button:disabled{opacity:.35}
 #toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font:400 15px Jua,sans-serif;display:none;z-index:9;max-width:92vw;text-align:center}
 .bar{height:10px;background:var(--paper);border-radius:6px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--red)}
+.or1{font:400 16px Jua,sans-serif;color:var(--soft);margin-bottom:4px}.or1.on{color:#9A4F00}.row.orw{background:#FFF1E0;color:#7A3E00;border-radius:12px;border-bottom:0;padding:9px 12px;margin:4px 0}.orw .note{color:#7A3E00}.b:disabled{opacity:.35}
 </style>
 </head>
 <body>
@@ -51,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612261600"></script>
+<script src="core.js?v=2612261700"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -83,9 +84,35 @@ function render() {
   if (Sync.code && comp.noteLate >= 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">📒 단꿈노트 1회독이 <b>${comp.noteLate}개</b> 밀려 있어요. 지오 화면엔 하루 1개씩 순서대로 떠요.</div>`);
 }
 
+/* ⏱ 걸린 시간 (맨 위): 주황색만 보면 됨. 오늘 한 칸이 아직 없으면 어제 것을 먼저 보여줌 */
+let tkDay = null;
+function timeCard(s, comp, T) {
+  const has = k => Object.keys((s.days[k] || {}).c || {}).length, k = tkDay || (has(T) || T <= START || !has(addD(T, -1)) ? T : addD(T, -1)), d = s.days[k] || {}, y = k === T ? '오늘' : k === addD(T, -1) ? '어제' : fmtMD(k);
+  const L = tasksFor(s, k, comp).filter(t => t.checked || (d.t || {})[t.id]).map(t => { const x = (d.t || {})[t.id], m = takeMin(x), g = (d.gs || {})[t.id] || {}, low = takeLow(k, t.id), bad = takeBad(s, k, t.id), n = [];
+    if (!t.checked) return { t, v: x && x.s && !x.e ? '하는 중' : '—', n };
+    if (bad) n.push(t.id === 'en' ? `${low}분이 안 돼요. 소리를 끝까지 들었는지 봐 주세요.` : `${low}분이 안 돼요. 문단 요약까지 했는지 봐 주세요.`);
+    if (m == null) n.push('잰 시간이 없어요 (▶ 시작 없이 체크한 칸)');
+    else if (x.auto) n.push('▶ 시작을 안 누르고 열어서 실제보다 짧을 수 있어요');
+    else if (x.late) n.push(`${x.late}분 늦게 시작을 눌러서 실제보다 짧을 수 있어요`);
+    if (m != null && m > durOf(k, t) * 2 && m > durOf(k, t) + 30) n.push('동그라미를 늦게 눌렀을 수 있어요');
+    if (x && x.est && m != null) n.push(`지오 예상 ${x.est}분`);
+    if (g.done) n.push((g.v || {}).noph ? '단계는 다 했고 사진은 없어요' : '단계 모두 완료');
+    if (g.done && String((g.v || {}).dn ?? '') !== '') n.push(`틀린 문제 ${esc(g.v.dn)}개`);
+    return { t, m, v: m == null ? '—' : m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`, n, bad }; });
+  L.sort((a, b) => (b.bad ? 1 : 0) - (a.bad ? 1 : 0) || (b.m != null ? 1 : 0) - (a.m != null ? 1 : 0));
+  const n = L.filter(x => x.bad).length, past = [];
+  for (let i = 0; i < 7; i++) { const q = addD(T, -i); if (q === k || q < START) continue; const b = tasksFor(s, q, comp).filter(t => takeBad(s, q, t.id)); if (b.length) past.push(`${fmtMD(q)}(${WD[dow(q)]}) ${b.map(t => `${esc(t.name)} ${takeMin(s.days[q].t[t.id])}분`).join(', ')}`); }
+  return `<div class="card" ${n ? 'style="border-color:#D98324"' : ''}><div class="h2">⏱ ${y} 걸린 시간</div>
+    <div class="or1 ${n ? 'on' : ''}">${n ? `확인할 것 ${n}개 · 주황색만 보시면 돼요` : L.some(x => x.m != null) ? '주황색으로 볼 칸이 없어요' : L.length ? '이날은 잰 시간이 없어요' : '아직 한 칸이 없어요'}</div>
+    ${L.map(x => `<div class="row ${x.bad ? 'orw' : ''}"><div><b>${esc(x.t.name)}</b>${x.n.length ? `<div class="note">${x.n.join(' · ')}</div>` : ''}</div><b>${x.v}</b></div>`).join('')}
+    ${past.length ? `<div class="note" style="margin-top:8px"><b style="color:#9A4F00">최근 7일 주황</b><br>${past.join('<br>')}</div>` : ''}
+    <div class="note" style="margin-top:8px">주황색 기준: 독해 15분 미만, 영어 원서는 월·수 20분 미만, 화·목·금 25분 미만. 지오 화면에는 안 보여요.</div>
+    <div class="bs" style="margin-top:8px;justify-content:space-between"><button class="b" data-tkd="${addD(k, -1)}" ${k <= START ? 'disabled' : ''}>◀ 이전 날</button><button class="b" data-tkd="${addD(k, 1)}" ${k >= T ? 'disabled' : ''}>다음 날 ▶</button></div></div>`;
+}
+
 /* 1. 날짜별 확인 · 취소 · 사정 있는 날 */
 function pDays(s, comp, T) {
-  let h = `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. <b>🤒 아픈 날</b>은 알람까지 한 번에 꺼지고 지오에게 '푹 쉬자' 화면이 나와요. 외출 같은 날은 <b>🌈 다른 사정</b>(이것도 알람이 꺼져요). 지난 날짜도 누를 수 있어요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
+  let h = timeCard(s, comp, T) + `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. <b>🤒 아픈 날</b>은 알람까지 한 번에 꺼지고 지오에게 '푹 쉬자' 화면이 나와요. 외출 같은 날은 <b>🌈 다른 사정</b>(이것도 알람이 꺼져요). 지난 날짜도 누를 수 있어요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
   { const t1 = addD(T, 1), sick = excused(s, T) && sickOf(s, T), ex1 = excused(s, t1), M = T.slice(0, 7); let a = [], e = [];
     for (let k = M + '-01'; k <= T; k = addD(k, 1)) if (excused(s, k)) (sickOf(s, k) ? a : e).push(fmtMD(k));
     if (sick || ex1) h += `<div class="row"><div><b>내일 ${fmtMD(t1)} (${WD[dow(t1)]})</b><div class="note">미리 눌러 두면 내일 아침 알람도 안 울려요.</div></div><div class="bs"><button class="b rain ${ex1 ? 'on' : ''}" data-sk="${t1}">${ex1 ? '🤒 내일도 쉬기로 함' : '🤒 내일도 쉬기'}</button></div></div>`;
@@ -99,6 +126,7 @@ function pDays(s, comp, T) {
       <div class="bs" style="flex-direction:column;align-self:start">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex && d.sk ? 'on' : ''}" data-sk="${k}">${ex && d.sk ? '🤒 해제' : '🤒 아픈 날'}</button><button class="b rain ${ex && !d.sk ? 'on' : ''}" data-ex="${k}">${ex && !d.sk ? '🌈 해제' : '🌈 다른 사정'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
+  $('#page').querySelectorAll('[data-tkd]').forEach(b => b.onclick = () => { tkDay = b.dataset.tkd; render(); });
   $('#page').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = b.dataset.cx; Sync.set(`days/${k}/done`, null); Sync.set(`days/${k}/cx`, Date.now()); toast(`${fmtMD(k)} 황금 도장을 취소했어요`); });
   $('#page').querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
     const k = b.dataset.ph, o = document.createElement('div'); o.className = 'ov'; o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;overflow:auto;padding:16px;color:#fff';

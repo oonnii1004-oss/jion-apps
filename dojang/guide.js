@@ -200,6 +200,7 @@ function gsOpen(T, id) {
   if (document.querySelector('.gsov.stp1')) return;
   const sv = gsOf(T, id) || {}; GV = JSON.parse(JSON.stringify(sv.v || {})); GT = T; if (id === 'wr') GV.tone = wrT(T)[0] === '편지' ? '편지' : '첫단추';
   const ta = gsTask(T, id), k = f4Of(id), o = gOv('', 'stp1'), nm = SHORT[id] || ta.name;
+  if (!(((Sync.state.days[T] || {}).t) || {})[id]) Sync.set(`days/${T}/t/${id}`, { s: Date.now(), auto: 1 });   /* ▶ 시작을 안 누르고 열어도 시간은 잼 */
   let i = Math.min(sv.done ? 0 : sv.i || 0, gsSteps(T, id).length - 1), lv = gLv(T, k), g = sv.g || [], peek = false;
   const save = x => Sync.set(`days/${T}/gs/${id}`, Object.assign({ i, v: GV, g, at: Date.now() }, sv.done ? { done: sv.done } : {}, x || {}));
   const hid = () => { if (document.hidden && o.isConnected) save(); }; document.addEventListener('visibilitychange', hid);

@@ -568,12 +568,16 @@ function allMarks(s) {
 }
 
 /* ---------- 걸린 시간 (시행착오 기간) : days/<날짜>/t/<칸> = { s: 시작, e: 끝 } ---------- */
+/* 걸린 시간이 너무 짧은지 (엄마 리모컨 주황 표시, 2026-12-26): 독해 15분 미만 · 영어 원서 월·수 20분, 화·목·금 25분 미만 */
+const takeMin = x => x && x.s && x.e && x.e > x.s ? Math.max(1, Math.round((x.e - x.s - (x.pm || 0)) / 60000)) : null;
+const takeLow = (k, id) => ['dj3', 'dj4', 'dj3b'].includes(id) ? 15 : id === 'en' ? ([1, 3].includes(dow(k)) ? 20 : 25) : 0;
+const takeBad = (s, k, id) => { const d = s.days[k] || {}, m = takeMin((d.t || {})[id]); return m != null && (d.c || {})[id] != null && m < takeLow(k, id); };
 function timeStats(s, since) {
   const out = {};
   Object.entries(s.days || {}).forEach(([k, d]) => {
     if (since && k < since) return;
     Object.entries((d && d.t) || {}).forEach(([id, x]) => {
-      if (!x || !x.s || !x.e || x.e <= x.s || x.late) return;   /* 늦게 시작한 칸은 실제 시간이 짧게 잡혔을 수 있어 평균에서 뺌 */
+      if (!x || !x.s || !x.e || x.e <= x.s || x.late || x.auto) return;   /* 늦게 시작한 칸은 실제 시간이 짧게 잡혔을 수 있어 평균에서 뺌 */
       const m = Math.round((x.e - x.s - (x.pm || 0)) / 60000); if (m < 1 || m > 240) return;
       (out[id] = out[id] || []).push(m);
     });
