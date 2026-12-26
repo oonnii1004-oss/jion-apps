@@ -210,12 +210,12 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612221900"></script>
+<script src="core.js?v=2612261030"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '글쓰기': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c', '학교': 't-c' };
-const SHORT = { sch: '알림장', bag: '가방 챙기기', hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', mn: '미니논술', dn2: '단꿈논술', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { sch: '알림장', bag: '가방 챙기기', hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', mn: '미니논술', wr: '끄적끄적 글쓰기', el: '선거 준비', en: '영어 원서', gc: '한능검 기출', bk: '독후감 책 읽기', dn2: '단꿈논술', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { hw: '스쿨리뷰 등', oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
@@ -356,7 +356,7 @@ function planView(s, T, comp, plan) {
       let base = done.length ? Math.max(...done) : b.start;
       const li = b.rows.findIndex(r => r.t && !r.t.checked), prev = b.rows[li - 1];
       if (done.length && prev && prev.rest) base += REST_MIN;
-      const rem = b.rows.slice(li), curDur = rem[0].dur, after = rem.slice(1).reduce((a, r) => a + (r.gap ? 0 : r.rest || !r.t.checked ? r.dur : 0), 0);
+      const rem = b.rows.slice(li), curDur = rem[0].dur, after = rem.slice(1).reduce((a, r) => a + (r.gap ? (r.hold ? r.dur : 0) : r.rest || !r.t.checked ? r.dur : 0), 0);
       const proj = Math.max(now, base + curDur) + after, diff = proj - b.end;
       const restsLeft = rem.some(r => r.rest);
       if (diff <= -3) { st = `<span class="ok fast">⚡ 예정보다 ${-diff}분 빨라! ${hmM(proj)}에 끝나겠다</span>`; shift = diff; }
@@ -429,13 +429,13 @@ function dueInfo(T) {   /* 지금 시작해야 하는 칸과 그 시각(ms) */
   const rows = b.rows, i = rows.findIndex(r => r.t && !r.t.checked && !NO_START.includes(r.t.id)); if (i < 0) return null;
   const r = rows[i], id = r.t.id, x = (d.t || {})[id]; if (x && x.s) return null;
   if ((d.pz || {})[id]) return null;   /* ⏸·▶ 칸은 알림 없음 */
-  let anchor = null;
-  for (let j = i - 1; j >= 0; j--) { const q = rows[j]; if (q.gap) continue;
+  let anchor = null, hold = 0;   /* hold: 정해진 시각까지 쉬는 칸(영어 11:00) — 앞 칸을 일찍 끝내도 그 전엔 안 울림 */
+  for (let j = i - 1; j >= 0; j--) { const q = rows[j]; if (q.gap) { if (q.hold) hold = base + r.at * 60000; continue; }
     if (q.rest) { const rs = (d.rest || {})[q.after]; if (rs) { anchor = rs + REST_MIN * 60000 + 60000; break; } continue; }
     if (q.t && q.t.checked && !NO_START.includes(q.t.id)) { const a = (d.at || {})[q.t.id]; if (a) anchor = Math.max(anchor || 0, a + (rows[j + 1] && rows[j + 1].rest ? REST_MIN * 60000 + 60000 : 120000)); }
     break; }
   if (anchor && Date.now() < anchor - 60000 && (d.rest || {})[(rows[i - 1] || {}).after]) return null;   /* 쉬는 중 */
-  const due = Math.max(base + b.start * 60000, anchor || base + r.at * 60000);
+  const due = Math.max(base + b.start * 60000, anchor || base + r.at * 60000, hold);
   return { id, due, name: SHORT[id] || r.t.name };
 }
 function startTile(T, id) {
@@ -774,7 +774,7 @@ function pWeek(s, comp, rw, T) {
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj4: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', rd3: 'rd', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { rd: '빨강도형', chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
-  const order = ['sch', 'bag', 'anr', 'note', 'math', 'hw', 'calc', 'rd', 'hk', 'chubi', 'dj', 'mn', 'oo', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
+  const order = ['sch', 'bag', 'anr', 'note', 'math', 'hw', 'calc', 'rd', 'en', 'hk', 'gc', 'chubi', 'dj', 'mn', 'wr', 'el', 'bk', 'oo', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));   /* 목록에 없는 줄은 맨 아래로 (맨 위로 튀지 않게) */
@@ -792,6 +792,7 @@ function pWeek(s, comp, rw, T) {
         let short = t.what ? t.what.replace(r.id === 'calc' ? '' : 'Day ', r.id === 'calc' ? '' : 'D').replace(/\d+쪽 \((\d+)~(\d+)\)/, 'p$1~$2').replace(/ · \d+쪽$/, '') : (FALLBACK[t.id] || '');
         if (r.id === 'calc') short = `${SHORT[t.id] || t.id} · ${short}`;
         if (r.id === 'rd') short = `${t.id === 'rd3' ? 'D3' : 'D2'} · ${short}`;   /* 연산 줄: 어떤 책인지 칸마다 (원리셈 4-2 · D1~2) */
+        if (t.short) short = t.short;
         if (r.id === 'chubi') short = t.id === 'chA' ? '숙제 앞' : t.id === 'chB' ? '숙제 뒤' : '강의';
         if (r.id === 'note' && t.what) short = t.what.split(/ · (?=\d회독)/).map(w => { const m = w.match(/(\d)회독: 단꿈수학 \S+ (.+?)(?: \(\d+\/\d+[^)]*\))?(?: ☆.*)?$/); return m ? `${m[1]}회독 ${m[2].replace(' · ', ' ')}` : w; }).join(' · ');   /* 이번 주 칸: '2회독 7차시' */
         if (t.checked && k <= T) h += `<td><span class="okv">${esc(short)}</span></td>`;

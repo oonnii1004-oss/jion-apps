@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612221900"></script>
+<script src="core.js?v=2612261030"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -226,12 +226,13 @@ function pProg(s, comp, T) {
 /* 5. 연결 · 백업 */
 /* 5. 요일 설정 — 과목마다 학기/방학 요일을 빼고 넣기 (오늘부터 앞으로만, 지난 기록은 그대로) */
 const WDN = ['월', '화', '수', '목', '금', '토', '일'];
-function wdRepWeek(mode, T) {   /* 보여 줄 대표 주: 다음 주 월요일부터 (오늘부터 바뀌는 내용이 온전히 보이게) */
+function wdRepWeek(mode, T, late) {   /* 보여 줄 대표 주: 다음 주 월요일부터 (오늘부터 바뀌는 내용이 온전히 보이게) */
   let w = addD(T, (7 - wdIdx(T)) % 7 || 7);
   if (w < START) w = addD(START, (7 - wdIdx(START)) % 7);
   const allIn = m => [0, 1, 2, 3, 4, 5, 6].every(i => modeOf(addD(w, i)) === m);
+  if (mode === 'vac' && late) return GC_START;   /* 2/8부터 하는 과목(온리원·한자·추비독)은 그 주를 보여 줌 */
   if (mode === 'vac') return allIn('vac') && w >= '2027-01-18' ? w : '2027-01-18';
-  return allIn('sem') ? w : '2027-03-01';
+  return allIn('sem') ? w : '2027-03-08';
 }
 const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)', geo: '빨강도형', dj: '독해력자신감', mini: '미니논술', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서', dsn: '단꿈논술', urr: '으랏차차 (한국사·세계사)' };
 function wdRows(s) {
@@ -241,7 +242,7 @@ function wdRows(s) {
   return rows;
 }
 function wdCur(s, r, mode, T, done) {
-  const w = wdRepWeek(mode, T);
+  const w = wdRepWeek(mode, T, ['oo', 'hanja', 'chubi'].includes(r.key));
   return WDN.map((_, i) => { const k = addD(w, i);
     if (r.line) { const it = ITEMS[r.line.items.find(id => !done[id]) || r.line.items[0]]; return lineAmt(s, r.line, k, it) > 0 ? '1' : '0'; }
     return fixedOn(s, r.fixed, k, {}) ? '1' : '0'; }).join('');
