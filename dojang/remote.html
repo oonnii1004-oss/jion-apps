@@ -51,7 +51,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612261030"></script>
+<script src="core.js?v=2612261400"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -74,19 +74,27 @@ function render() {
   /* 단꿈노트 1회독이 2개 이상 밀리면 엄마에게만 한 줄 (지오 화면엔 안 뜸) */
   const oweN = Object.values(s.wish || {}).filter(w => (w.st === 'ok' && w.kind && w.kind !== 'goal' && !w.given) || (w.kind === 'goal' && w.reachedAt && !w.given)).length;
   if (Sync.code && oweN && page !== 1) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">🎁 지오에게 아직 안 준 선물이 <b>${oweN}개</b> 있어요 · '소원 승인'에서 확인</div>`);
+  if (Sync.code) sickList(s, T).forEach(k => { const x = sickOf(s, k);   /* 🤒 지오가 알린 날: 어느 화면에서든 맨 위 */
+    $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border:2px solid #B07D00;background:#FFF7E8"><div class="h2">🤒 지오가 아프대요 · ${k === T ? '오늘' : `${fmtMD(k)} (${WD[dow(k)]})`}</div><div style="margin-bottom:8px">${hm(x.at)} · "엄마한테 말했어"를 눌렀어요. 알람은 꺼졌어요.${x.well ? `<br><b>${hm(x.well)}</b>에 "이제 괜찮아"를 눌렀어요.` : ''}</div><div class="bs"><button class="b" data-skn="${k}">아니에요</button><button class="b ink" data-sky="${k}">확인, 쉬게 할게요</button></div><div class="note" style="margin-top:8px">확인하면 −500이 없고 그 주 메달 기준이 도장 하나 줄어요. 아직 안 누르셔도 −500은 기다려요.</div></div>`); });
+  $('#page').querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { const k = b.dataset.sky; Sync.set(`days/${k}/sk`, Object.assign({}, sickOf(Sync.state, k), { st: 'ok', ans: Date.now() })); Sync.set(`days/${k}/ex`, true); toast('쉬는 날로 확인했어요'); });
+  $('#page').querySelectorAll('[data-skn]').forEach(b => b.onclick = () => { const k = b.dataset.skn; Sync.set(`days/${k}/sk`, Object.assign({}, sickOf(Sync.state, k), { st: 'no', ans: Date.now(), well: null })); toast(k === today() ? '오늘 공부가 다시 열려요. 알람은 10분 뒤에 켜져요' : '쉬는 날로 세지 않아요'); });
   if (Sync.code && comp.noteLate >= 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">📒 단꿈노트 1회독이 <b>${comp.noteLate}개</b> 밀려 있어요. 지오 화면엔 하루 1개씩 순서대로 떠요.</div>`);
 }
 
 /* 1. 날짜별 확인 · 취소 · 사정 있는 날 */
 function pDays(s, comp, T) {
-  let h = `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. 아프거나 사정이 있는 날은 '사정 있는 날'. 지오 화면에는 알림이 가지 않아요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
+  let h = `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. <b>🤒 아픈 날</b>은 알람까지 한 번에 꺼지고 지오에게 '푹 쉬자' 화면이 나와요. 외출 같은 날은 <b>🌈 다른 사정</b>(이것도 알람이 꺼져요). 지난 날짜도 누를 수 있어요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
+  { const t1 = addD(T, 1), sick = excused(s, T) && sickOf(s, T), ex1 = excused(s, t1), M = T.slice(0, 7); let a = [], e = [];
+    for (let k = M + '-01'; k <= T; k = addD(k, 1)) if (excused(s, k)) (sickOf(s, k) ? a : e).push(fmtMD(k));
+    if (sick || ex1) h += `<div class="row"><div><b>내일 ${fmtMD(t1)} (${WD[dow(t1)]})</b><div class="note">미리 눌러 두면 내일 아침 알람도 안 울려요.</div></div><div class="bs"><button class="b rain ${ex1 ? 'on' : ''}" data-sk="${t1}">${ex1 ? '🤒 내일도 쉬기로 함' : '🤒 내일도 쉬기'}</button></div></div>`;
+    h += `<div class="row"><div><b>이번 달 쉰 날</b><div class="note">🤒 아픈 날 ${a.length}일${a.length ? ` (${a.join(', ')})` : ''} · 🌈 다른 사정 ${e.length}일${e.length ? ` (${e.join(', ')})` : ''}</div></div></div>`; }
   for (let k = addD(T, 1), i = 0; i < 22; i++) {
     k = addD(k, -1); if (k < START) break;
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
-    h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? '<span class="tag e">🌈 사정</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
+    h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? `<span class="tag e">${d.sk ? '🤒 아픈 날' : '🌈 사정'}</span>` : sickWait(s, k) ? '<span class="tag r">🤒 확인 전</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s - (x.pm || 0)) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
       <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.id === 'sch' ? (d.sn === 1 ? ' · 📄 가정통신문 있음' : d.sn === 0 ? ' · 가정통신문 없음' : '') + (d.sm === 'photo' ? ' · 📷 엄마 외출 중 사진으로' : '') : t.id === 'hw' && d.hwn ? ' · 숙제 없음' : t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
-      <div class="bs">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex ? 'on' : ''}" data-ex="${k}">${ex ? '사정 해제' : '사정 있는 날'}</button></div></div>`;
+      <div class="bs" style="flex-direction:column;align-self:start">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex && d.sk ? 'on' : ''}" data-sk="${k}">${ex && d.sk ? '🤒 해제' : '🤒 아픈 날'}</button><button class="b rain ${ex && !d.sk ? 'on' : ''}" data-ex="${k}">${ex && !d.sk ? '🌈 해제' : '🌈 다른 사정'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
   $('#page').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = b.dataset.cx; Sync.set(`days/${k}/done`, null); Sync.set(`days/${k}/cx`, Date.now()); toast(`${fmtMD(k)} 황금 도장을 취소했어요`); });
@@ -108,7 +116,8 @@ function pDays(s, comp, T) {
     else if (!all && d.done && on) { Sync.set(`days/${k}/done`, null); toast(`${fmtMD(k)} 체크를 풀었어요 · 황금 도장도 내려놨어요`); }
     else toast(on ? `${fmtMD(k)} 체크를 풀었어요` : `${fmtMD(k)} 체크했어요`);
   });
-  $('#page').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const k = b.dataset.ex, on = !!((Sync.state.days[k] || {}).ex); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? '사정 있는 날을 해제했어요' : '사정 있는 날로 표시했어요'); });
+  $('#page').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const k = b.dataset.ex, d = Sync.state.days[k] || {}, on = !!d.ex && !d.sk; if (d.sk) Sync.set(`days/${k}/sk`, null); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? '사정 있는 날을 해제했어요' : '사정 있는 날로 표시했어요'); });
+  $('#page').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { const k = b.dataset.sk, d = Sync.state.days[k] || {}, on = !!d.ex && !!d.sk; Sync.set(`days/${k}/sk`, on ? null : Object.assign({ at: Date.now(), mom: 1 }, d.sk || {}, { st: 'ok', ans: Date.now() })); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? `${fmtMD(k)} 아픈 날을 해제했어요` : `${fmtMD(k)} 아픈 날로 표시했어요 · 알람도 꺼져요`); });
 }
 
 /* 2. 소원 승인 */
@@ -249,7 +258,7 @@ function wdCur(s, r, mode, T, done) {
 }
 function pWd(s, comp, T) {
   const al = (s.cfg || {}).alarm || {}, alSt = al.off ? 'off' : al.day === T ? 'day' : 'on';
-  let h = `<div class="card"><div class="h2">🔔 시작 알림</div><div class="note">시간이 됐는데 지오가 ▶ 시작을 안 누르면 누를 때까지 울려요. 아픈 날·외출한 날처럼 사정이 있을 때 꺼 주세요. 지오에게는 아무 표시도 가지 않아요.</div>
+  let h = `<div class="card"><div class="h2">🔔 시작 알림</div><div class="note">시간이 됐는데 지오가 ▶ 시작을 안 누르면 누를 때까지 울려요. 🤒 아픈 날·🌈 다른 사정은 '날짜별 확인'에서 누르면 저절로 꺼져요. 그 밖에 끄고 싶을 때만 여기서 꺼 주세요. 지오에게는 아무 표시도 가지 않아요.</div>
     <div class="bs" style="justify-content:flex-start;margin-top:8px">${[['on', '켜짐'], ['day', '오늘만 끄기'], ['off', '계속 끄기']].map(([k, l]) => `<button class="b ${alSt === k ? 'ink' : ''}" data-al="${k}">${l}</button>`).join('')}</div></div>`;
   h += `<div class="card"><div class="h2">요일 설정</div><div class="note">과목마다 학기·방학에 하는 요일을 눌러서 빼거나 넣어요. <b>오늘부터 앞으로만</b> 바뀌고, 지난 날 기록은 그대로예요. 완결 예상일·이번 주 표·전체 흐름이 바로 다시 계산돼요. 지오 화면에는 알림이 가지 않아요.<br>단꿈노트 회독과 추비독 숙제는 강의 요일을 따라 자동으로 맞춰져요.</div></div>`;
   wdRows(s).forEach(r => {

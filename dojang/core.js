@@ -237,6 +237,7 @@ function walletDay(s, k, comp) {   /* 'kept' | 'fine' | 'ex' | null(할 일 없�
   if (k < WALLET.start) return null;
   const ts = tasksFor(s, k, comp); if (!ts.length) return null;
   if (excused(s, k)) return 'ex';
+  if (sickWait(s, k)) return 'wait';   /* 🤒 지오가 알렸고 엄마 확인 전: −500을 정하지 않고 기다림 */
   if (ts.every(t => t.checked)) return 'kept';
   if (pzDay(s, k, ts)) { if ((((s.cfg || {}).pzEx) || {})[k]) return 'pzx'; return pzWeek(s, k, comp).filter(d => d <= k).length <= PZ_FREE ? 'pz' : 'fine'; }
   return 'fine';
@@ -254,7 +255,7 @@ function pzDay(s, k, ts) {
 function pzWeek(s, k, comp) {   /* 그 주(월~일) ▶ 날 목록 — 엄마가 뺀 날 제외 */
   const m = monOf(k), out = [];
   for (let i = 0; i < 7; i++) { const d = addD(m, i); if (d < WALLET.start || d >= today()) continue;
-    if ((((s.cfg || {}).pzEx) || {})[d] || excused(s, d)) continue;
+    if ((((s.cfg || {}).pzEx) || {})[d] || excused(s, d) || sickWait(s, d)) continue;
     const ts = tasksFor(s, d, comp); if (ts.length && !ts.every(t => t.checked) && pzDay(s, d, ts)) out.push(d); }
   return out;
 }
@@ -392,7 +393,7 @@ function compute(s, upto, opt) {
       const id = curOf(line, k); if (!id) return;
       const it = ITEMS[id]; let a = lineAmt(s, line, k, it);
       if (line.catchup && dow(k) === 0 && !(opt.assumeAfter && k > opt.assumeAfter)) {   /* 그 주 밀린 날만큼 일요일에 */
-        for (let i = 1; i <= 6; i++) { const d = addD(k, -i); if (d >= START && d >= line.catchup && lineAmt(s, line, d, it) > 0 && !line.items.some(x => (((s.days[d] || {}).c) || {})[x] != null)) a += 1; }
+        for (let i = 1; i <= 6; i++) { const d = addD(k, -i); if (d >= START && d >= line.catchup && !(d >= SICK_FROM && (excused(s, d) || sickWait(s, d))) && lineAmt(s, line, d, it) > 0 && !line.items.some(x => (((s.days[d] || {}).c) || {})[x] != null)) a += 1; }
       }
       if (HOLI[k] && !HOLI[k].includes(id)) a = 0;   /* 설 연휴: 정한 칸만 (일요일 채우기도 안 함) */
       const future = opt.assumeAfter && k > opt.assumeAfter;
@@ -583,12 +584,21 @@ function timeStats(s, since) {
 /* 황금 도장: 지오가 '다 했어요'를 누른 날 (엄마가 리모컨에서 취소하면 done이 지워지고 cx에 취소 기록만 남음) */
 const gold = (s, k) => !!((s.days[k] || {}).done);
 const excused = (s, k) => !!((s.days[k] || {}).ex);
+/* ---------- 🤒 아픈 날 (2026-12-26 엄마와 정함) ----------
+   days[k].sk = { at: 지오가 누른 때, st: 'wait'|'ok'|'no', ans: 엄마가 답한 때, well: '이제 괜찮아' 누른 때, mom: 엄마가 먼저 누름 }
+   지오가 알리면 바로 알람 꺼짐 → 엄마가 리모컨에서 확인하면 ex=true(사정 있는 날과 같은 규칙: −500 없음·메달 기준 −1) · '아니에요'면 10분 뒤 알람 다시
+   쉬는 날에 다 해서 황금 도장을 받으면 도장만 세고 메달 기준은 안 줄어듦 · 으랏차차 일요일 채우기에서도 쉰 날은 뺌 (둘 다 SICK_FROM부터) */
+const SICK_FROM = '2026-12-26', SICK_HOLD = 10 * 60000;
+const sickOf = (s, k) => (s.days[k] || {}).sk || null;
+const sickWait = (s, k) => { const x = sickOf(s, k); return !!x && x.st === 'wait'; };
+const sickRest = (s, k) => { const x = sickOf(s, k); return !!x && x.st !== 'no' && !x.well; };   /* 지금 쉬는 중 */
+const sickList = (s, T, n) => { const out = []; for (let i = 0; i < (n || 31); i++) { const k = addD(T, -i); if (sickWait(s, k)) out.push(k); } return out; };
 
 function weeks(s, upto) {
   upto = upto || today(); const out = [];
   for (let m = monOf(START); m <= upto; m = addD(m, 7)) {
     let g = 0, ex = 0;
-    for (let i = 0; i < 7; i++) { const k = addD(m, i); if (k < START || k > upto) continue; if (gold(s, k)) g++; if (excused(s, k)) ex++; }
+    for (let i = 0; i < 7; i++) { const k = addD(m, i); if (k < START || k > upto) continue; if (gold(s, k)) g++; if (excused(s, k) && !(k >= SICK_FROM && gold(s, k))) ex++; }
     const need = Math.max(1, 5 - ex);
     out.push({ mon: m, g, ex, need, medal: g >= need });
   }
@@ -637,6 +647,7 @@ const MENT = [
   '반짝이는 황금 도장, 오늘도 받아 보자',
 ];
 function mention(s, comp, rw, k) {
+  if (sickRest(s, k)) return '오늘은 몸이 먼저야. 푹 쉬고 다시 만나자';
   const seed = Number(k.replace(/-/g, '')) % 997;
   const pick = (arr) => arr[seed % arr.length];
   const tasks = tasksFor(s, k, comp);

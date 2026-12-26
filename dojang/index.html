@@ -196,6 +196,10 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
 .ov .card.alm.loud{animation:almf 1s steps(2) infinite}
 @keyframes almf{50%{border-color:#FAC775}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:999px;font:400 18px Jua,sans-serif;z-index:30;display:none;max-width:92vw;text-align:center}
+.skb{display:block;width:100%;margin-top:14px;min-height:54px;border-radius:16px;border:1px solid var(--line);background:#fff;font:400 18px Jua,sans-serif}.skv{text-align:center;padding:10px 0}.skv h2{font:400 30px Jua,sans-serif;margin:6px 0}.skv p,.skp{font-size:18px;margin:0 0 12px}
+.skr{background:#E6F1FB;color:#0C447C;border-radius:14px;padding:12px 16px;margin:0 0 14px;font-size:18px;line-height:1.55}.skr b{font:400 19px Jua,sans-serif}.skl{border:1px solid #85B7EB;background:#fff;color:#0C447C;border-radius:10px;min-height:40px;padding:4px 12px;margin-top:6px;font:400 16px Jua,sans-serif}.btn.skw{display:block;width:100%;background:#fff;color:var(--ink);border:1px solid var(--line);font-size:19px}
+.btn.gw{background:#fff;color:var(--soft);border:1px solid var(--line)}.sk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qa{margin-top:16px;text-align:left}.qa h3{font:400 18px Jua,sans-serif;margin:0 0 6px;color:var(--soft)}.qa details{border:1px solid var(--line);border-radius:14px;margin-bottom:6px;background:#fff}.qa summary{cursor:pointer;min-height:46px;padding:10px 14px;font-size:17px}.qa p{margin:0;padding:0 16px 12px;font-size:17px}
 @media (max-width:820px){.bn{grid-template-columns:1fr}.stage{grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}.nv{font-size:24px}.two,.wsum,.mets{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -210,7 +214,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612261030"></script>
+<script src="core.js?v=2612261400"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
@@ -265,7 +269,7 @@ function pToday(s, comp, rw, T) {
   const bedY = (s.days[addD(T, -1)] || {}).bed, slp = up && bedY ? Math.round((up - bedY) / 60000) : null;
   h += `<button class="wake ${up ? 'on' : ''}" id="wake"><b>${isVac(T) ? '6:30 기상' : isWE(T) ? '☀️ 기상' : '7:00 기상'}</b><span>${up ? '일어났어요 ✓ ' + hmOf(up) + (slp && slp > 120 && slp < 900 ? ` · 어젯밤 ${hmOf(bedY)}에 누워서 ${Math.floor(slp / 60)}시간 ${slp % 60}분 잤어 😴` : '') : '일어났어요!'}</span></button>`;
   const hr = new Date().getHours();
-  if (hr >= 20 && hr < 21 && tasks.some(t => !t.checked) && !isWE(T)) h += `<div class="dl">⏰ ${new Date().getMinutes() < 30 || hr > 20 ? '' : ''}${hr === 20 && new Date().getMinutes() < 30 ? `마감 30분 전! 남은 칸 ${tasks.filter(t => !t.checked).length}개` : `20:30 마감! 남은 칸은 ▶ 여기까지만으로 정리하자`}</div>`;
+  if (!ex && !sickWait(s, T) && hr >= 20 && hr < 21 && tasks.some(t => !t.checked) && !isWE(T)) h += `<div class="dl">⏰ ${new Date().getMinutes() < 30 || hr > 20 ? '' : ''}${hr === 20 && new Date().getMinutes() < 30 ? `마감 30분 전! 남은 칸 ${tasks.filter(t => !t.checked).length}개` : `20:30 마감! 남은 칸은 ▶ 여기까지만으로 정리하자`}</div>`;
   /* 방학 첫날: 새로 열린 책 알려 주기 (한 번만) */
   if (T >= VAC_START && !(s.cfg || {}).vacOpenSeen) {
     const nb = LINES.filter(l => l.open === VAC_START).map(l => ITEMS[l.items[0]].name);
@@ -275,7 +279,8 @@ function pToday(s, comp, rw, T) {
   /* 엄마의 응원: 처음 한 번만 안내, 그 뒤로는 하루 하나 */
   const ch = cheerOf(s, T), introNeed = !(s.cfg || {}).cheerSeen;
   h += `<div class="cheer">${introNeed ? '<div class="intro">💌 엄마가 시험 준비로 미리 쌓아 둔 응원 메시지를 보내 드립니다. 매일 하나씩 열어 봐!</div>' : ''}<b>💌 엄마의 응원</b><p>${esc(ch.text)}</p>${ch.mom ? '<small>✍️ 오늘 엄마가 직접 쓴 응원이야</small>' : ''}${introNeed ? '<button id="cheerok">알겠어!</button>' : ''}</div>`;
-  if (ex) h += `<div class="rest">🌈 오늘은 쉬는 날이야. 푹 쉬고 와!</div>`;
+  if (sickRest(s, T) && !g) { $('#panel').innerHTML = h + sickView(s, T, comp, tasks); bindWake(T); bindCheer(); bindSick(T); bindBed(); return; }
+  h += sickCard(s, T, ex);
   if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); bindCheer(); return; }
   const half = id => !!((((s.days[T] || {}).part) || {})[id]);
   h += hkGuide(s, T, comp);
@@ -289,11 +294,10 @@ function pToday(s, comp, rw, T) {
     ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
   h += (plan ? `<div class="tiles" style="grid-template-columns:1fr">` : '') + `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' + ((s.days[T] || {}).done > 1e12 ? `<br><span style="font-size:17px">${hmOf((s.days[T] || {}).done)} 끝!</span>` : '') : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장${goalNow(s) ? `<br><span style="font-size:17px;color:#534AB7">+ 🎯 ${esc(goalNow(s).text)} 1칸!</span>` : ''}<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
-  { const nk = bedKey(), bd = (s.days[nk] || {}).bed, H = new Date().getHours();
-    if (bd || H >= 20 || H < 4) h += `<button class="bed ${bd ? 'on' : ''}" id="bed">${bd ? `🛏️ ${hmOf(bd)}에 누웠어 · 잘 자 🌙<small>잘못 눌렀으면 한 번 더</small>` : '🛏️ 잠자리에 누웠어'}</button>`; }
+  if (!g && !ex && !sickWait(s, T)) h += `<button class="skb" data-sick="ask">🤒 오늘 아파요</button>`;
+  h += bedView(s);
   $('#panel').innerHTML = h;
-  bindWake(T); bindCheer(); bindPlan(T);
-  { const b = $('#bed'); if (b) b.onclick = () => { const nk = bedKey(); if ((Sync.state.days[nk] || {}).bed) { Sync.set(`days/${nk}/bed`, null); toast('원래대로 돌려놨어요'); } else { Sync.set(`days/${nk}/bed`, Date.now()); toast('잘 자, 지오야 🌙 내일 아침에 일어나면 기상 칸 눌러 줘!'); } }; }
+  bindWake(T); bindCheer(); bindPlan(T); bindSick(T); bindBed();
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
@@ -331,6 +335,46 @@ function pToday(s, comp, rw, T) {
     Sync.set(`days/${T}/done`, now);
     toast(`황금 도장 쾅! 🌟 오늘 ${hmOf(now)} 끝!${dif != null && Math.abs(dif) >= 3 && !isWE(T) ? (dif > 0 ? ` 어제보다 ${dif}분 빨라 ⚡` : '') : ''}`);
   };
+}
+
+function bedView(s) { const nk = bedKey(), bd = (s.days[nk] || {}).bed, H = new Date().getHours();
+  return bd || H >= 20 || H < 4 ? `<button class="bed ${bd ? 'on' : ''}" id="bed">${bd ? `🛏️ ${hmOf(bd)}에 누웠어 · 잘 자 🌙<small>잘못 눌렀으면 한 번 더</small>` : '🛏️ 잠자리에 누웠어'}</button>` : ''; }
+function bindBed() { const b = $('#bed'); if (b) b.onclick = () => { const nk = bedKey(); if ((Sync.state.days[nk] || {}).bed) { Sync.set(`days/${nk}/bed`, null); toast('원래대로 돌려놨어요'); } else { Sync.set(`days/${nk}/bed`, Date.now()); toast('잘 자, 지오야 🌙 내일 아침에 일어나면 기상 칸 눌러 줘!'); } }; }
+
+/* ---------- 🤒 아픈 날: 지오가 알리고(알람 바로 꺼짐) 엄마가 리모컨에서 확인 (2026-12-26) ---------- */
+const QAV = a => `<div class="qa"><h3>이럴 땐 어떡하지?</h3>${a.map(x => `<details><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join('')}</div>`;
+const medalNeed = T => { const s = Sync.state, w = weeks(s, T).pop(), t1 = addD(T, 1); return Math.max(1, (w ? w.need : 5) - (excused(s, t1) && monOf(t1) === monOf(T) ? 1 : 0)); };
+function sickView(s, T, comp, tasks) {
+  const ok = excused(s, T), done = tasks.filter(t => t.checked).map(t => SHORT[t.id] || t.name), tm = excused(s, addD(T, 1));
+  return `<div class="skv"><div class="gface" style="font-size:72px;animation:none">🤒</div><h2>${ok ? '엄마도 확인했어' : '오늘은 푹 쉬자, 지오야'}</h2><p>${ok ? '오늘은 쉬는 날이야. 용돈도 그대로!' : '알람은 다 껐어. 몸이 나아지는 게 오늘 할 일이야.'}</p></div>
+    <div class="skr">${ok ? `<b>이번 주 메달은</b> 황금 도장 ${medalNeed(T)}개면 받을 수 있어.` : '<b>엄마한테 알렸어.</b> 엄마가 보면 여기에 답이 와. 기다리는 동안 용돈은 빠지지 않아.'}</div>
+    ${tm ? '<p class="skp">내일도 쉬기로 했어. 아침 알람은 안 울려.</p>' : ''}${done.length ? `<p class="skp">아까 한 ${esc(done.join(', '))} 동그라미는 그대로 있어.</p>` : ''}
+    <button class="btn skw" data-sick="well">이제 괜찮아</button>` + QAV([['점점 더 아파', '참지 말고 바로 엄마나 옆에 있는 어른한테 말해.'], ['공부가 밀릴까 봐 걱정돼', '책은 멈춘 데서 이어지고, 앱이 날짜를 다시 맞춰 줘. 내일 두 배로 하지 않아.'], ['메달을 못 받으면 어떡해?', '엄마가 확인하면 그 주 메달에 필요한 황금 도장이 하나 줄어.'], ['누워 있는데 심심해', '자는 게 제일 좋아. 잠이 안 오면 편하게 누워서 쉬어.']]) + bedView(s);
+}
+function sickCard(s, T, ex) {   /* 평소 화면 맨 위 한 장: 나아진 날 · 엄마가 아니라고 한 날 · 쉬고 돌아온 날 */
+  const x = sickOf(s, T), y = sickOf(s, addD(T, -1));
+  if (x && x.well && x.st !== 'no') return `<div class="skr"><b>나아져서 다행이야!</b> 하고 싶은 것 하나만 해도 돼. 다 못 해도 용돈은 그대로야. 알람도 안 울려.<br>하다가 다시 아프면 <button class="skl" data-sick="again">🤒 다시 쉴래</button></div>`;
+  if (x && x.st === 'no') return `<div class="skr"><b>엄마랑 이야기해 보자.</b> 엄마는 오늘 조금은 할 수 있겠다고 생각했어. 제일 쉬운 칸 하나만 먼저 해 봐!<br>그래도 아프면 어디가 아픈지 엄마한테 한 번 더 말해.</div>`;
+  if (ex) return `<div class="rest">🌈 오늘은 쉬는 날이야. 푹 쉬고 와!</div>`;
+  if (y && y.st !== 'no' && !gold(s, addD(T, -1))) return `<div class="skr"><b>다시 만나서 반가워, 지오야!</b> 어제 못 한 책은 멈춘 데서 이어 놨어. 오늘 할 것만 하면 돼. 어제 것까지 두 배로 하지 않아도 돼.</div>`;
+  return '';
+}
+function bindSick(T) { $('#panel').querySelectorAll('[data-sick]').forEach(b => b.onclick = () => { const a = b.dataset.sick;
+  if (a === 'ask') return sickAsk(T);
+  if (a === 'well') { Sync.set(`days/${T}/sk/well`, Date.now()); toast('나아져서 다행이야! 남은 칸을 다시 열어 뒀어'); window.scrollTo(0, 0); }
+  if (a === 'again') { Sync.set(`days/${T}/sk/well`, null); toast('알겠어. 다시 푹 쉬자'); window.scrollTo(0, 0); } }); }
+function sickAsk(T) {
+  const o = document.createElement('div'); o.className = 'ov';
+  const tell = () => { o.remove(); if (almEl) { almEl.remove(); almEl = null; almId = null; }
+    const id = Object.entries((Sync.state.days[T] || {}).t || {}).filter(([k, x]) => x && x.s && !x.e && !((((Sync.state.days[T] || {}).c) || {})[k] != null)).map(([k]) => k);
+    id.forEach(k => Sync.set(`days/${T}/t/${k}`, null));   /* 재던 시간은 지움 — 쉬는 시간이 공부 시간으로 안 잡히게 */
+    if (excused(Sync.state, T)) Sync.set(`days/${T}/sk`, { at: Date.now(), st: 'ok' }); else Sync.set(`days/${T}/sk`, { at: Date.now(), st: 'wait' });
+    page = 0; render(); window.scrollTo(0, 0); };
+  const st1 = () => { o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 8px">엄마한테 말했어?</p><p style="font-size:17px;margin:0 0 16px">어디가 어떻게 아픈지 엄마가 알아야 도와줄 수 있어.</p><div class="sk2"><button class="btn gw" id="sk_n">아직</button><button class="btn" id="sk_y">응, 말했어</button></div><button class="btn gw" id="sk_x" style="margin-top:10px;border:0">잘못 눌렀어</button></div>`;
+    o.querySelector('#sk_y').onclick = tell; o.querySelector('#sk_n').onclick = () => { Sync.set(`days/${T}/skz`, Date.now()); if (almEl) { almEl.remove(); almEl = null; almId = null; } st2(); }; o.querySelector('#sk_x').onclick = () => o.remove(); };
+  const st2 = () => { o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 8px">엄마한테 먼저 말하고 오자</p><p style="font-size:17px;margin:0 0 16px">알람은 10분 동안 멈춰 둘게. 엄마가 옆에 없으면 전화해도 돼.</p><div class="sk2"><button class="btn gw" id="sk_x">잘못 눌렀어</button><button class="btn" id="sk_y">말하고 왔어</button></div></div>`;
+    o.querySelector('#sk_y').onclick = tell; o.querySelector('#sk_x').onclick = () => { Sync.set(`days/${T}/skz`, null); o.remove(); }; };
+  st1(); document.body.appendChild(o);
 }
 
 /* ---------- 학기 하루 시각표: 구간(알람과 같은 시각) → 순서 → 칸마다 시각 + 5분 쉬기 ---------- */
@@ -420,7 +464,8 @@ function needStart(T, id) {
   const plan = dayPlan(Sync.state, T, compute(Sync.state, T)); if (!plan || !plan.some(b => b.rows.some(r => r.t && r.t.id === id))) return false;
   const x = (((Sync.state.days[T] || {}).t) || {})[id]; return !(x && x.s);
 }
-function alarmOff(T) { const a = (Sync.state.cfg || {}).alarm || {}; return a.off || a.day === T; }
+function alarmOff(T) { const s = Sync.state, a = (s.cfg || {}).alarm || {}, x = sickOf(s, T), d = s.days[T] || {};
+  return a.off || a.day === T || excused(s, T) || sickWait(s, T) || (x && x.st === 'no' && Date.now() < (x.ans || 0) + SICK_HOLD) || Date.now() < (d.skz || 0) + SICK_HOLD; }   /* 아픈 날·사정 있는 날은 알람 없음 */
 function dueInfo(T) {   /* 지금 시작해야 하는 칸과 그 시각(ms) */
   const s = Sync.state, d = s.days[T] || {}; if (alarmOff(T) || (s.days[bedKey()] || {}).bed) return null;
   const plan = dayPlan(s, T, compute(s, T)); if (!plan) return null;
@@ -454,8 +499,10 @@ function alarmLoop() {
     if (!almEl || almId !== info.id) {
       if (almEl) almEl.remove(); almId = info.id; almT0 = Date.now(); almNext = 0;
       almEl = document.createElement('div'); almEl.className = 'ov almov';
-      almEl.innerHTML = `<div class="card alm"><div class="gface">⏰</div><p class="gtalk" style="margin:10px 0 6px">${esc(info.name)} 시간이야!</p><p style="font-size:16px;color:var(--soft);margin:0 0 16px">▶ 시작을 눌러야 시간이 재지고, 알림도 멈춰</p><button class="btn" id="almgo">▶ 지금 시작</button></div>`;
+      almEl.innerHTML = `<div class="card alm"><div class="gface">⏰</div><p class="gtalk" style="margin:10px 0 6px">${esc(info.name)} 시간이야!</p><p style="font-size:16px;color:var(--soft);margin:0 0 16px">▶ 시작을 눌러야 시간이 재지고, 알림도 멈춰</p><button class="btn" id="almgo">▶ 지금 시작</button><br><button class="btn gw" id="almsk" style="margin-top:12px;font-size:17px;min-height:46px">🤒 오늘 아파요</button></div>`;
+      const askSick = () => sickAsk(today());
       document.body.appendChild(almEl);
+      almEl.querySelector('#almsk').onclick = askSick;
       almEl.querySelector('#almgo').onclick = () => { const id = almId; almEl.remove(); almEl = null; almId = null; startTile(today(), id); };
     }
     const loud = Date.now() - almT0 >= 60000; almEl.querySelector('.card').classList.toggle('loud', loud);
@@ -801,7 +848,7 @@ function pWeek(s, comp, rw, T) {
       });
       h += `</tr>`;
     });
-    h += `<tr><td class="n">황금 도장</td>${days.map(k => `<td>${k < START ? '' : gold(s, k) ? '<span class="gd">★</span>' : excused(s, k) ? '<span class="ex">🌈</span>' : ''}</td>`).join('')}</tr></table></div>`;
+    h += `<tr><td class="n">황금 도장</td>${days.map(k => `<td>${k < START ? '' : gold(s, k) ? '<span class="gd">★</span>' : excused(s, k) ? `<span class="ex">${sickOf(s, k) ? '🤒' : '🌈'}</span>` : sickWait(s, k) ? '<span class="ex">🤒</span>' : ''}</td>`).join('')}</tr></table></div>`;
   }
   h += `<div class="wsum"><div><small>${isFut ? '이 주 목표' : '이 주 황금 도장'}</small><b>${isFut ? '황금 도장 5개' : wk.medal ? '🏅 성실 메달 획득!' : `${wk.g} / ${wk.need}${isPast ? '' : ` · ${Math.max(0, wk.need - wk.g)}개 더!`}`}</b></div><div><small>모은 성실 메달</small><b>🏅 ${rw.M}개</b></div><div><small>🎯 큰 소원</small><b>${goalNow(s) ? `${goalProg(s, goalNow(s), T)} / ${GOAL_N}` : '목표 정하기 ▶'}</b></div></div>
   <p class="legend">빨간 동그라미는 한 것, 점선은 지나간 날 못 한 것, 글씨만 있는 칸은 앞으로 할 양이에요. 그날을 다 채우면 요일 옆에 ★</p>`;
