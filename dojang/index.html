@@ -214,10 +214,11 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612261400"></script>
+<script src="core.js?v=2612261600"></script>
+<script src="guide.js?v=2612261600"></script>
 <script>
 const $ = s => document.querySelector(s);
-const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원'];
+const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원', '공부 방법'];
 const TAGC = { '수학': 't-m', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '글쓰기': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c', '학교': 't-c' };
 const SHORT = { sch: '알림장', bag: '가방 챙기기', hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', mn: '미니논술', wr: '끄적끄적 글쓰기', el: '선거 준비', en: '영어 원서', gc: '한능검 기출', bk: '독후감 책 읽기', dn2: '단꿈논술', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
@@ -242,7 +243,7 @@ function render() {
   banner(s, comp, rw, T);
   $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
   $('#prev').classList.toggle('off', page === 0); $('#next').classList.toggle('off', page === PAGES.length - 1);
-  [pToday, pWeek, pMap, pFlow, pReview, pWish][page](s, comp, rw, T, proj);
+  [pToday, pWeek, pMap, pFlow, pReview, pWish, pMethod][page](s, comp, rw, T, proj);
   genieCheck(s);
 }
 
@@ -280,7 +281,7 @@ function pToday(s, comp, rw, T) {
   const ch = cheerOf(s, T), introNeed = !(s.cfg || {}).cheerSeen;
   h += `<div class="cheer">${introNeed ? '<div class="intro">💌 엄마가 시험 준비로 미리 쌓아 둔 응원 메시지를 보내 드립니다. 매일 하나씩 열어 봐!</div>' : ''}<b>💌 엄마의 응원</b><p>${esc(ch.text)}</p>${ch.mom ? '<small>✍️ 오늘 엄마가 직접 쓴 응원이야</small>' : ''}${introNeed ? '<button id="cheerok">알겠어!</button>' : ''}</div>`;
   if (sickRest(s, T) && !g) { $('#panel').innerHTML = h + sickView(s, T, comp, tasks); bindWake(T); bindCheer(); bindSick(T); bindBed(); return; }
-  h += sickCard(s, T, ex);
+  h += sickCard(s, T, ex) + gTop(s, T);
   if (!tasks.length) { $('#panel').innerHTML = h + `<div class="empty">오늘은 할 일이 없어요 🌈<br>내일 또 만나자!</div>`; bindWake(T); bindCheer(); return; }
   const half = id => !!((((s.days[T] || {}).part) || {})[id]);
   h += hkGuide(s, T, comp);
@@ -294,10 +295,11 @@ function pToday(s, comp, rw, T) {
     ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
   h += (plan ? `<div class="tiles" style="grid-template-columns:1fr">` : '') + `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' + ((s.days[T] || {}).done > 1e12 ? `<br><span style="font-size:17px">${hmOf((s.days[T] || {}).done)} 끝!</span>` : '') : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장${goalNow(s) ? `<br><span style="font-size:17px;color:#534AB7">+ 🎯 ${esc(goalNow(s).text)} 1칸!</span>` : ''}<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
+  h += gQuiz(s, T, tasks);
   if (!g && !ex && !sickWait(s, T)) h += `<button class="skb" data-sick="ask">🤒 오늘 아파요</button>`;
   h += bedView(s);
   $('#panel').innerHTML = h;
-  bindWake(T); bindCheer(); bindPlan(T); bindSick(T); bindBed();
+  bindWake(T); bindCheer(); bindPlan(T); bindSick(T); bindBed(); bindGuide(T);
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
@@ -308,12 +310,14 @@ function pToday(s, comp, rw, T) {
     if (id === 'hw' && !on && !b._ok && isSchool(T)) { hwAsk(T, none => { if (none) { Sync.set(`days/${T}/hwn`, 1); Sync.set(`days/${T}/at/hw`, Date.now()); Sync.set(`days/${T}/c/hw`, 1); toast('오늘은 학교 숙제 없음! 다음 칸으로 가자 👍'); } else { b._ok = true; b.click(); } }); return; }
     if (on && id === 'hw') Sync.set(`days/${T}/hwn`, null);
     if (!on && needStart(T, id)) { toast('먼저 ▶ 시작을 눌러야 동그라미를 칠 수 있어!'); const g = b.querySelector('[data-go]'); if (g) { g.classList.add('nudge'); setTimeout(() => g.classList.remove('nudge'), 1200); } return; }
+    if (gsOn(T, id) && !on && !b._ok && !gsDone(T, id)) { gsOpen(T, id); return; }
+    if (['rd', 'rd3'].includes(id) && !on && !b._ok) { starAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (id === 'sch' && !on && !b._ok) { schAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (on && id === 'sch') { Sync.set(`days/${T}/sn`, null); Sync.set(`days/${T}/sm`, null); }
     if (id === 'note' && !on && !b._ok) { noteAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (['urk', 'urw'].includes(id) && !on && !b._ok) { urccAsk(T, id, () => { b._ok = true; b.click(); }); return; }
-    if (PZ_IDS.includes(id) && !on && !b._ok) { pzAsk(T, id, () => { b._ok = true; b.click(); }); return; }
+    if (PZ_IDS.includes(id) && !on && !b._ok) { pzAsk(T, id, () => starAsk(T, id, () => { b._ok = true; b.click(); })); return; }
     if (id === 'oo') Sync.set(`days/${T}/part/oo`, null);
     const tx = (((Sync.state.days[T] || {}).t) || {})[id];
     if (!on && tx && tx.ps) Sync.set(`days/${T}/t/${id}/pm`, (tx.pm || 0) + Date.now() - tx.ps), Sync.set(`days/${T}/t/${id}/ps`, null);
@@ -431,7 +435,7 @@ function planView(s, T, comp, plan) {
         <span class="amt">${esc(t.what || (FALLBACK[t.id] ?? '오늘 할 일'))}</span>${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
         ${z ? (z.st === 'stop' ? `<span class="pzt s">▶ 여기까지만 · ${esc(z.at)} · 남은 건 내일 맨 앞으로</span>` : z.go ? `<span class="pzt p">이어서 하는 중 · ${esc(z.at)}부터</span>` : `<span class="pzt p">⏸ ${esc(z.at)} · 다녀와서 이어서 하자</span><span class="go res" data-res="${t.id}" role="button">▶ 이어서 하기</span>`) : ''}
         ${pv ? `<span class="pzt s">어제 ${esc(pv.at)} 했어 · 거기서부터 ▶</span>` : ''}
-        ${z ? '' : timer(T, t)}</span>
+        ${z ? '' : timer(T, t)}${f4Tile(T, t, point)}</span>
         ${t.checked ? '<span class="ring"></span>' : ''}</button>`;
     });
     h += `</div></div>`;
@@ -486,7 +490,7 @@ function dueInfo(T) {   /* 지금 시작해야 하는 칸과 그 시각(ms) */
 function startTile(T, id) {
   if (schGate(T, id)) { toast('먼저 🏫 알림장·가정통신문부터! 엄마한테 보여주고 시작하자'); return; }
   const info = dueInfo(T), late = info && info.id === id && Date.now() - info.due > 3 * 60000 ? Math.round((Date.now() - info.due) / 60000) : 0;
-  const go = est => { Sync.set(`days/${T}/t/${id}`, Object.assign({ s: Date.now() }, est ? { est } : {}, late ? { late } : {})); toast(est ? `${est}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱` : '시작! 다 하면 칸을 눌러 동그라미 ⏱'); };
+  const go = est => { Sync.set(`days/${T}/t/${id}`, Object.assign({ s: Date.now() }, est ? { est } : {}, late ? { late } : {})); toast(est ? `${est}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱` : '시작! 다 하면 칸을 눌러 동그라미 ⏱'); if (gsOn(T, id)) { $('#toast').style.display = 'none'; gsOpen(T, id); } };
   if (EST_IDS.includes(id)) estAsk(id, go); else go(0);
 }
 let almEl = null, almId = null, almNext = 0, almT0 = 0, almTick = null;

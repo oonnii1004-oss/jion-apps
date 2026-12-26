@@ -51,10 +51,10 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612261400"></script>
+<script src="core.js?v=2612261600"></script>
 <script>
 const $ = s => document.querySelector(s);
-const PAGES = ['날짜별 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
+const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
 let page = 0;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2400); }
 Sync.outKey = 'dojang_r_outbox'; Sync.cacheKey = 'dojang_r_cache'; Sync.init();
@@ -65,19 +65,21 @@ const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate
 function render() {
   $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
   $('#prev').disabled = page === 0; $('#next').disabled = page === PAGES.length - 1;
-  if (!Sync.code) { page = 6; }
+  if (!Sync.code) { page = 7; }
   const s = Sync.state;
   $('#sync').className = 'sub' + (Sync.ok === false ? ' bad' : '');
   $('#sync').textContent = !Sync.code ? '아직 연결 안 됨' : Sync.ok === false ? '● 연결 확인 필요 (보낼 내용은 보관 중)' : Sync.last ? `● 최신 기록 (${hm(Sync.last)})` : '● 불러오는 중…';
+  if (((document.activeElement || {}).dataset || {}).wf) return;   /* 글 확인에서 적는 중에는 새로 그리지 않음 */
   const T = today(), comp = compute(s, T);
-  [pDays, pWish, pStar, pProg, pWd, pWallet, pLink][page](s, comp, T);
+  [pDays, pWrite, pWish, pStar, pProg, pWd, pWallet, pLink][page](s, comp, T);
   /* 단꿈노트 1회독이 2개 이상 밀리면 엄마에게만 한 줄 (지오 화면엔 안 뜸) */
   const oweN = Object.values(s.wish || {}).filter(w => (w.st === 'ok' && w.kind && w.kind !== 'goal' && !w.given) || (w.kind === 'goal' && w.reachedAt && !w.given)).length;
-  if (Sync.code && oweN && page !== 1) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">🎁 지오에게 아직 안 준 선물이 <b>${oweN}개</b> 있어요 · '소원 승인'에서 확인</div>`);
+  if (Sync.code && oweN && page !== 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">🎁 지오에게 아직 안 준 선물이 <b>${oweN}개</b> 있어요 · '소원 승인'에서 확인</div>`);
   if (Sync.code) sickList(s, T).forEach(k => { const x = sickOf(s, k);   /* 🤒 지오가 알린 날: 어느 화면에서든 맨 위 */
     $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border:2px solid #B07D00;background:#FFF7E8"><div class="h2">🤒 지오가 아프대요 · ${k === T ? '오늘' : `${fmtMD(k)} (${WD[dow(k)]})`}</div><div style="margin-bottom:8px">${hm(x.at)} · "엄마한테 말했어"를 눌렀어요. 알람은 꺼졌어요.${x.well ? `<br><b>${hm(x.well)}</b>에 "이제 괜찮아"를 눌렀어요.` : ''}</div><div class="bs"><button class="b" data-skn="${k}">아니에요</button><button class="b ink" data-sky="${k}">확인, 쉬게 할게요</button></div><div class="note" style="margin-top:8px">확인하면 −500이 없고 그 주 메달 기준이 도장 하나 줄어요. 아직 안 누르셔도 −500은 기다려요.</div></div>`); });
   $('#page').querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { const k = b.dataset.sky; Sync.set(`days/${k}/sk`, Object.assign({}, sickOf(Sync.state, k), { st: 'ok', ans: Date.now() })); Sync.set(`days/${k}/ex`, true); toast('쉬는 날로 확인했어요'); });
   $('#page').querySelectorAll('[data-skn]').forEach(b => b.onclick = () => { const k = b.dataset.skn; Sync.set(`days/${k}/sk`, Object.assign({}, sickOf(Sync.state, k), { st: 'no', ans: Date.now(), well: null })); toast(k === today() ? '오늘 공부가 다시 열려요. 알람은 10분 뒤에 켜져요' : '쉬는 날로 세지 않아요'); });
+  { const n = wrList(s, T).filter(k => wrWait(s, k)).length; if (Sync.code && n && page !== 1) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">✏️ 확인할 지오 글이 <b>${n}개</b> 있어요 · '글 확인'에서 봐 주세요</div>`); }
   if (Sync.code && comp.noteLate >= 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">📒 단꿈노트 1회독이 <b>${comp.noteLate}개</b> 밀려 있어요. 지오 화면엔 하루 1개씩 순서대로 떠요.</div>`);
 }
 
@@ -101,8 +103,8 @@ function pDays(s, comp, T) {
   $('#page').querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
     const k = b.dataset.ph, o = document.createElement('div'); o.className = 'ov'; o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;overflow:auto;padding:16px;color:#fff';
     o.innerHTML = '<p>불러오는 중…</p>'; document.body.appendChild(o); o.onclick = e => { if (e.target === o || e.target.dataset.cl) o.remove(); };
-    try { const r = await fetch(Sync.phURL(k)), j = await r.json() || {}, MK = { sch: '🏫 알림장·가정통신문', n1: '① 1회독', n2: '② 2회독', n3: '⑦ 3회독' };
-      o.innerHTML = `<button class="b" data-cl="1" style="position:sticky;top:0;float:right">닫기</button><h3 style="margin:0 0 12px">${fmtMD(k)} 사진</h3>` + ['sch', 'n3', 'n2', 'n1'].filter(x => j[x]).map(x => `<p style="margin:14px 0 6px"><b>${MK[x]}</b></p>` + Object.values(j[x]).sort((a, b) => a.at - b.at).map(v => `<img src="${v.img}" style="width:100%;border-radius:10px;margin-bottom:8px">`).join('')).join('') || '<p>사진이 없어요</p>';
+    try { const r = await fetch(Sync.phURL(k)), j = await r.json() || {}, MK = { sch: '🏫 알림장·가정통신문', n1: '① 1회독', n2: '② 2회독', n3: '⑦ 3회독', dj: '독해 요약', djb: '독해 요약 (두 번째)', wr: '끄적끄적 글쓰기' };
+      o.innerHTML = `<button class="b" data-cl="1" style="position:sticky;top:0;float:right">닫기</button><h3 style="margin:0 0 12px">${fmtMD(k)} 사진</h3>` + ['sch', 'wr', 'dj', 'djb', 'n3', 'n2', 'n1'].filter(x => j[x]).map(x => `<p style="margin:14px 0 6px"><b>${MK[x]}</b></p>` + Object.values(j[x]).sort((a, b) => a.at - b.at).map(v => `<img src="${v.img}" style="width:100%;border-radius:10px;margin-bottom:8px">`).join('')).join('') || '<p>사진이 없어요</p>';
     } catch (e) { o.innerHTML = '<p>사진을 못 불러왔어요. 인터넷을 확인해 주세요.</p><button class="b" data-cl="1">닫기</button>'; }
   });
   $('#page').querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
@@ -118,6 +120,40 @@ function pDays(s, comp, T) {
   });
   $('#page').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const k = b.dataset.ex, d = Sync.state.days[k] || {}, on = !!d.ex && !d.sk; if (d.sk) Sync.set(`days/${k}/sk`, null); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? '사정 있는 날을 해제했어요' : '사정 있는 날로 표시했어요'); });
   $('#page').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { const k = b.dataset.sk, d = Sync.state.days[k] || {}, on = !!d.ex && !!d.sk; Sync.set(`days/${k}/sk`, on ? null : Object.assign({ at: Date.now(), mom: 1 }, d.sk || {}, { st: 'ok', ans: Date.now() })); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? `${fmtMD(k)} 아픈 날을 해제했어요` : `${fmtMD(k)} 아픈 날로 표시했어요 · 알람도 꺼져요`); });
+}
+
+/* 글 확인: 월·수 글쓰기 사진 → ♥ 문장·파란 펜 미션 → 지오 화면에 열림 (2026-12-26)
+   wrv/<날짜> = { heart, why, mission, none, star, text, chk, st: draft(Claude 검수)|ok(엄마 확인)|blur(다시 찍기)|re(다시 찍음), at, seen } */
+const wrList = (s, T) => { const a = []; for (let i = 0; i < 21; i++) { const k = addD(T, -i); if (k >= VAC_START && dow(k) !== 5 && (((s.days[k] || {}).c) || {}).wr != null) a.push(k); } return a; };
+const wrWait = (s, k) => !['ok', 'blur'].includes(((s.wrv || {})[k] || {}).st);
+const WR_MI = ['"멋졌다" 앞에 어떤 점이 그랬는지 붙여 보자.', '마음 뒤에 "왜냐하면"을 넣어 이유를 써 보자.', '끝말을 모두 "~다"로 맞춰 보자.', '누가, 어디서 했는지 넣어 보자.'];
+const wrMi = k => (WR_TITLE[k] || [])[0] === '편지' ? WR_MI.map(x => x.replace('"멋졌다"', '"멋졌어"').replace('"~다"로', '"~어, ~야"로')) : WR_MI;
+let wrDraft = {}, wrPic = {};
+function pWrite(s, comp, T) {
+  const L = wrList(s, T);
+  let h = `<div class="card"><div class="h2">글 확인</div><div class="note">공책 사진을 보고 제일 좋은 문장(♥)과 금요일 파란 펜 미션을 하나만 적어 주세요. '확인했어요'를 누르면 지오 화면에 열려요. 미션을 안 적어도 금요일엔 지오가 스스로 고칠 곳을 찾게 안내해요.</div></div>`;
+  if (!L.length) h += `<div class="card"><div class="note">아직 올라온 글이 없어요. 1월 6일부터 월·수 글이 여기에 모여요.</div></div>`;
+  L.forEach(k => { const r = Object.assign({}, (s.wrv || {})[k], wrDraft[k]), d = s.days[k] || {}, g = ((d.gs || {}).wr || {}).v || {}, w = WR_TITLE[k] || ['독후감 첫단추', ''], st = r.st, n = Number((d.np || {}).wr) || 0;
+    h += `<div class="card" ${wrWait(s, k) ? 'style="border-color:#E0A03F"' : ''}><b>${fmtMD(k)} (${WD[dow(k)]}) ${esc(w[0])}${w[1] ? ' · ' + esc(w[1]) : ''}</b>${st === 'ok' ? '<span class="tag g">확인함</span>' : st === 'blur' ? '<span class="tag r">다시 찍는 중</span>' : st === 're' ? '<span class="tag">다시 찍었어요</span>' : st === 'draft' ? '<span class="tag">검수됨</span>' : '<span class="tag r">확인 전</span>'}${r.seen ? '<span class="tag">지오가 봄</span>' : ''}
+      ${g.scene ? `<div class="note">장면: ${esc(g.scene)}</div>` : ''}${n ? `<div data-pics="${k}">${wrPic[k] || `<button class="b" data-pic="${k}" style="margin-top:8px">📷 공책 사진 보기 (${n}장)</button>`}</div>` : '<div class="note">사진 없이 끝냈어요. 공책을 직접 봐 주세요.</div>'}
+      ${r.text ? `<div class="note" style="margin-top:8px"><b>읽은 글</b><br>${esc(r.text)}</div>` : ''}${r.chk ? `<div class="note" style="margin-top:6px"><b>엄마만 보는 메모</b><br>${esc(r.chk)}</div>` : ''}
+      <div class="note" style="margin-top:10px">♥ 제일 좋은 문장 (공책에 있는 그대로)</div><input type="text" data-wf="${k}|heart" value="${esc(r.heart || '')}">
+      <div class="note" style="margin-top:8px">금요일 파란 펜 미션</div><input type="text" data-wf="${k}|mission" value="${esc(r.none ? '' : r.mission || '')}" ${r.none ? 'disabled placeholder="고칠 곳 없음 → 한 문장 늘리기"' : ''}>
+      <div class="opt">${wrMi(k).map((x, j) => `<button class="b" data-wm="${k}|${j}" style="font-size:13px;text-align:left">${x}</button>`).join('')}</div>
+      <label class="chk"><input type="checkbox" data-wc="${k}|none" ${r.none ? 'checked' : ''}> 고칠 곳이 없어요 (한 문장 늘리기로)</label>
+      <label class="chk"><input type="checkbox" data-wc="${k}|star" ${r.star ? 'checked' : ''}> 실력이 늘었어요: '오늘의 작가, 지오!'</label>
+      <div class="bs" style="margin-top:6px">${n ? `<button class="b" data-wb="${k}">사진이 흐려요</button>` : ''}<button class="b ink" data-wo="${k}">${st === 'ok' ? '고쳐서 다시 보내기' : '확인했어요 (지오에게 열기)'}</button></div></div>`; });
+  $('#page').innerHTML = h;
+  const put = (k, o) => { wrDraft[k] = Object.assign({}, wrDraft[k], o); }, P = $('#page'), redraw = () => { if (document.activeElement) document.activeElement.blur(); render(); };
+  P.querySelectorAll('[data-wf]').forEach(i => i.oninput = () => { const [k, f] = i.dataset.wf.split('|'); put(k, { [f]: i.value }); });
+  P.querySelectorAll('[data-wm]').forEach(b => b.onclick = () => { const [k, j] = b.dataset.wm.split('|'); put(k, { mission: wrMi(k)[j], none: false }); redraw(); });
+  P.querySelectorAll('[data-wc]').forEach(i => i.onchange = () => { const [k, f] = i.dataset.wc.split('|'); put(k, { [f]: i.checked }); redraw(); });
+  P.querySelectorAll('[data-pic]').forEach(b => b.onclick = async () => { const k = b.dataset.pic; b.textContent = '불러오는 중…';
+    try { const j = await (await fetch(Sync.phURL(`${k}/wr`))).json() || {}; wrPic[k] = Object.values(j).sort((a, c) => a.at - c.at).map(v => `<img src="${v.img}" alt="공책 사진" style="width:100%;border-radius:10px;margin-top:8px">`).join('') || '<div class="note">사진이 없어요</div>'; const e = P.querySelector(`[data-pics="${k}"]`); if (e) e.innerHTML = wrPic[k]; } catch (e) { b.textContent = '사진을 못 불러왔어요. 다시 누르기'; } });
+  P.querySelectorAll('[data-wb]').forEach(b => b.onclick = () => { const k = b.dataset.wb; delete wrPic[k]; Sync.set(`wrv/${k}`, Object.assign({}, (Sync.state.wrv || {})[k], wrDraft[k], { st: 'blur', at: Date.now(), seen: null })); toast('지오에게 다시 찍어 달라고 했어요'); });
+  P.querySelectorAll('[data-wo]').forEach(b => b.onclick = () => { const k = b.dataset.wo, v = Object.assign({}, (Sync.state.wrv || {})[k], wrDraft[k]), heart = (v.heart || '').trim(), mission = v.none ? '' : (v.mission || '').trim();
+    if (!heart && !mission && !v.none) { toast('♥ 문장이나 미션을 하나는 적어 주세요'); return; }
+    delete wrDraft[k]; Sync.set(`wrv/${k}`, Object.assign(v, { heart, mission, none: !!v.none, star: !!v.star, st: 'ok', at: Date.now(), seen: null })); toast('지오 화면에 열었어요'); });
 }
 
 /* 2. 소원 승인 */

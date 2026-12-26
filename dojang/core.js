@@ -312,7 +312,7 @@ function wallet(s, T, comp) {
   return { rows, lost, total: WALLET.base - lost, spend: WALLET.base - WALLET.save - lost, payday: `${nm.getMonth() + 1}월 1일` };
 }
 const freshState = () => ({ days: {}, rv: {}, rvn: {}, rvq: {}, rvd: {}, wish: {}, cfg: {} });
-function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.rvd = s.rvd || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; return s; }
+function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.rvd = s.rvd || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; s.wrv = s.wrv || {}; return s; }
 
 /* 경로 쓰기: 상태 객체에 op 적용 (낙관적 반영) */
 function applyOp(s, op) {
