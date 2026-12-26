@@ -568,6 +568,14 @@ function allMarks(s) {
 }
 
 /* ---------- 걸린 시간 (시행착오 기간) : days/<날짜>/t/<칸> = { s: 시작, e: 끝 } ---------- */
+/* 영어 쓰는 법: 보고 → 가리고 → 듣고. 고친 문장(+작은 점) 2개 이하인 날이 3번 이어지면 다음 단계, 6개 이상이면 한 단계 아래. 엄마가 리모컨에서 바꾸면(cfg.enwm = {m, at}) 그날부터 그 단계에서 다시 셈 */
+const EN_WM = ['보고', '가리고', '듣고'];
+function enWm(s, T) { let lv = 0, c = 0; const o = (s.cfg || {}).enwm; let used = !o;
+  Object.keys(s.days || {}).sort().forEach(k => { if (k >= T) return; if (!used && k >= o.at) { lv = Number(o.m) || 0; c = 0; used = true; }
+    const g = ((s.days[k] || {}).gs || {}).en, v = (g || {}).v || {}; if (!g || !g.done || String(v.bf ?? '') === '' || v.wm !== EN_WM[lv]) return;
+    const n = Number(v.bf); if (n <= 2) c++; else c = 0; if (n >= 6 && lv > 0) { lv--; c = 0; } else if (c >= 3 && lv < 2) { lv++; c = 0; } });
+  if (!used && T >= o.at) lv = Number(o.m) || 0;
+  return EN_WM[lv]; }
 /* 걸린 시간이 너무 짧은지 (엄마 리모컨 주황 표시, 2026-12-26): 독해 15분 미만 · 영어 원서 월·수 20분, 화·목·금 25분 미만 */
 const takeMin = x => x && x.s && x.e && x.e > x.s ? Math.max(1, Math.round((x.e - x.s - (x.pm || 0)) / 60000)) : null;
 const takeLow = (k, id) => ['dj3', 'dj4', 'dj3b'].includes(id) ? 15 : id === 'en' ? ([1, 3].includes(dow(k)) ? 20 : 25) : 0;

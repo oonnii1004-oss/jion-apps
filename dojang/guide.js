@@ -1,6 +1,6 @@
 /* 도장깨자 공부 방법 안내 (2026-12-26 엄마와 정함) — index.html에서만 씀
    1) 네 걸음: 만나기 → 해 보기 → 맞춰 보기 → 다시 만나기 (모든 과목이 같은 틀)
-   2) 단계별 화면: 독해 · 끄적끄적 글쓰기 (사진까지 올려야 끝)
+   2) 단계별 화면: 독해 · 끄적끄적 글쓰기 (사진까지 올려야 끝) · 영어 원서는 english.js
    방학 첫날(1/6)부터 켜짐. 과목마다 처음 2주는 다 보여 주고, 다음 3주는 이름만, 그다음은 스스로 떠올리기 */
 const GS_START = VAC_START;
 
@@ -96,6 +96,7 @@ function f4Intro() {
 function gTop(s, T) {
   let h = '';
   if (T >= GS_START && !(s.cfg || {}).f4Seen) h += `<div class="gcard"><b>공부는 친구 사귀기랑 똑같아!</b><p>모든 공부에 통하는 네 걸음을 1분만 보고 시작하자.</p><button class="btn" data-f4i="1">네 걸음 보기</button></div>`;
+  h += enCard(T);
   Object.entries(s.wrv || {}).sort().forEach(([k, r]) => {
     if (!r || k > T || diffD(k, T) > 10) return;
     if (r.st === 'ok' && !r.seen) h += `<div class="gcard pk">${r.star ? '<b class="big">오늘의 작가, 지오!</b>' : '<b>엄마가 확인했어!</b>'}${r.heart ? `<small>제일 좋은 문장</small><p class="q1">♥ ${esc(r.heart)}</p>` : ''}${r.why ? `<p>${esc(r.why)}</p>` : ''}${r.mission ? `<small>금요일 파란 펜 미션</small><p class="q1 bl">${esc(r.mission)}</p>` : ''}<button class="btn" data-wrs="${k}">${r.heart ? '공책에 ♥ 그렸어' : '알겠어!'}</button></div>`;
@@ -120,6 +121,7 @@ function gQuiz(s, T, tasks) {
 function bindGuide(T) {
   const p = $('#panel'), on = (sel, f) => p.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); f(b); });
   on('[data-f4]', b => f4Open(Number(b.dataset.f4))); on('[data-gs]', b => gsOpen(T, b.dataset.gs)); on('[data-f4i]', f4Intro);
+  on('[data-ens]', () => { page = 6; mdV = 4; render(); window.scrollTo(0, 0); });
   on('[data-wrs]', b => { Sync.set(`wrv/${b.dataset.wrs}/seen`, Date.now()); toast('금요일에 파란 펜으로 더 멋지게 해 보자'); });
   on('[data-qz]', b => { const [k, a] = b.dataset.qz.split('|'); Sync.set(`days/${T}/q1`, { k, a: Number(a) }); });
   p.querySelectorAll('[data-wrp]').forEach(i => i.onchange = async () => { const f = i.files && i.files[0], k = i.dataset.wrp; if (!f) return; toast('사진 올리는 중… ⏳'); if (await gsUp(k, 'wr', f)) { Sync.set(`wrv/${k}/st`, 're'); toast('잘 올라갔어! 고마워'); } else toast('사진이 안 올라갔어. 인터넷을 확인하고 다시 찍어 줘'); });
@@ -135,13 +137,13 @@ function starAsk(T, id, yes) {
 
 /* ---------- 단계별 화면 (독해 · 끄적끄적 글쓰기) ----------
    days[날짜].gs[칸] = { i: 지금 단계, v: 적은 것, g: 순서표 체크, done } · 사진은 <코드>_ph/날짜/(dj|djb|wr) */
-const gsOn = (T, id) => T >= GS_START && ['dj3', 'dj4', 'dj3b', 'wr'].includes(id);
+const gsOn = (T, id) => T >= GS_START && (['dj3', 'dj4', 'dj3b', 'wr'].includes(id) || (id === 'en' && enOn(T)));
 const gsOf = (T, id) => (((Sync.state.days[T] || {}).gs) || {})[id] || null;
 const gsDone = (T, id) => !!(gsOf(T, id) || {}).done;
-const gsPk = id => id === 'wr' ? 'wr' : id === 'dj3b' ? 'djb' : 'dj';
+const gsPk = id => id === 'wr' || id === 'en' ? id : id === 'dj3b' ? 'djb' : 'dj';
 const gsNp = (T, id) => Number((((Sync.state.days[T] || {}).np) || {})[gsPk(id)]) || 0;
 const wrT = k => WR_TITLE[k] || ['독후감 첫단추', ''];
-const gsTask = (T, id) => GTASK[id !== 'wr' ? 'dj' : dow(T) === 5 ? 'w3' : dow(T) === 1 ? 'w1' : 'w2'];
+const gsTask = (T, id) => id === 'en' ? { name: '영어 원서', st: enSteps(T) } : GTASK[id !== 'wr' ? 'dj' : dow(T) === 5 ? 'w3' : dow(T) === 1 ? 'w1' : 'w2'];
 /* 금요일에 고를 글: 이번 주에 실제로 쓴 글, 없으면 가장 최근 글 */
 function gsWk(T) {
   const out = [], s = Sync.state, did = k => (((s.days[k] || {}).c) || {}).wr != null && dow(k) !== 5;
@@ -164,8 +166,8 @@ function gsBook(T, w) {
   if (ot) { const prev = Object.keys(WR_TITLE).filter(k => k < T && WR_TITLE[k][1].split(' · ')[0] === nm).map(k => ((gsOf(k, 'wr') || {}).v || {}).scene).filter(Boolean); out.push(prev.length ? `지난번엔 "${prev.join('", "')}"을 썼어. 오늘은 다른 장면을 골라 보자.` : '지난번이랑 다른 장면을 골라 보자.'); }
   return out;
 }
-const gsOk = (T, id, s) => { const v = GV[s.id]; return s.k === 'text' || s.k === 'num' ? !!String(v ?? '').trim() : s.k === 'three' ? !!v && [0, 1, 2].every(i => (v[i] || '').trim()) : s.k === 'feel' ? !!v && !!v[0] && !!(v[1] || '').trim() : s.k === 'pick' ? !!v && !!v[0] : s.k === 'photo' ? gsNp(T, id) > 0 || !!GV.noph : true; };
-const G_NEED = { pick: '하나 골라 줘!', text: '한 줄만 적으면 다음으로 갈 수 있어!', num: '숫자를 적어 줘! 다 맞았으면 0', three: '세 칸을 다 채워 줘!', feel: '마음을 고르고 이유도 적어 줘!', photo: '사진을 찍으면 다음이 열려!' };
+const gsOk = (T, id, s) => { const v = GV[s.id]; return s.k === 'text' || s.k === 'num' ? !!String(v ?? '').trim() : s.k === 'three' ? !!v && [0, 1, 2].every(i => (v[i] || '').trim()) : s.k === 'feel' ? !!v && !!v[0] && !!(v[1] || '').trim() : s.k === 'pick' ? !!v && !!v[0] : s.k === 'photo' ? gsNp(T, id) > 0 || !!GV.noph : s.k === 'play' ? !!v : s.k === 'checks' ? s.c.every((_, i) => (v || [])[i]) && (!s.num || String(GV.bf ?? '') !== '') : true; };
+const G_NEED = { pick: '하나 골라 줘!', text: '한 줄만 적으면 다음으로 갈 수 있어!', num: '숫자를 적어 줘! 다 맞았으면 0', three: '세 칸을 다 채워 줘!', feel: '마음을 고르고 이유도 적어 줘!', photo: '사진을 찍으면 다음이 열려!', play: '끝까지 하면 다음이 열려!', checks: '하나씩 확인하고 눌러 줘! 숫자 칸이 있으면 숫자도 적기' };
 async function gsUp(T, key, f) { try { const img = await shrinkPhoto(f), r = await fetch(Sync.phURL(`${T}/${key}`), { method: 'POST', body: JSON.stringify({ at: Date.now(), img }) }); if (!r.ok) throw 0;
   Sync.set(`days/${T}/np/${key}`, (Number((((Sync.state.days[T] || {}).np) || {})[key]) || 0) + 1); return true; } catch (e) { return false; } }
 /* 재료 → 문장 표 */
@@ -188,6 +190,7 @@ function gsBody(T, id, s0) {
   if (s.mission) h += `<div class="gcard"><small>파란 펜 미션</small><p class="q1 bl">${esc(s.mission)}</p></div>`;
   if (s.p) h += `<p>${esc(F(s.p))}</p>`; if (s.ol) h += `<ol>${s.ol.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
   if (s.nb) h += s.nb.map(NB).join('');
+  if (id === 'en') h += enPart(s);
   if (s.k === 'text' || s.k === 'num') h += `<input class="gin" data-f="" ${s.k === 'num' ? 'inputmode="numeric"' : ''} aria-label="${esc(s.ph)}" placeholder="${esc(s.ph)}" value="${esc(v ?? '')}">${s.u ? `<p>${esc(s.u)}</p>` : ''}`;
   if (s.k === 'three') h += `<div class="g3">${['누가', '어디서', '뭘 했어'].map((l, i) => `<label>${l}<input class="gin" data-f="${i}" value="${esc((v || [])[i] || '')}"></label>`).join('')}</div>`;
   if (s.k === 'feel') h += `<div class="gch">${FEEL.map(x => `<button data-c="${x}" class="${(v || [])[0] === x ? 'on' : ''}">${x}</button>`).join('')}</div><input class="gin" data-f="1" aria-label="이유" placeholder="왜? 예) 누가 혼낼 것 같아서" value="${esc((v || [])[1] || '')}">`;
@@ -199,17 +202,18 @@ function gsBody(T, id, s0) {
 function gsOpen(T, id) {
   if (document.querySelector('.gsov.stp1')) return;
   const sv = gsOf(T, id) || {}; GV = JSON.parse(JSON.stringify(sv.v || {})); GT = T; if (id === 'wr') GV.tone = wrT(T)[0] === '편지' ? '편지' : '첫단추';
+  if (id === 'en') GV.wm = GV.wm || enWm(Sync.state, T);
   const ta = gsTask(T, id), k = f4Of(id), o = gOv('', 'stp1'), nm = SHORT[id] || ta.name;
   if (!(((Sync.state.days[T] || {}).t) || {})[id]) Sync.set(`days/${T}/t/${id}`, { s: Date.now(), auto: 1 });   /* ▶ 시작을 안 누르고 열어도 시간은 잼 */
-  let i = Math.min(sv.done ? 0 : sv.i || 0, gsSteps(T, id).length - 1), lv = gLv(T, k), g = sv.g || [], peek = false;
+  let i = Math.min(sv.done ? 0 : sv.i || 0, gsSteps(T, id).length - 1), lv = id === 'en' ? 1 : gLv(T, k), g = sv.g || [], peek = false;
   const save = x => Sync.set(`days/${T}/gs/${id}`, Object.assign({ i, v: GV, g, at: Date.now() }, sv.done ? { done: sv.done } : {}, x || {}));
   const hid = () => { if (document.hidden && o.isConnected) save(); }; document.addEventListener('visibilitychange', hid);
-  const close = () => { document.removeEventListener('visibilitychange', hid); o.remove(); render(); };
-  const fin = () => { save({ done: Date.now(), i: 0 }); document.removeEventListener('visibilitychange', hid);
+  const close = () => { if (id === 'en') enHush(); document.removeEventListener('visibilitychange', hid); o.remove(); render(); };
+  const fin = () => { if (id === 'en') enHush(); save({ done: Date.now(), i: 0 }); document.removeEventListener('visibilitychange', hid);
     const b = document.querySelector(`.tile[data-t="${id}"]`); if (b && !b.classList.contains('on')) { b._ok = true; b.click(); }
-    o.firstChild.innerHTML = `<div class="gend"><div class="gring">끝!</div><h2>동그라미 쾅!</h2><p>${esc(nm)}, 빠진 단계 없이 다 했어.</p>${id === 'wr' ? `<div class="grule">${GV.noph ? '오늘은 엄마한테 바로 보여주자. 공책을 들고 가면 돼!' : dow(T) === 5 ? '고친 글이 잘 올라갔어. 이번 주 글쓰기 끝!' : '글이 잘 올라갔어! 엄마가 보면 답이 와. 기다리지 말고 다음 공부를 하러 가자.'}</div>` : ''}<button class="btn gnx">좋아!</button></div>`;
+    o.firstChild.innerHTML = `<div class="gend"><div class="gring">끝!</div><h2>동그라미 쾅!</h2><p>${esc(nm)}, 빠진 단계 없이 다 했어.</p>${id === 'wr' ? `<div class="grule">${GV.noph ? '오늘은 엄마한테 바로 보여주자. 공책을 들고 가면 돼!' : dow(T) === 5 ? '고친 글이 잘 올라갔어. 이번 주 글쓰기 끝!' : '글이 잘 올라갔어! 엄마가 보면 답이 와. 기다리지 말고 다음 공부를 하러 가자.'}</div>` : id === 'en' ? `<div class="grule">${enEnd()}</div>` : ''}<button class="btn gnx">좋아!</button></div>`;
     o.scrollTop = 0; o.querySelector('.gnx').onclick = () => { o.remove(); render(); }; };
-  const draw = keep => { const st = gsSteps(T, id), n = st.length, y = o.scrollTop; let h = `<div class="gtop"><span>${esc(nm)}${id === 'wr' && dow(T) !== 5 ? ` · ${esc(wrT(T)[0])}` : ''}</span><button class="gx" aria-label="잠깐 닫기">잠깐 닫기</button></div>`;
+  const draw = keep => { const st = gsSteps(T, id), n = st.length, y = o.scrollTop; let h = `<div class="gtop"><span>${esc(nm)}${id === 'en' ? ` · ${esc(enTitle(T))}` : ''}${id === 'wr' && dow(T) !== 5 ? ` · ${esc(wrT(T)[0])}` : ''}</span><button class="gx" aria-label="잠깐 닫기">잠깐 닫기</button></div>`;
     if (lv === 1) { const s = st[i], ok = gsOk(T, id, s);
       h += `<div class="gdots">${st.map((_, j) => `<i class="${j < i ? 'd' : j === i ? 'n' : ''}"></i>`).join('')}</div><p class="gsub">${i + 1}단계 / ${n} · ${s.m}분쯤</p>${gsBody(T, id, s)}<p class="gerr" id="gsm" role="status"></p><div class="gnav"><button data-pv ${i ? '' : 'disabled'}>이전</button><button data-nx class="${ok ? 'on' : ''}">${i === n - 1 ? '다 했어요' : '다음'}</button></div>`; }
     else { const hide = lv === 3 && !peek, ph = st.some(s => s.k === 'photo'), all = (hide || st.every((_, j) => g[j])) && (!ph || gsNp(T, id) > 0 || GV.noph);
@@ -220,14 +224,15 @@ function gsOpen(T, id) {
         + (ph ? gsPhoto(T, id) : '') + `<button class="glk" data-one>한 단계씩 알려 줘</button><p class="gerr" id="gsm" role="status"></p><div class="gnav"><button data-cl>이전</button><button data-nx2 class="${all ? 'on' : ''}">다 했어요</button></div>`; }
     o.firstChild.innerHTML = h; o.scrollTop = keep ? y : 0; bind(st); };
   const bind = st => { const q = (sel, f) => o.querySelectorAll(sel).forEach(b => b.onclick = () => f(b)), s = st[i], msg = t => { const m = o.querySelector('#gsm'); if (m) m.textContent = t; };
+    if (id === 'en') enBind(o, s, () => { save(); draw(true); });
     q('.gx,[data-cl]', () => { save(); close(); toast('여기까지 적어 뒀어. 칸에서 이어서 할 수 있어'); });
-    q('[data-pv]', () => { if (i) { i--; save(); draw(); } });
-    q('[data-nx]', () => { if (!gsOk(T, id, s)) { msg(G_NEED[s.k]); return; } if (i === st.length - 1) { fin(); return; } i++; save(); draw(); });
+    q('[data-pv]', () => { if (i) { if (id === 'en') enHush(); i--; save(); draw(); } });
+    q('[data-nx]', () => { if (!gsOk(T, id, s)) { msg(G_NEED[s.k]); return; } if (i === st.length - 1) { fin(); return; } if (id === 'en') enHush(); i++; save(); draw(); });
     q('[data-nx2]', b => { if (b.classList.contains('on')) fin(); else msg(st.some(x => x.k === 'photo') && !gsNp(T, id) && !GV.noph ? '공책 사진을 올려 줘!' : '아직 체크 안 한 순서가 있어!'); });
     q('[data-peek]', () => { peek = true; draw(); }); q('[data-one]', () => { lv = 1; i = 0; draw(); });
     q('[data-g]', b => { const j = Number(b.dataset.g); g = st.map((_, x) => x === j ? (g[x] ? 0 : 1) : g[x] ? 1 : 0); save(); draw(true); });
     q('[data-c]', b => { const a = GV[s.id] = GV[s.id] || []; a[0] = b.dataset.c; draw(true); });
-    o.querySelectorAll('.gin').forEach(inp => inp.oninput = () => { const f = inp.dataset.f; if (f === '') GV[s.id] = inp.value; else { const a = GV[s.id] = GV[s.id] || []; a[f] = inp.value; } const nx = o.querySelector('[data-nx]'); if (nx) nx.classList.toggle('on', gsOk(T, id, s)); msg(''); });
+    o.querySelectorAll('.gin[data-f]').forEach(inp => inp.oninput = () => { const f = inp.dataset.f; if (f === '') GV[s.id] = inp.value; else { const a = GV[s.id] = GV[s.id] || []; a[f] = inp.value; } const nx = o.querySelector('[data-nx]'); if (nx) nx.classList.toggle('on', gsOk(T, id, s)); msg(''); });
     o.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; const e = o.querySelector('#gsph'); e.textContent = '사진 올리는 중… ⏳';
       if (await gsUp(T, gsPk(id), f)) { delete GV.noph; draw(true); return; }
       e.innerHTML = '사진이 안 올라갔어. 인터넷을 확인하고 다시 찍어 줘.<br><button class="glk" data-np>그래도 안 돼. 공책을 엄마한테 바로 보여줄게</button>'; const b = e.querySelector('[data-np]'); b.onclick = () => { GV.noph = 1; save(); draw(true); toast('알겠어! 끝나면 공책을 엄마한테 보여주자'); }; }); };
@@ -237,14 +242,16 @@ function gsOpen(T, id) {
 /* ---------- ⑦ 공부 방법 화면 ---------- */
 let mdV = 0, mdK = 0;
 function pMethod() {
-  const N = ['네 걸음', '과목마다', '방학 하루 흐름', '한 주 흐름'];
+  const N = ['네 걸음', '과목마다', '방학 하루 흐름', '한 주 흐름', '영어 소리'];
   const V = [() => `<h2>공부는 친구 사귀기랑 똑같아</h2><p>처음 만나고, 같이 해 보고, 잘 맞는지 보고, 또 만나면 진짜 친구가 돼. 모든 공부가 이 네 걸음이야!</p>${f4List(FD)}<div class="grule"><b>왜 다시 만나?</b> 한 번 본 건 금방 잊어버려. 잊을 만할 때 다시 보면 오래 기억나.</div>`,
     () => `<div class="gch">${FM.map((x, k) => `<button data-mk="${k}" class="${k === mdK ? 'on' : ''}">${esc(x[0])}</button>`).join('')}</div>${f4Page(mdK)}`,
     () => `<h2>방학 하루는 이렇게 흘러가</h2><p>순서에는 다 이유가 있어. 이유를 알면 순서가 저절로 외워져!</p><div class="gdf">${DAYF.map(d => `<div><b>${d[0]}</b><span><b>${d[1]}</b><small>${d[2]}</small>${d[3]}</span></div>`).join('')}</div>`,
-    () => `<h2>한 주 안에서 다시 만나</h2><p>같은 색은 같은 걸음이야. 오늘 만난 게 언제 다시 나오는지 찾아봐.</p><div class="f4n">${FS.map((n, k) => `<span style="background:${F4C[k]}">${k + 1}. ${n}</span>`).join('')}</div>${WKF.map(w => { const n = Math.max(7, w[1].length); return `<div class="gwf"><b>${w[0]}</b><small>${w[2]}</small><div style="grid-template-columns:repeat(${n},minmax(0,1fr))">${Array.from({ length: n }, (_, k) => { const x = w[1][k] || ''; return `<span ${x ? `style="background:${F4C[WC[x]]}"` : ''}><i>${k === 7 ? '다음 화' : '월화수목금토일'[k]}</i>${x}</span>`; }).join('')}</div></div>`; }).join('')}`];
-  $('#panel').innerHTML = `<div class="ttl"><h2>공부 방법</h2><span>${mdV + 1} / 4</span></div><div class="gch">${N.map((x, k) => `<button data-mv="${k}" class="${k === mdV ? 'on' : ''}">${x}</button>`).join('')}</div><div class="gsc in">${V[mdV]()}<div class="gnav"><button data-mv="${mdV - 1}" ${mdV ? '' : 'disabled'}>이전</button><button class="on" data-mv="${(mdV + 1) % 4}">${mdV === 3 ? '처음부터 다시' : '다음'}</button></div></div>`;
-  $('#panel').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { mdV = Number(b.dataset.mv); render(); window.scrollTo(0, 0); });
+    () => `<h2>한 주 안에서 다시 만나</h2><p>같은 색은 같은 걸음이야. 오늘 만난 게 언제 다시 나오는지 찾아봐.</p><div class="f4n">${FS.map((n, k) => `<span style="background:${F4C[k]}">${k + 1}. ${n}</span>`).join('')}</div>${WKF.map(w => { const n = Math.max(7, w[1].length); return `<div class="gwf"><b>${w[0]}</b><small>${w[2]}</small><div style="grid-template-columns:repeat(${n},minmax(0,1fr))">${Array.from({ length: n }, (_, k) => { const x = w[1][k] || ''; return `<span ${x ? `style="background:${F4C[WC[x]]}"` : ''}><i>${k === 7 ? '다음 화' : '월화수목금토일'[k]}</i>${x}</span>`; }).join('')}</div></div>`; }).join('')}`,
+    () => enSetup()];
+  $('#panel').innerHTML = `<div class="ttl"><h2>공부 방법</h2><span>${mdV + 1} / ${N.length}</span></div><div class="gch">${N.map((x, k) => `<button data-mv="${k}" class="${k === mdV ? 'on' : ''}">${x}</button>`).join('')}</div><div class="gsc in">${V[mdV]()}<div class="gnav"><button data-mv="${mdV - 1}" ${mdV ? '' : 'disabled'}>이전</button><button class="on" data-mv="${(mdV + 1) % N.length}">${mdV === N.length - 1 ? '처음부터 다시' : '다음'}</button></div></div>`;
+  $('#panel').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { enHush(); mdV = Number(b.dataset.mv); render(); window.scrollTo(0, 0); });
   $('#panel').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { mdK = Number(b.dataset.mk); render(); });
+  if (mdV === 4) enSetupBind($('#panel'));
 }
 
 document.head.insertAdjacentHTML('beforeend', `<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap" rel="stylesheet"><style>

@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612261700"></script>
+<script src="core.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -110,9 +110,17 @@ function timeCard(s, comp, T) {
     <div class="bs" style="margin-top:8px;justify-content:space-between"><button class="b" data-tkd="${addD(k, -1)}" ${k <= START ? 'disabled' : ''}>◀ 이전 날</button><button class="b" data-tkd="${addD(k, 1)}" ${k >= T ? 'disabled' : ''}>다음 날 ▶</button></div></div>`;
 }
 
+/* 🎧 영어 원서: 소리 파일 · 어디까지 · 쓰는 단계 */
+function enCardM(s, T) {
+  if (T > VAC_END) return ''; const p = (s.cfg || {}).enpk, k = T < EN_START ? EN_START : T, w = enWm(s, k); let rd = 0; Object.entries(s.days).forEach(([q, d]) => { if (q >= EN_START && ((d || {}).c || {}).en != null) { const e = enInfo(s, q); if (e && e.mode === 'read') rd++; } });
+  return `<div class="card"><div class="h2">🎧 영어 원서</div><div class="row"><div><b>소리 파일</b><div class="note">${p ? `${hm(p.at)}에 ${esc(p.d || '')}에서 넣었어요 (${p.n}편)` : "아직 안 넣었어요. 지오 태블릿 → 도장깨자 → 맨 아래 '공부 방법' → '영어 소리'"}</div></div><b>${p ? '있음' : '없음'}</b></div>
+    <div class="row"><div><b>읽은 이야기</b><div class="note">${rd ? `${enName(rd).no} ${esc(enName(rd).title)}까지` : '1월 6일에 A-01 1편부터 시작해요'}</div></div><b>${rd}편</b></div>
+    <div style="padding-top:9px"><b>한 편 쓰는 단계</b><div class="note">고친 문장이 두 개 이하인 날이 세 번 이어지면 저절로 다음 단계로 가요. 바꾸고 싶을 때만 누르세요. 다음 쓰는 날부터 바뀌어요.</div><div class="opt">${EN_WM.map((x, j) => `<button class="b ${x === w ? 'ink' : ''}" data-enwm="${j}">${x} 쓰기</button>`).join('')}</div></div></div>`;
+}
+
 /* 1. 날짜별 확인 · 취소 · 사정 있는 날 */
 function pDays(s, comp, T) {
-  let h = timeCard(s, comp, T) + `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. <b>🤒 아픈 날</b>은 알람까지 한 번에 꺼지고 지오에게 '푹 쉬자' 화면이 나와요. 외출 같은 날은 <b>🌈 다른 사정</b>(이것도 알람이 꺼져요). 지난 날짜도 누를 수 있어요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
+  let h = timeCard(s, comp, T) + enCardM(s, T) + `<div class="card"><div class="h2">날짜별 확인</div><div class="note">지오가 '다 했어요'를 눌렀는데 실제로 다 안 했으면 '취소'. <b>🤒 아픈 날</b>은 알람까지 한 번에 꺼지고 지오에게 '푹 쉬자' 화면이 나와요. 외출 같은 날은 <b>🌈 다른 사정</b>(이것도 알람이 꺼져요). 지난 날짜도 누를 수 있어요.<br>✓ 지오가 했는데 체크를 깜박한 칸은 엄마가 눌러서 체크해 주세요(다시 누르면 풀려요). 그날 칸이 다 차면 황금 도장도 같이 찍혀요.</div></div><div class="card">`;
   { const t1 = addD(T, 1), sick = excused(s, T) && sickOf(s, T), ex1 = excused(s, t1), M = T.slice(0, 7); let a = [], e = [];
     for (let k = M + '-01'; k <= T; k = addD(k, 1)) if (excused(s, k)) (sickOf(s, k) ? a : e).push(fmtMD(k));
     if (sick || ex1) h += `<div class="row"><div><b>내일 ${fmtMD(t1)} (${WD[dow(t1)]})</b><div class="note">미리 눌러 두면 내일 아침 알람도 안 울려요.</div></div><div class="bs"><button class="b rain ${ex1 ? 'on' : ''}" data-sk="${t1}">${ex1 ? '🤒 내일도 쉬기로 함' : '🤒 내일도 쉬기'}</button></div></div>`;
@@ -126,13 +134,14 @@ function pDays(s, comp, T) {
       <div class="bs" style="flex-direction:column;align-self:start">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex && d.sk ? 'on' : ''}" data-sk="${k}">${ex && d.sk ? '🤒 해제' : '🤒 아픈 날'}</button><button class="b rain ${ex && !d.sk ? 'on' : ''}" data-ex="${k}">${ex && !d.sk ? '🌈 해제' : '🌈 다른 사정'}</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
+  $('#page').querySelectorAll('[data-enwm]').forEach(b => b.onclick = () => { const T = today(); Sync.set('cfg/enwm', { m: Number(b.dataset.enwm), at: T < EN_START ? EN_START : T }); toast(`${EN_WM[b.dataset.enwm]} 쓰기로 바꿨어요`); });
   $('#page').querySelectorAll('[data-tkd]').forEach(b => b.onclick = () => { tkDay = b.dataset.tkd; render(); });
   $('#page').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = b.dataset.cx; Sync.set(`days/${k}/done`, null); Sync.set(`days/${k}/cx`, Date.now()); toast(`${fmtMD(k)} 황금 도장을 취소했어요`); });
   $('#page').querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
     const k = b.dataset.ph, o = document.createElement('div'); o.className = 'ov'; o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;overflow:auto;padding:16px;color:#fff';
     o.innerHTML = '<p>불러오는 중…</p>'; document.body.appendChild(o); o.onclick = e => { if (e.target === o || e.target.dataset.cl) o.remove(); };
-    try { const r = await fetch(Sync.phURL(k)), j = await r.json() || {}, MK = { sch: '🏫 알림장·가정통신문', n1: '① 1회독', n2: '② 2회독', n3: '⑦ 3회독', dj: '독해 요약', djb: '독해 요약 (두 번째)', wr: '끄적끄적 글쓰기' };
-      o.innerHTML = `<button class="b" data-cl="1" style="position:sticky;top:0;float:right">닫기</button><h3 style="margin:0 0 12px">${fmtMD(k)} 사진</h3>` + ['sch', 'wr', 'dj', 'djb', 'n3', 'n2', 'n1'].filter(x => j[x]).map(x => `<p style="margin:14px 0 6px"><b>${MK[x]}</b></p>` + Object.values(j[x]).sort((a, b) => a.at - b.at).map(v => `<img src="${v.img}" style="width:100%;border-radius:10px;margin-bottom:8px">`).join('')).join('') || '<p>사진이 없어요</p>';
+    try { const r = await fetch(Sync.phURL(k)), j = await r.json() || {}, MK = { sch: '🏫 알림장·가정통신문', n1: '① 1회독', n2: '② 2회독', n3: '⑦ 3회독', dj: '독해 요약', djb: '독해 요약 (두 번째)', en: '영어 원서', wr: '끄적끄적 글쓰기' };
+      o.innerHTML = `<button class="b" data-cl="1" style="position:sticky;top:0;float:right">닫기</button><h3 style="margin:0 0 12px">${fmtMD(k)} 사진</h3>` + ['sch', 'wr', 'en', 'dj', 'djb', 'n3', 'n2', 'n1'].filter(x => j[x]).map(x => `<p style="margin:14px 0 6px"><b>${MK[x]}</b></p>` + Object.values(j[x]).sort((a, b) => a.at - b.at).map(v => `<img src="${v.img}" style="width:100%;border-radius:10px;margin-bottom:8px">`).join('')).join('') || '<p>사진이 없어요</p>';
     } catch (e) { o.innerHTML = '<p>사진을 못 불러왔어요. 인터넷을 확인해 주세요.</p><button class="b" data-cl="1">닫기</button>'; }
   });
   $('#page').querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
