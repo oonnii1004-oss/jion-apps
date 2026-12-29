@@ -764,7 +764,7 @@ const GIFTS0 = {   /* 조건은 하나만 — '친구랑 ○○'처럼 두 가�
 const giftList = (s, kind) => { const g = ((s.cfg || {}).gifts || {})[kind]; return Array.isArray(g) && g.length ? g : GIFTS0[kind]; };
 /* 엄마가 리모컨에서 '보이기'로 고른 선물만 (cfg.giftsOn[kind] — 없으면 전부) · 2026-12-21 */
 const giftShown = (s, kind) => { const all = giftList(s, kind), on = ((s.cfg || {}).giftsOn || {})[kind]; if (!Array.isArray(on)) return all; const a = all.filter(x => on.includes(x)); return a.length ? a : all; };
-const giftPick = (s, kind, seed) => { const a = giftList(s, kind).slice(); let x = 0; for (const ch of String(seed)) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+const giftPick = (s, kind, seed) => { const a = giftShown(s, kind).slice(); let x = 0; for (const ch of String(seed)) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
   for (let i = a.length - 1; i > 0; i--) { x = (x * 1103515245 + 12345) >>> 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 3); };
 function goalNow(s) {   /* 지금 달려가는 큰 소원 (이룬 것 빼고 가장 최근) */
   const gs = Object.entries(s.wish || {}).filter(([, w]) => w.kind === 'goal').map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (a.at || 0) - (b.at || 0));
