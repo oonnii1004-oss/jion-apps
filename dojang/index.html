@@ -214,7 +214,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612292145"></script>
+<script src="core.js?v=2612292150"></script>
 <script src="guide.js?v=2612261900"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
@@ -540,7 +540,7 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', keepAwake);
 /* 새 버전 자동 반영: 화면에 돌아올 때·5분마다 index.html의 core.js 버전을 비교해서 다르면 새로 고침 (2026-12-29) */
 const MY_VER = ((document.querySelector('script[src*="core.js?v="]') || {}).src || '').split('v=')[1] || '';
-async function checkVer() { try { if (!MY_VER || document.querySelector('.ov')) return; const h = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(), m = h.match(/core\.js\?v=([0-9a-z]+)/); if (m && m[1] !== MY_VER) location.reload(); } catch (e) {} }
+async function checkVer() { try { if (!MY_VER || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) || document.querySelector('.ov input[type=file]')) return; const h = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(), m = h.match(/core\.js\?v=([0-9a-z]+)/); if (m && m[1] !== MY_VER) location.reload(); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVer(); });
 setInterval(checkVer, 5 * 60000);
 setInterval(keepAwake, 60000);
@@ -1129,6 +1129,9 @@ let lastDay = today(); setInterval(() => { const run = page === 0 && document.qu
 
 render();
 Sync.start(25000);
+/* 지오 태블릿이 지금 어느 버전인지 남겨 둠 → 엄마 리모컨에서 확인 (2026-12-29) */
+setTimeout(() => { try { Sync.set('cfg/kidVer', { v: MY_VER, at: Date.now() }); } catch (e) {} }, 3000);
+setTimeout(checkVer, 5000);
 </script>
 </body>
 </html>

@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612292145"></script>
+<script src="core.js?v=2612292150"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -64,6 +64,8 @@ const kidURL = () => location.href.replace(/remote\.html.*$/, '') + '#' + Sync.c
 const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 function render() {
+  { const kv = ((Sync.state.cfg || {}).kidVer) || {}, my = ((document.querySelector('script[src*="core.js?v="]') || {}).src || '').split('v=')[1] || '', el = document.getElementById('kvbar') || (() => { const d = document.createElement('div'); d.id = 'kvbar'; d.style.cssText = 'font-size:12px;text-align:center;padding:4px;color:#666'; document.body.prepend(d); return d; })();
+    el.innerHTML = kv.v ? (kv.v === my ? `📱 지오 태블릿 최신 버전 ✅` : `📱 지오 태블릿이 예전 버전이에요 (${esc(kv.v)}) · 태블릿에서 앱을 닫았다 다시 열어 주세요`) : '📱 지오 태블릿 버전 아직 모름 (태블릿에서 앱을 한 번 열면 보여요)'; }
   $('#dots').innerHTML = PAGES.map((p, i) => `<button class="${i === page ? 'on' : ''}" data-p="${i}">${p}</button>`).join('');
   $('#prev').disabled = page === 0; $('#next').disabled = page === PAGES.length - 1;
   if (!Sync.code) { page = 7; }
