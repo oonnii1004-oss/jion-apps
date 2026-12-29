@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612292130"></script>
+<script src="core.js?v=2612292135"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -412,6 +412,12 @@ $('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
 $('#dots').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { page = Number(b.dataset.p); render(); } };
 render();
 Sync.start(20000);
+
+/* 새 버전 자동 반영 (리모컨): 화면에 돌아올 때·5분마다 확인해서 바뀌었으면 새로 고침 (2026-12-29) */
+(() => { const MY = ((document.querySelector('script[src*="core.js?v="]') || {}).src || '').split('v=')[1] || '';
+  const chk = async () => { try { if (!MY || document.querySelector('.ov') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
+    const h = await (await fetch('remote.html?t=' + Date.now(), { cache: 'no-store' })).text(), m = h.match(/core\.js\?v=([0-9a-z]+)/); if (m && m[1] !== MY) location.reload(); } catch (e) {} };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chk(); }); setInterval(chk, 5 * 60000); })();
 </script>
 </body>
 </html>
