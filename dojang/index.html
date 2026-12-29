@@ -214,7 +214,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612291530"></script>
+<script src="core.js?v=2612291540"></script>
 <script src="guide.js?v=2612261900"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
@@ -303,14 +303,18 @@ function pToday(s, comp, rw, T) {
   bindWake(T); bindCheer(); bindPlan(T); bindSick(T); bindBed(); bindGuide(T);
   $('#panel').querySelectorAll('[data-go]').forEach(g => g.onclick = e => {
     e.stopPropagation(); const id = g.dataset.go, x = (((Sync.state.days[T] || {}).t) || {})[id];
-    if (x && x.s && !x.e) { Sync.set(`days/${T}/t/${id}`, null); toast('시간 재기를 취소했어'); }
-    else startTile(T, id);
+    if (x && x.s && !x.e) return;   /* 재는 중엔 시작 버튼이 없음 — 실수로 시간이 지워지지 않게 */
+    startTile(T, id);
   });
   /* ⏸ 시간 잠깐 멈춤 (답지 찾기·화장실 등) → ▶ 이어서 — 멈춘 시간은 걸린 시간에서 빠짐 (2026-12-29) */
   $('#panel').querySelectorAll('[data-tp]').forEach(g => g.onclick = e => { e.stopPropagation(); const id = g.dataset.tp, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.s && !x.e && !x.ps) { Sync.set(`days/${T}/t/${id}/ps`, Date.now()); toast('⏸ 시간 멈췄어! 다시 할 때 ▶ 이어서를 눌러'); } });
   $('#panel').querySelectorAll('[data-tr]').forEach(g => g.onclick = e => { e.stopPropagation(); const id = g.dataset.tr, x = (((Sync.state.days[T] || {}).t) || {})[id];
     if (x && x.ps) { Sync.set(`days/${T}/t/${id}/pm`, (x.pm || 0) + Date.now() - x.ps); Sync.set(`days/${T}/t/${id}/ps`, null); toast('▶ 다시 시간 잰다! 화이팅'); } });
+  $('#panel').querySelectorAll('[data-tx]').forEach(g => g.onclick = e => { e.stopPropagation(); const id = g.dataset.tx, o = document.createElement('div'); o.className = 'ov';
+    o.innerHTML = `<div class="card"><h3>정말 시간을 지울까?</h3><p>지금까지 잰 시간이 없어지고 처음부터 ▶ 시작해야 해.</p><button class="btn" id="tx_no">아니, 그대로 둘래</button><button class="btn ghost" id="tx_yes" style="margin-top:8px">응, 지울래</button></div>`;
+    document.body.appendChild(o); o.querySelector('#tx_no').onclick = () => o.remove();
+    o.querySelector('#tx_yes').onclick = () => { o.remove(); Sync.set(`days/${T}/t/${id}`, null); toast('시간을 지웠어. ▶ 시작부터 다시!'); }; });
   $('#panel').querySelectorAll('.tile[data-t]').forEach(b => b.onclick = () => {
     const id = b.dataset.t, on = b.classList.contains('on');
     if (id === 'hw' && !on && !b._ok && isSchool(T)) { hwAsk(T, none => { if (none) { Sync.set(`days/${T}/hwn`, 1); Sync.set(`days/${T}/at/hw`, Date.now()); Sync.set(`days/${T}/c/hw`, 1); toast('오늘은 학교 숙제 없음! 다음 칸으로 가자 👍'); } else { b._ok = true; b.click(); } }); return; }
@@ -534,6 +538,11 @@ async function keepAwake() {
     else if (!want && wakeLk) { await wakeLk.release(); wakeLk = null; } } catch (e) {}
 }
 document.addEventListener('visibilitychange', keepAwake);
+/* 새 버전 자동 반영: 화면에 돌아올 때·5분마다 index.html의 core.js 버전을 비교해서 다르면 새로 고침 (2026-12-29) */
+const MY_VER = ((document.querySelector('script[src*="core.js?v="]') || {}).src || '').split('v=')[1] || '';
+async function checkVer() { try { if (!MY_VER || document.querySelector('.ov')) return; const h = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(), m = h.match(/core\.js\?v=([0-9a-z]+)/); if (m && m[1] !== MY_VER) location.reload(); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVer(); });
+setInterval(checkVer, 5 * 60000);
 setInterval(keepAwake, 60000);
 
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.2, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .3); o.start(a.currentTime + t); o.stop(a.currentTime + t + .3); }); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
@@ -803,8 +812,9 @@ function timer(T, t) {
     return `<span class="took">⏱ 예상 ${x.est}분 → 실제 ${m}분 · ${msg}</span>`; }
   if (t.checked) return '';
   if (x && x.s) { const el = Math.max(0, Math.floor(((x.ps || Date.now()) - x.s - (x.pm || 0)) / 60000));   /* 일시정지(⏸) 시간은 빼고 셈 */
-    if (x.ps) return `<span class="go" data-tr="${t.id}" role="button" style="background:#E6F1FB;color:#0C447C">⏸ ${el}분에서 멈춤 · 누르면 ▶ 이어서</span>`;
-    return `<span class="go run" data-tp="${t.id}" role="button">⏱ ${el}분째 · ⏸ 잠깐 멈춤</span> <span class="go" data-go="${t.id}" role="button" style="background:none;color:var(--soft);border:1px solid var(--line)">✕ 취소</span>`; }
+    /* 시계 버튼 하나: 누를 때마다 ⏸ 멈춤 ↔ ▶ 이어서 (취소는 멈춘 상태에서만, 한 번 더 확인) */
+    if (x.ps) return `<span class="go" data-tr="${t.id}" role="button" style="background:#E6F1FB;color:#0C447C;font-size:17px;padding:8px 14px">▶ 이어서 하기 · ${el}분에서 멈춤</span> <span class="go" data-tx="${t.id}" role="button" style="background:none;color:var(--soft);border:1px solid var(--line);font-size:13px">시간 지우기</span>`;
+    return `<span class="go run" data-tp="${t.id}" role="button" style="font-size:17px;padding:8px 14px">⏱ ${el}분째 · ⏸ 멈춤</span>`; }
   return `<span class="go" data-go="${t.id}" role="button">▶ 시작</span>`;
 }
 
