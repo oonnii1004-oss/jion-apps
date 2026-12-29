@@ -852,6 +852,7 @@ function furnaceMenu(h) {
   list.push({ name: '벽돌 굽기', img: g.img('brick'), need: {}, give: pct => { const it = (S.inv.brick || 0) <= (S.inv.glass || 0) ? 'brick' : 'glass', n = 2 + (pct >= 98 ? 1 : 0); g.give(it, n); burst(h, B[it]); return `${g.ITEMS[it]} ${n}개`; } });
   recipeMenu('🔥 화로', '재료를 넣고 영어 미션 하나로 구워요! (한 번에 4개까지)', list, h, 'furnace');
 }
+const FOPEN = () => g.TEST || regionOpen(regionOf('forest'));   // 숲 재료(덩굴·잔가지·밧줄) 레시피는 숲이 열린 뒤에만
 function tableMenu(h) {
   const T_ = S.tools, HEAD = { pick: 3, axe: 3, shovel: 1, hoe: 2, sword: 2 }, MAT = [null, 'wood', 'cobble', 'iron', 'gold', 'diamond'];
   const tools = Object.keys(g.TOOLS).filter(t => T_[t] < 5).map(t => { const n = T_[t] + 1, need = { [MAT[n]]: HEAD[t] }; if (n > 1) need.wood = (need.wood || 0) + 2; return { tool: t, name: `${g.TIERN[n]} ${g.TOOLS[t]}`, img: g.toolImg(t, n), need, give: () => { T_[t] = n; } }; });
@@ -878,18 +879,18 @@ function tableMenu(h) {
     { id: 'minecart', name: 'minecart', need: { iron: 4 }, give: () => g.give('minecart', 1) },
     { id: 'wslide', name: 'water slide ×8', need: { wool_b: 2, glass: 1 }, give: () => g.give('wslide', 8) },
     { id: 'parasol', name: 'beach umbrella', need: { wool_r: 2, wood: 1 }, give: () => g.give('parasol', 1) },
-    { id: 'rope', name: 'rope', need: { vine: 3 }, give: () => g.give('rope', 1) },
-    { id: 'wood', name: '나무 판자 (잔가지)', need: { branch: 3 }, give: () => g.give('wood', 1) },
-    { id: 'ropeladder', name: 'rope ladder ×2', need: { rope: 1, branch: 2 }, give: () => g.give('ropeladder', 2) },
-    { id: 'bridge', name: 'rope bridge ×4', need: { wood: 2, rope: 1 }, give: () => g.give('bridge', 4) },
-    { id: 'zipline', name: 'zipline ×2', need: { wood: 3, rope: 2 }, give: () => g.give('zipline', 2) },
+    ...(FOPEN() ? [{ id: 'rope', name: 'rope', need: { vine: 3 }, give: () => g.give('rope', 1) }] : []),
+    ...(FOPEN() ? [{ id: 'wood', name: '나무 판자 (잔가지)', need: { branch: 3 }, give: () => g.give('wood', 1) }] : []),
+    ...(FOPEN() ? [{ id: 'ropeladder', name: 'rope ladder ×2', need: { rope: 1, branch: 2 }, give: () => g.give('ropeladder', 2) }] : []),
+    ...(FOPEN() ? [{ id: 'bridge', name: 'rope bridge ×4', need: { wood: 2, rope: 1 }, give: () => g.give('bridge', 4) }] : []),
+    ...(FOPEN() ? [{ id: 'zipline', name: 'zipline ×2', need: { wood: 3, rope: 2 }, give: () => g.give('zipline', 2) }] : []),
     { id: 'firepole', name: 'fire pole ×3', need: { iron: 2 }, give: () => g.give('firepole', 3) },
-    { id: 'hammock', name: 'hammock', need: { rope: 2, wool: 1 }, give: () => g.give('hammock', 1) },
-    { id: 'pulley', name: 'pulley basket', need: { rope: 2, wood: 1 }, give: () => g.give('pulley', 1) },
+    ...(FOPEN() ? [{ id: 'hammock', name: 'hammock', need: { rope: 2, wool: 1 }, give: () => g.give('hammock', 1) }] : []),
+    ...(FOPEN() ? [{ id: 'pulley', name: 'pulley basket', need: { rope: 2, wood: 1 }, give: () => g.give('pulley', 1) }] : []),
     { id: 'scope', name: 'telescope', need: { glass: 2, iron: 1 }, give: () => g.give('scope', 1) },
-    { id: 'birdhouse', name: 'birdhouse', need: { wood: 2, branch: 1 }, give: () => g.give('birdhouse', 1) },
+    ...(FOPEN() ? [{ id: 'birdhouse', name: 'birdhouse', need: { wood: 2, branch: 1 }, give: () => g.give('birdhouse', 1) }] : []),
     { id: 'lantern', name: 'lantern ×2', need: { glass: 1, torch: 1 }, give: () => g.give('lantern', 2) },
-    { id: 'flag', name: 'flag', need: { wool_r: 1, branch: 1 }, give: () => g.give('flag', 1) },
+    ...(FOPEN() ? [{ id: 'flag', name: 'flag', need: { wool_r: 1, branch: 1 }, give: () => g.give('flag', 1) }] : []),
     { id: 'sunbed', name: 'sunbed', need: { wood: 2, wool: 1 }, give: () => g.give('sunbed', 1) },
     { id: 'sofa', name: 'sofa', need: { wool: 3, wood: 2 }, give: () => g.give('sofa', 1) },
     { id: 'tv', name: 'TV', need: { glass: 2, iron: 2 }, give: () => g.give('tv', 1) },
