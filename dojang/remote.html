@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612291540"></script>
+<script src="core.js?v=2612291545"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -131,7 +131,7 @@ function pDays(s, comp, T) {
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? `<span class="tag e">${d.sk ? '🤒 아픈 날' : '🌈 사정'}</span>` : sickWait(s, k) ? '<span class="tag r">🤒 확인 전</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s - (x.pm || 0)) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
       <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.id === 'sch' ? (d.sn === 1 ? ' · 📄 가정통신문 있음' : d.sn === 0 ? ' · 가정통신문 없음' : '') + (d.sm === 'photo' ? ' · 📷 엄마 외출 중 사진으로' : '') : t.id === 'hw' && d.hwn ? ' · 숙제 없음' : t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
-      <div class="bs" style="flex-direction:column;align-self:start">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex && d.sk ? 'on' : ''}" data-sk="${k}">${ex && d.sk ? '🤒 해제' : '🤒 아픈 날'}</button><button class="b rain ${ex && !d.sk ? 'on' : ''}" data-ex="${k}">${ex && !d.sk ? '🌈 해제' : '🌈 다른 사정'}</button></div></div>`;
+      <div class="bs" style="flex-direction:column;align-self:start">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex && d.sk ? 'on' : ''}" data-sk="${k}">${ex && d.sk ? '🤒 해제' : '🤒 아픈 날'}</button><button class="b rain ${ex && !d.sk ? 'on' : ''}" data-ex="${k}">${ex && !d.sk ? '🌈 해제' : '🌈 다른 사정'}</button><button class="b" data-man="${k}">⏱ 시간 넣기</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
   $('#page').querySelectorAll('[data-enwm]').forEach(b => b.onclick = () => { const T = today(); Sync.set('cfg/enwm', { m: Number(b.dataset.enwm), at: T < EN_START ? EN_START : T }); toast(`${EN_WM[b.dataset.enwm]} 쓰기로 바꿨어요`); });
@@ -154,6 +154,19 @@ function pDays(s, comp, T) {
     if (all && !d.done) { Sync.set(`days/${k}/done`, Date.now()); Sync.set(`days/${k}/mom`, true); toast(`${fmtMD(k)} 체크했어요 · 칸이 다 차서 황금 도장도 찍었어요`); }
     else if (!all && d.done && on) { Sync.set(`days/${k}/done`, null); toast(`${fmtMD(k)} 체크를 풀었어요 · 황금 도장도 내려놨어요`); }
     else toast(on ? `${fmtMD(k)} 체크를 풀었어요` : `${fmtMD(k)} 체크했어요`);
+  });
+  /* ⏱ 시작을 깜빡한 칸: 엄마가 걸린 분을 넣으면 지오 칸이 '멈춤' 상태가 되어 지오가 그대로 ⭕ 칠 수 있음 (2026-12-29) */
+  $('#page').querySelectorAll('[data-man]').forEach(b => b.onclick = () => {
+    const k = b.dataset.man, d = Sync.state.days[k] || {}, ts = tasksFor(Sync.state, k, compute(Sync.state, k)).filter(t => !t.checked && !((d.t || {})[t.id] || {}).e);
+    if (!ts.length) { toast('시간 넣을 칸이 없어요'); return; }
+    const o = document.createElement('div'); o.className = 'ov'; o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
+    o.innerHTML = `<div style="background:#fff;border-radius:14px;padding:16px;max-width:360px;width:100%"><b>${fmtMD(k)} 시작을 깜빡한 칸</b><div class="note">고른 칸에 걸린 시간이 들어가고, 지오는 그 칸을 눌러 그대로 ⭕ 치면 돼요.</div>
+      <select id="mn_t" style="width:100%;margin:10px 0;padding:8px">${ts.map(t => `<option value="${t.id}">${esc(t.name)}${t.what ? ' · ' + esc(t.what) : ''}</option>`).join('')}</select>
+      <input id="mn_m" type="number" min="1" max="240" placeholder="걸린 분 (예: 23)" style="width:100%;padding:8px;box-sizing:border-box">
+      <div class="row" style="margin-top:10px"><button class="b ink" id="mn_ok">넣기</button><button class="b" id="mn_x">닫기</button></div></div>`;
+    document.body.appendChild(o); o.querySelector('#mn_x').onclick = () => o.remove();
+    o.querySelector('#mn_ok').onclick = () => { const id = o.querySelector('#mn_t').value, m = Number(o.querySelector('#mn_m').value); if (!(m >= 1 && m <= 240)) { toast('1~240분으로 넣어 주세요'); return; }
+      const now = Date.now(); Sync.set(`days/${k}/t/${id}`, { s: now - m * 60000, ps: now, man: m }); o.remove(); toast(`${m}분 넣었어요 · 지오가 칸을 누르면 ⭕`); };
   });
   $('#page').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const k = b.dataset.ex, d = Sync.state.days[k] || {}, on = !!d.ex && !d.sk; if (d.sk) Sync.set(`days/${k}/sk`, null); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? '사정 있는 날을 해제했어요' : '사정 있는 날로 표시했어요'); });
   $('#page').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { const k = b.dataset.sk, d = Sync.state.days[k] || {}, on = !!d.ex && !!d.sk; Sync.set(`days/${k}/sk`, on ? null : Object.assign({ at: Date.now(), mom: 1 }, d.sk || {}, { st: 'ok', ans: Date.now() })); Sync.set(`days/${k}/ex`, on ? null : true); toast(on ? `${fmtMD(k)} 아픈 날을 해제했어요` : `${fmtMD(k)} 아픈 날로 표시했어요 · 알람도 꺼져요`); });
