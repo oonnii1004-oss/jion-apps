@@ -470,7 +470,7 @@ function tasksFor(s, k, comp) {
       out.push({ id: 'dj3b', name: it.name, what: L(x.from + 1), sub: '두 번째 지문', tag: line.tag, amt: 1, checked: c.dj3b != null });
       return; }
     if (!x.amt) return;
-    out.push({ id: x.id, name: it.name, what, sub, tag: it.tag || line.tag, amt: x.amt, checked: c[x.id] != null });
+    out.push({ id: x.id, name: it.name, what, sub, tag: it.tag || line.tag, amt: x.amt, from: x.from, checked: c[x.id] != null });
   });
   p.fixed.forEach(fid => {
     if (HOLI[k] && !HOLI[k].includes(fid)) return;

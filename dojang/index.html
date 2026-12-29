@@ -214,7 +214,7 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612300745"></script>
+<script src="core.js?v=2612300800"></script>
 <script src="guide.js?v=2612261900"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
@@ -325,6 +325,7 @@ function pToday(s, comp, rw, T) {
     if (gsOn(T, id) && !on && !b._ok && !gsDone(T, id)) { gsOpen(T, id); return; }
     if (['rd', 'rd3'].includes(id) && !on && !b._ok) { starAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
+    if ((id === 'dj3' || id === 'dj4') && !on && !b._ok && !needStart(T, id)) { djCheck(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'sch' && !on && !b._ok) { schAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (on && id === 'sch') { Sync.set(`days/${T}/sn`, null); Sync.set(`days/${T}/sm`, null); }
     if (id === 'note' && !on && !b._ok) { noteAsk(T, () => { b._ok = true; b.click(); }); return; }
@@ -503,7 +504,43 @@ function startTile(T, id) {
   if (schGate(T, id)) { toast('먼저 🏫 알림장·가정통신문부터! 엄마한테 보여주고 시작하자'); return; }
   const info = dueInfo(T), late = info && info.id === id && Date.now() - info.due > 3 * 60000 ? Math.round((Date.now() - info.due) / 60000) : 0;
   const go = est => { Sync.set(`days/${T}/t/${id}`, Object.assign({ s: Date.now() }, est ? { est } : {}, late ? { late } : {})); toast(est ? `${est}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱` : '시작! 다 하면 칸을 눌러 동그라미 ⏱'); if (gsOn(T, id)) { $('#toast').style.display = 'none'; gsOpen(T, id); } };
-  if (EST_IDS.includes(id)) estAsk(id, go); else go(0);
+  const go2 = est => { go(est); if (id === 'dj3' || id === 'dj4') setTimeout(() => djCard(T, id), 300); };
+  if (EST_IDS.includes(id)) estAsk(id, go2); else go2(0);
+}
+/* 📖 독해력자신감 순서 안내 (2026-12-30): 시작할 때 한 번 → 공부 중엔 종이 책갈피 → 끝날 때 확인 2개
+   4권 갈래: 앱 회차 1~6 = 독해 기술, 7~36 = 적용 1~30회. 시 = 5·10·19·28, 이야기 = 6·14·23·34 (4권 목차) */
+const DJ4_SKILL = { 1: '글의 주제 파악하기', 2: '글의 짜임 ① 순서 짜임', 3: '글의 짜임 ② 비교와 대조', 4: '글의 짜임 ③ 분류와 분석', 5: '시의 분위기와 정서 파악하기', 6: '이야기 속 인물의 마음과 성격 파악하기' };
+const djGenre = (id, n) => id === 'dj4' ? ([5, 10, 19, 28].includes(n) ? 'poem' : [6, 14, 23, 34].includes(n) ? 'story' : 'text') : 'text';
+function djTask(T, id) { return tasksFor(Sync.state, T, compute(Sync.state, T)).find(t => t.id === id) || {}; }
+function djCard(T, id) {
+  const t = djTask(T, id), n = t.from || 0, g = djGenre(id, n), skill = id === 'dj4' ? DJ4_SKILL[n] : null;
+  const steps = g === 'poem' ? [['○', '반복되는 말', '자주 나오는 말에 동그라미'], ['___', '말하는 이의 마음', '마음이 드러난 곳에 밑줄'], ['✏️', '연마다 한 줄', '연 옆에 내 말로 한 줄<br><small>(연 = 한 줄 띄어진 덩어리, 글의 문단 같은 거야)</small>']]
+    : g === 'story' ? [['○', '인물', '나오는 사람에 동그라미'], ['___', '중요한 사건', '중요한 일에 밑줄'], ['✏️', '장면마다 한 줄', '장면 옆에 내 말로 한 줄']]
+    : [['○', '키워드', '문단에서 자주 나오는 단어(핵심어)에 동그라미'], ['___', '중심문장', '그 문단에서 제일 하고 싶은 말에 밑줄<br><small>(딱 맞는 문장이 없으면 내 말로 만들어 써도 돼)</small>'], ['✏️', '한 줄 요약', '문단 옆에 내 말로 한 줄']];
+  const last = g === 'poem' ? '이 시의 분위기와 하고 싶은 말' : g === 'story' ? '이 이야기가 전하는 말' : '글쓴이가 이 글에서 가장 하고 싶은 말 (글 전체 중심문장)';
+  const unit = g === 'poem' ? '연' : g === 'story' ? '장면' : '문단';
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card" style="text-align:left"><h3 style="text-align:center">📖 오늘 독해 순서</h3>${skill ? `<p style="background:var(--goldbg);border-radius:10px;padding:8px 10px;margin:0 0 8px">오늘 배우는 기술: <b>${esc(skill)}</b></p>` : ''}
+    <p style="margin:0 0 6px">${unit}마다 세 가지를 해 보자!</p>
+    ${steps.map(([m, a, b], i) => `<div style="display:flex;gap:10px;align-items:flex-start;margin:6px 0"><b style="min-width:44px;font-size:20px;text-align:center">${m}</b><div><b>${['①', '②', '③'][i]} ${a}</b><br><span style="color:var(--soft)">${b}</span></div></div>`).join('')}
+    <p style="margin:8px 0">한 ${unit}이 끝나면 다음 ${unit}도 ①②③!</p>
+    <div style="display:flex;gap:10px;margin:6px 0"><b style="min-width:44px;font-size:20px;text-align:center">④</b><div><b>다 읽었으면</b><br><span style="color:var(--soft)">"${last}"을 문제집 아래 빈칸에 한 문장으로 써 줘</span></div></div>
+    <div style="display:flex;gap:10px;margin:6px 0"><b style="min-width:44px;font-size:20px;text-align:center">⑤</b><div><b>문제 풀고 채점하기</b></div></div>
+    <p style="text-align:center;color:var(--soft);margin:10px 0 8px">순서는 문제집에 끼운 📑 책갈피에도 있어!</p>
+    <button class="btn" id="dj_go">📖 알겠어! 태블릿 엎어 두고 문제집만!</button></div>`;
+  document.body.appendChild(o); o.querySelector('#dj_go').onclick = () => o.remove();
+}
+function djCheck(T, id, doCheck) {
+  const g = djGenre(id, djTask(T, id).from || 0), unit = g === 'poem' ? '연' : g === 'story' ? '장면' : '문단', last = g === 'poem' ? '시의 분위기와 하고 싶은 말' : g === 'story' ? '이야기가 전하는 말' : '글 전체 중심문장';
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><h3>📖 다 했는지 확인!</h3>
+    <label class="chk" style="display:block;text-align:left;margin:8px 0;font-size:17px"><input type="checkbox" id="djc1"> ${unit}마다 ○ · ___ · 한 줄 다 했어</label>
+    <label class="chk" style="display:block;text-align:left;margin:8px 0;font-size:17px"><input type="checkbox" id="djc2"> ${last}을 문제집에 썼어</label>
+    <button class="btn" id="dj_ok" disabled style="opacity:.5">⭕ 동그라미!</button><button class="btn ghost" id="dj_x" style="margin-top:8px">아직이야</button></div>`;
+  document.body.appendChild(o);
+  const ok = o.querySelector('#dj_ok'), up = () => { const v = o.querySelector('#djc1').checked && o.querySelector('#djc2').checked; ok.disabled = !v; ok.style.opacity = v ? 1 : .5; };
+  o.querySelector('#djc1').onchange = up; o.querySelector('#djc2').onchange = up;
+  o.querySelector('#dj_x').onclick = () => o.remove(); ok.onclick = () => { o.remove(); doCheck(); };
 }
 let almEl = null, almId = null, almNext = 0, almT0 = 0, almTick = null;
 function alarmLoop() {
