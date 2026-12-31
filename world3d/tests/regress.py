@@ -71,6 +71,61 @@ def checks_gift(br):
             ok(f'{u} 지나면 지도에 {w}', w in m, m[:200])
         ok(f'{u} 오류 없음', not g.errs, g.errs[:3]); g.close()
 
+def checks_winter0(br):
+    print('■ 겨울왕국 ⓪ 준비')
+    card = "()=>{G.closeModal();__w.worldMap();const d=[...document.querySelectorAll('#box div')].filter(e=>e.children.length>2&&e.innerText.includes('겨울왕국')).pop();return d?d.innerText:''}"
+    g = Game(br, False, state('B-8')); ok('B-8 끝내기 전: 지도에 이름 안 보임', '겨울왕국' not in g.js("()=>{__w.worldMap();return document.getElementById('box').innerText}")); g.close()
+    for on in (0, 1):
+        g = Game(br, False, state('B-9', rules={'winterOn': on})); t = g.js(card)
+        ok(f'B-8 뒤 · 스위치 {on}: 아직 안 만든 지역이라 Coming soon, 출발 없음', 'Coming soon' in t and '출발' not in t, t)
+        ok(f'스위치 {on}: 엄마·리모컨 말 없음', not any(w in t for w in ('엄마', '리모컨', '부모')), t); g.close()
+    # 겨울 날씨: 초원 날씨 기록과 따로
+    g = Game(br, True, state('B-14', 'snow', env={'t': .3, 'w': 'rain', 'snow': 0, 'rainbow': 0}))
+    ok('겨울왕국엔 비가 안 옴', g.js("()=>{const a=new Set();for(let i=0;i<200;i++){__w.newMorning();a.add(__w.env().w)}return !a.has('rain')&&a.size===3}"))
+    ok('겨울왕국은 늘 눈이 쌓여 있음', g.js('__w.env().snow') > .8)
+    e = g.js("()=>{__w.env().w='snow';G.save();return JSON.parse(localStorage.getItem('geoworld_test')).env}")
+    ok('초원 날씨 기록 그대로', e['w'] == 'rain' and e['snow'] == 0, e)
+    ok('시간은 같이 흐름', g.js("()=>{__w.env().t=.5;return __w.S.env.t}") == .5); g.close()
+    # 눈사람: 만든 지역에만
+    old = [{'x': 40, 'y': 9, 'z': 60, 'r': 0, 'nose': 1}]
+    g = Game(br, False, state('B-14', 'magic', snowmen=old, inv={'snowball': 9}, rpx={'magic': [20.5, 10.1, 94.5]}))
+    ok('마법 마을에 초원 눈사람이 안 나타남', g.js('__w.smL().length') == 0)
+    g.js("()=>{for(let i=0;i<12&&!__w.smL().length;i++){__w.setYaw(i*.55);__w.snowMan()}}")
+    ok('마법 마을에서 눈사람 만들기', g.js('__w.smL().length') == 1, g.js('JSON.stringify([__w.P_.pos,__w.S.inv.snowball])')); ok('초원 기록은 그대로', g.js('__w.S.snowmen') == old)
+    # 트인 평지를 찾아 눈사람 앞 3칸 / 벽 뒤 / 9칸에서 눌러 보기 (기록엔 저장 안 함)
+    spot = g.js('''()=>{const w=__w;for(let z=30;z<100;z++)for(let x=25;x<90;x++){const y=w.height(x,z);let f=1;for(let d=-1;f&&d<11;d++)for(let e=-1;e<2;e++){for(let u=0;u<5;u++)if(w.get(x+e,y+u,z+d)){f=0;break}if(!w.get(x+e,y-1,z+d)){f=0;break}}if(f)return[x,y,z]}return null}''')
+    ok('트인 땅 찾음', bool(spot))
+    hit = '''([x,y,z,d])=>new Promise(r=>{const w=__w;w.P_.pos.set(x+.5,y+.02,z+d+.5);w.setYaw(0);setTimeout(()=>{const c=w.cam(),V=c.position.clone().set(x+.5,y+1.1,z+.5).project(c);w.aimAt((V.x+1)/2*innerWidth,(1-V.y)/2*innerHeight);r(w.hitSnowman())},900)})'''
+    if spot:
+        x, y, z = spot; keep = g.js('JSON.stringify(__w.S.smen)')
+        g.js('([x,y,z])=>{__w.S.smen.magic=[{x,y,z,r:0}];__w.drawSnowmen()}', spot)
+        ok('가까운 눈사람은 눌림', g.js(hit, [x, y, z, 3]) == 0); ok('먼 눈사람은 가로채지 않음', g.js(hit, [x, y, z, 9]) is None)
+        g.js('([x,y,z])=>{for(let u=0;u<4;u++)for(let e=-1;e<2;e++)__w.setBlock(x+e,y+u,z+1,__w.B.cobble)}', spot); ok('벽 뒤 눈사람은 가로채지 않음', g.js(hit, [x, y, z, 4]) is None)
+        g.js('([x,y,z,k])=>{for(let u=0;u<4;u++)for(let e=-1;e<2;e++)__w.setBlock(x+e,y+u,z+1,0);__w.S.smen=JSON.parse(k);__w.drawSnowmen();G.save()}', [x, y, z, keep])
+    g.reload(); ok('다시 켜도 마법 마을에 있음', g.js('__w.smL().length') == 1 and g.js('__w.smDrawn()') == 1)
+    g.js("()=>{__w.S.region=null;G.save()}"); g.reload()
+    ok('초원엔 초원 눈사람만', g.js('__w.smDrawn()') == 1 and g.js('__w.smL()') == old); ok('오류 없음', not g.errs, g.errs[:3]); g.close()
+
+def checks_remote(br):
+    print('■ 엄마 리모컨: 겨울왕국 스위치는 완성 전까지 잠김')
+    c = br.new_context(); p = c.new_page(); errs = []; sent = []; p.on('pageerror', lambda e: errs.append(str(e)))
+    g = Game(br, False, state('B-9')); rules = g.js('G.R()'); g.close()
+    st = {'t': int(datetime.datetime.now().timestamp() * 1000), 'date': datetime.date.today().isoformat(), 'play': 0, 'limit': 0, 'rules': rules, 'set': {'cur': 0, 'pass': 80}, 'curs': ['B-1']}
+    def rt(r):
+        u = r.request.url
+        if f'127.0.0.1:{PORT}' in u: return r.continue_()
+        if 'firebase' in u:
+            if r.request.method != 'GET': sent.append(r.request.post_data)
+            return r.fulfill(status=200, content_type='application/json', body=json.dumps(st) if 'status' in u else 'null')
+        r.abort()
+    p.route('**/*', rt); p.goto(URL.replace('world3d/', 'remote/') + '#' + 'a' * 24); p.wait_for_timeout(1500)
+    for _ in range(6):
+        if p.query_selector('[data-k="winterOn"]'): break
+        p.get_by_text('다음 ▶').first.click(); p.wait_for_timeout(400)
+    e = p.query_selector('[data-k="winterOn"]'); ok('스위치가 보이고 잠겨 있음', bool(e) and e.is_disabled(), p.inner_text('body')[:200])
+    ok('놀이 동네 스위치는 그대로 켤 수 있음', p.query_selector('[data-k="playTown"]') is not None and p.query_selector('[data-k="playTown"]').is_enabled())
+    ok('리모컨 오류 없음', not errs, errs[:3]); c.close()
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         br = pw.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'])
