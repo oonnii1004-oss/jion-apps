@@ -2103,7 +2103,7 @@ const REGIONS = [
   { id: 'magic', icon: '✨', ko: '마법 마을', en: 'Magic Village', need: 'B-2', built: true },
   { id: 'sea', icon: '🌊', ko: '바다 섬', en: 'Sea Island', need: 'B-4', built: true },
   { id: 'forest', icon: '🌲', ko: '깊은 숲', en: 'Deep Forest', need: 'B-6', built: true },
-  { id: 'snow', icon: '❄️', ko: '눈 산', en: 'Snowy Mountain', need: 'B-8' },
+  { id: 'snow', icon: '❄️', ko: '겨울왕국', en: 'Winter Kingdom', need: 'B-8' },
   { id: 'desert', icon: '🏜', ko: '사막', en: 'Desert', need: 'B-10' },
   { id: 'castle', icon: '🏰', ko: '성 마을', en: 'Castle Town', need: 'B-12' }
 ];
@@ -8545,7 +8545,7 @@ function tickGuide() {
 // ───────── 선물 상자 ─────────
 const WEAR = { ribbon: '핑크 리본', scarf: '빨간 목도리', crown: '황금 왕관', glasses: '멋쟁이 선글라스', cape: '파란 망토', bandana: '초록 반다나' };
 const WEARC = { ribbon: 0xFF6FA0, scarf: 0xE5333D, crown: 0xF2C230, glasses: 0x111111, cape: 0x2E7BB0, bandana: 0x3F9A3A };
-const BIG = { 'B-1': '🐴 말 타기', 'B-2': '🌊 바다 섬 (배 · 낚시)', 'B-3': '🛤 광산 수레 레일', 'B-4': '🌲 깊은 숲', 'B-5': '🎣 낚싯대 업그레이드 · 수족관', 'B-6': '❄️ 눈 산', 'B-7': '🐝 꿀벌 농장', 'B-8': '🏜 사막', 'B-9': '🎆 불꽃놀이', 'B-10': '🏰 동화 왕국', 'B-11': '🎡 놀이공원', 'B-12': '🏠 룽지 집 업그레이드', 'B-13': '🕳 비밀 동굴', 'B-14': '👑 지오의 성' };
+const BIG = { 'B-1': '🐴 말 타기', 'B-2': '✨ 마법 마을', 'B-3': '🛤 광산 수레 레일', 'B-4': '🌊 바다 섬 (배 · 낚시)', 'B-5': '🎣 낚싯대 업그레이드 · 수족관', 'B-6': '🌲 깊은 숲', 'B-7': '🐝 꿀벌 농장', 'B-8': '❄️ 겨울왕국', 'B-9': '🎆 불꽃놀이', 'B-10': '✨ 새로운 모험', 'B-11': '🎡 놀이공원', 'B-12': '🏠 룽지 집 업그레이드', 'B-13': '🕳 비밀 동굴', 'B-14': '👑 지오의 성' };
 const giftQ = [];
 function giftReveal(title, lines, then, waited = 0) {   // 말이 끝난 뒤에 열고, 선물이 겹치면 차례로 보여줘요
   if (document.querySelector('#box #gbx, #box #gok')) return giftQ.push([title, lines, then]);
