@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2612312345"></script>
+<script src="core.js?v=2701010020"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -79,7 +79,7 @@ function render() {
   const oweN = Object.values(s.wish || {}).filter(w => (w.st === 'ok' && w.kind && w.kind !== 'goal' && !w.given) || (w.kind === 'goal' && w.reachedAt && !w.given)).length;
   if (Sync.code && oweN && page !== 2) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">🎁 지오에게 아직 안 준 선물이 <b>${oweN}개</b> 있어요 · '소원 승인'에서 확인</div>`);
   if (Sync.code) sickList(s, T).forEach(k => { const x = sickOf(s, k);   /* 🤒 지오가 알린 날: 어느 화면에서든 맨 위 */
-    $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border:2px solid #B07D00;background:#FFF7E8"><div class="h2">🤒 지오가 아프대요 · ${k === T ? '오늘' : `${fmtMD(k)} (${WD[dow(k)]})`}</div><div style="margin-bottom:8px">${hm(x.at)} · "엄마한테 말했어"를 눌렀어요. 알람은 꺼졌어요.${x.well ? `<br><b>${hm(x.well)}</b>에 "이제 괜찮아"를 눌렀어요.` : ''}</div><div class="bs"><button class="b" data-skn="${k}">아니에요</button><button class="b ink" data-sky="${k}">확인, 쉬게 할게요</button></div><div class="note" style="margin-top:8px">확인하면 −500이 없고 그 주 메달 기준이 도장 하나 줄어요. 아직 안 누르셔도 −500은 기다려요.</div></div>`); });
+    $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border:2px solid #B07D00;background:#FFF7E8"><div class="h2">🤒 지오가 아프대요 · ${k === T ? '오늘' : `${fmtMD(k)} (${WD[dow(k)]})`}</div><div style="margin-bottom:8px">${hm(x.at)} · "엄마한테 말했어"를 눌렀어요. 알람은 꺼졌어요.${x.well ? `<br><b>${hm(x.well)}</b>에 "이제 괜찮아"를 눌렀어요.` : ''}</div><div class="bs"><button class="b" data-skn="${k}">아니에요</button><button class="b ink" data-sky="${k}">확인, 쉬게 할게요</button></div><div class="note" style="margin-top:8px">확인하면 −500이 없고 ${k >= MEDAL2 ? '쉰 평일은 주말 황금 도장으로 메달 칸을 채울 수 있어요.' : '그 주 메달 기준이 도장 하나 줄어요.'} 아직 안 누르셔도 −500은 기다려요.</div></div>`); });
   $('#page').querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { const k = b.dataset.sky; Sync.set(`days/${k}/sk`, Object.assign({}, sickOf(Sync.state, k), { st: 'ok', ans: Date.now() })); Sync.set(`days/${k}/ex`, true); toast('쉬는 날로 확인했어요'); });
   $('#page').querySelectorAll('[data-skn]').forEach(b => b.onclick = () => { const k = b.dataset.skn; Sync.set(`days/${k}/sk`, Object.assign({}, sickOf(Sync.state, k), { st: 'no', ans: Date.now(), well: null })); toast(k === today() ? '오늘 공부가 다시 열려요. 알람은 10분 뒤에 켜져요' : '쉬는 날로 세지 않아요'); });
   { const n = wrList(s, T).filter(k => wrWait(s, k)).length; if (Sync.code && n && page !== 1) $('#page').insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#E0A03F;background:#FFF7E8">✏️ 확인할 지오 글이 <b>${n}개</b> 있어요 · '글 확인'에서 봐 주세요</div>`); }
@@ -209,7 +209,14 @@ function pWrite(s, comp, T) {
 }
 
 /* 2. 소원 승인 */
-const KIND_L = { goal: '🎯 큰 소원 목표', mini: '🍬 5칸 깜짝 선물', date: '🎁 10칸 깜짝 선물', bonus: '🎫 완결 보너스' };
+const KIND_L = { goal: '🎯 큰 소원 목표', mini: '🍬 첫 번째 깜짝 선물', date: '🎁 두 번째 깜짝 선물', bonus: '🎫 완결 보너스' };
+/* 🏅 이번 주 성실 메달: 월~금 다섯 칸 (2027-01-04 주부터) */
+function medalNote(s, T, rw) {
+  const head = `<b>🏅 성실 메달 ${rw.M}개</b>`;
+  if (monOf(T) < MEDAL2) return `<div class="row"><div>${head}<div class="note">1/4(월) 주부터 새 기준: 월~금 황금 도장 5칸을 이으면 1개 · 쉰 평일은 주말 황금 도장으로 채우기</div></div></div>`;
+  const w = medalWeek(s, monOf(T), T), I = { g: '★', f: '★(주말)', s: '쉼', x: '빠짐', '-': '·' };
+  return `<div class="row"><div>${head}<div class="note">이번 주: ${w.cells.map((c, i) => `${WD[i + 1]} ${I[c]}`).join(' / ')} → ${w.medal ? '메달 받음' : w.dead ? '이번 주는 메달 없음' : `${5 - w.g}칸 남음`}</div></div></div>`;
+}
 function pWish(s, comp, T) {
   const rw = rewards(s, comp);
   const list = Object.entries(s.wish).map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -218,7 +225,8 @@ function pWish(s, comp, T) {
   <div class="note" style="margin-top:6px">완결 보너스 소원권 ${rw.avail}장 남음 · 완결 증서 ${rw.C}장(→ 보너스 ${rw.bonus}장) · 쓴 보너스 ${rw.used}장</div>
   <div class="row"><div><b>완결 보너스 기준</b><div class="note">완결 증서 ${bonusEvery(s)}장마다 깜짝 소원권 1장 (지오에겐 기준이 안 보여요)</div></div><div class="bs"><button class="b" data-bn="-1">−</button><button class="b" data-bn="1">+</button></div></div></div>`;
   const g = goalNow(s);
-  h += `<div class="card"><div class="h2">🎯 지금 큰 소원</div>${g ? `<div class="row"><div><b>“${esc(g.text)}”</b><div class="note">${fmtMD(g.from)}부터 · 황금 도장 ${goalProg(s, g)} / ${GOAL_N} · 🍬5칸 ${g.s5 ? '지남' : ''} · 🎁10칸 ${g.s10 ? '지남' : ''}</div></div></div>` : '<div class="note">지오가 아직 큰 소원을 정하지 않았어요. 지오 소원 화면에서 정해요.</div>'}
+  h += `<div class="card"><div class="h2">🎯 지금 큰 소원</div>${g ? `<div class="row"><div><b>“${esc(g.text)}”</b><div class="note">${fmtMD(g.from)}부터 · ${goalMedal(g) ? `성실 메달 ${goalProg(s, g)} / 3 · 🍬1개` : `황금 도장 ${goalProg(s, g)} / ${GOAL_N} · 🍬5칸`} ${g.s5 ? '지남' : ''} · ${goalMedal(g) ? '🎁2개' : '🎁10칸'} ${g.s10 ? '지남' : ''}</div></div></div>` : '<div class="note">지오가 아직 큰 소원을 정하지 않았어요. 지오 소원 화면에서 정해요.</div>'}
+    ${medalNote(s, T, rw)}
     ${list.filter(w => w.kind === 'goal' && w.reachedAt).map(w => `<div class="row"><div>🌟 “${esc(w.text)}” 이룸 ${fmtMD(w.reachedDay || today())}<div class="note">${w.given ? '✅ 들어줬어요' : '아직 안 들어줌'}</div></div>${w.given ? '' : `<button class="b ink" data-given="${w.id}">들어줬어요</button>`}</div>`).join('')}</div>`;
   h += pend.length ? pend.map(w => `<div class="card"><div class="h2">“${esc(w.text)}”</div><div class="note">${KIND_L[w.kind] || '소원'} · ${hm(w.at2 || w.at)}</div>
     <div class="bs" style="justify-content:flex-start;margin-top:8px"><button class="b ink" data-ok="${w.id}">✨ 승인</button>
@@ -226,7 +234,7 @@ function pWish(s, comp, T) {
     <button class="b red" data-redo="${w.id}">다시 써 줘</button></div>
     <textarea id="rm_${w.id}" style="min-height:60px;margin-top:8px" maxlength="120" placeholder="지니가 전할 말을 직접 쓸 수도 있어요 (비워 두면 위에서 고른 말)"></textarea></div>`).join('') : `<div class="card note">기다리는 소원이 없어요.</div>`;
   h += `<div class="card"><div class="h2">🎁 선물 목록</div><div class="note">바꾸면 지오 태블릿에 바로 반영돼요.</div>
-    ${[['mini', '🍬 5칸 미니 선물', '🍦 아이스크림 1개'], ['date', '🎁 10칸 선물', '🎳 볼링 한 게임'], ['big', '🌟 15칸 큰 소원 예시', '🏊 워터파크']].map(([k, l, ph]) => `<div style="margin-top:12px"><b>${l}</b><div class="note">✅ 체크하고 아래 <b>지오 태블릿에 반영</b>을 눌러 주세요.</div>
+    ${[['mini', '🍬 첫 번째 선물 (메달 1개)', '🍦 아이스크림 1개'], ['date', '🎁 두 번째 선물 (메달 2개)', '🎳 볼링 한 게임'], ['big', '🌟 큰 소원 예시 (메달 3개)', '🏊 워터파크']].map(([k, l, ph]) => `<div style="margin-top:12px"><b>${l}</b><div class="note">✅ 체크하고 아래 <b>지오 태블릿에 반영</b>을 눌러 주세요.</div>
       ${giftList(s, k).map((x, i) => `<div class="row"><label class="chk" style="flex:1"><input type="checkbox" data-gon="${k}|${i}" ${giftShown(s, k).includes(x) ? 'checked' : ''}> ${esc(x)}</label><button class="b" data-gdel="${k}|${i}">빼기</button></div>`).join('')}
       <button class="b ink" data-gsave="${k}" style="width:100%;margin:6px 0">✅ 지오 태블릿에 반영</button>
       <div class="note">지금 지오에게 보이는 것: ${giftShown(s, k).map(esc).join(', ')}</div>

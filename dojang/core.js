@@ -604,7 +604,7 @@ const gold = (s, k) => !!((s.days[k] || {}).done);
 const excused = (s, k) => !!((s.days[k] || {}).ex);
 /* ---------- 🤒 아픈 날 (2026-12-26 엄마와 정함) ----------
    days[k].sk = { at: 지오가 누른 때, st: 'wait'|'ok'|'no', ans: 엄마가 답한 때, well: '이제 괜찮아' 누른 때, mom: 엄마가 먼저 누름 }
-   지오가 알리면 바로 알람 꺼짐 → 엄마가 리모컨에서 확인하면 ex=true(사정 있는 날과 같은 규칙: −500 없음·메달 기준 −1) · '아니에요'면 10분 뒤 알람 다시
+   지오가 알리면 바로 알람 꺼짐 → 엄마가 리모컨에서 확인하면 ex=true(사정 있는 날과 같은 규칙: −500 없음 · 1/4 주부터 메달은 주말에 채우기) · '아니에요'면 10분 뒤 알람 다시
    쉬는 날에 다 해서 황금 도장을 받으면 도장만 세고 메달 기준은 안 줄어듦 · 으랏차차 일요일 채우기에서도 쉰 날은 뺌 (둘 다 SICK_FROM부터) */
 const SICK_FROM = '2026-12-26', SICK_HOLD = 10 * 60000;
 const sickOf = (s, k) => (s.days[k] || {}).sk || null;
@@ -612,9 +612,39 @@ const sickWait = (s, k) => { const x = sickOf(s, k); return !!x && x.st === 'wai
 const sickRest = (s, k) => { const x = sickOf(s, k); return !!x && x.st !== 'no' && !x.well; };   /* 지금 쉬는 중 */
 const sickList = (s, T, n) => { const out = []; for (let i = 0; i < (n || 31); i++) { const k = addD(T, -i); if (sickWait(s, k)) out.push(k); } return out; };
 
+/* ---------- 🏅 성실 메달 (2027-01-01 엄마가 정함) ----------
+   1/4(월) 주부터: 월~금 황금 도장 다섯 칸을 이으면 1개. 그냥 빠진 평일은 주말로 못 채움
+   아픈 날·사정 있는 날(ex)은 −500 없음 + 토·일 황금 도장 하나로 쉰 평일 하루를 채움 (기준은 늘 5칸)
+   그 전 주는 예전 기준(7일 중 5개, 쉰 날만큼 줄어듦) 그대로 — 이미 받은 메달은 지우지 않음 */
+const MEDAL2 = '2027-01-04';
+function medalWeek(s, m, upto) {   /* cells: g 도장 · f 쉰 날을 주말로 채움 · s 쉰 날(아직) · x 빠짐 · - 아직 */
+  const T = today(), D = i => addD(m, i), on = k => k <= upto && gold(s, k);
+  const cells = [0, 1, 2, 3, 4].map(i => { const k = D(i); return on(k) ? 'g' : excused(s, k) || sickWait(s, k) ? 's' : k < T && k <= upto ? 'x' : '-'; });
+  const we = [5, 6].map(D), wg = we.filter(on).length, open = we.filter(k => !on(k) && (k === T ? !sickRest(s, k) : k > T && !excused(s, k) && !sickWait(s, k))).length;   /* 오늘 '이제 괜찮아'를 누른 주말은 다시 채울 수 있음 */
+  const rest = cells.filter(c => c === 's').length; let f = wg;
+  cells.forEach((c, i) => { if (c === 's' && f > 0 && excused(s, D(i))) { cells[i] = 'f'; f--; } });
+  const g = cells.filter(c => c === 'g' || c === 'f').length;
+  return { mon: m, v2: true, cells, g, need: 5, rest: cells.filter(c => c === 's').length, spare: f, medal: g >= 5, dead: cells.includes('x') || rest > wg + open };
+}
+/* 지오에게 보여 줄 한 줄 (새 기준 주) */
+function medalSay(w) {
+  if (w.medal) return '다섯 칸을 모두 이었어! 이번 주 성실 메달 획득 🏅';
+  if (w.dead) return '모은 메달은 그대로 있어. 오늘 할 일 끝까지 하고, 다음 주 월요일에 메달 도전 다시 출발!';
+  const left = [0, 1, 2, 3, 4].filter(i => w.cells[i] === '-').map(i => WD[i + 1]);
+  if (left.length === 5) return '월요일부터 한 칸씩! 다섯 칸을 이으면 성실 메달이야';
+  if (!left.length && w.spare >= w.rest) return '황금 도장은 다 모았어! 쉰 날 확인만 끝나면 성실 메달이야';
+  if (!left.length) return `쉰 날 ${w.rest}칸을 토요일이나 일요일 황금 도장으로 채우면 성실 메달이야`;
+  return `${w.g ? w.g + '칸 성공! ' : ''}${left.join('·')}요일을 이어 가${w.rest ? `고, 쉰 날 ${w.rest}칸은 토·일 황금 도장으로 채우` : ''}면 성실 메달이야`;
+}
+/* 오늘 황금 도장이 이번 주 메달 칸이 되는지 (평일이면 이어지는 중일 때, 주말이면 채울 쉰 날이 있을 때) */
+function medalToday(s, T) { const m = monOf(T); if (m < MEDAL2) return false; const w = medalWeek(s, m, T); return !w.dead && !w.medal && (isWD(T) || w.rest > w.spare); }
+/* 오늘 황금 도장이 없으면 이번 주 메달이 끝나는지 (쉬는 날은 주말에, 토요일은 일요일에 채울 수 있으면 아님) */
+function medalBreak(s, T) { if (!medalToday(s, T)) return false; if (isWD(T)) return !excused(s, T) && !sickWait(s, T);
+  const w = medalWeek(s, monOf(T), T), n = addD(T, 1); return w.rest - w.spare > (dow(T) === 6 && !excused(s, n) && !sickWait(s, n) ? 1 : 0); }
 function weeks(s, upto) {
   upto = upto || today(); const out = [];
   for (let m = monOf(START); m <= upto; m = addD(m, 7)) {
+    if (m >= MEDAL2) { out.push(medalWeek(s, m, upto)); continue; }
     let g = 0, ex = 0;
     for (let i = 0; i < 7; i++) { const k = addD(m, i); if (k < START || k > upto) continue; if (gold(s, k)) g++; if (excused(s, k) && !(k >= SICK_FROM && gold(s, k))) ex++; }
     const need = Math.max(1, 5 - ex);
@@ -675,7 +705,7 @@ function mention(s, comp, rw, k) {
   const wk = rw.weeks[rw.weeks.length - 1];
   const opts = [];
   if (soon && soon.left <= (soon.it.unit === '쪽' ? 9 : 3)) opts.push(`${soon.it.name}, 완결까지 딱 ${soon.left}${soon.it.unit === 'Day' ? ' Day' : soon.it.unit}! 거의 다 왔어`);
-  if (wk && !wk.medal && wk.need - wk.g === 1) opts.push('성실 메달까지 황금 도장 하나만 더!');
+  if (wk && !wk.medal && !wk.dead && wk.need - wk.g === 1 && (!wk.v2 || medalToday(s, k))) opts.push('성실 메달까지 황금 도장 하나만 더!');
   if (rw.avail > 0) opts.push('소원권이 도착했어! 지니가 기다리고 있대 ✨');
   if (tasks.length && tasks.every(t => t.checked)) opts.push('다 했다! 이제 "다 했어요"를 꾹 눌러 봐');
   const pool = MENT.concat((s.cfg.ment && Object.values(s.cfg.ment)) || []);
@@ -758,10 +788,24 @@ function cheerOf(s, k) {
 }
 
 /* ---------- 🎯 큰 소원 목표 ----------
-   지오가 큰 소원 하나를 먼저 정함 → 황금 도장 15칸(성실 메달 3개만큼)을 채우면 이룸
-   가는 길 5칸·10칸에 깜짝 선물(부스터): 지니가 예시 3개를 보여 주고 지오가 고름 → 엄마 승인
+   지오가 큰 소원 하나를 먼저 정함 → 성실 메달 3개를 모으면 이룸 (2027-01-01 전에 정한 소원만 황금 도장 15칸)
+   가는 길 메달 1개·2개(예전 소원은 5칸·10칸)에 깜짝 선물(부스터): 지니가 예시 3개를 보여 주고 지오가 고름 → 엄마 승인
    작은 소원을 따로 빌 수는 없음 · 칸은 줄지 않음(빠진 날은 용돈 지갑이 맡음) */
 const GOAL_N = 15, GOAL_STOPS = { 5: 'mini', 10: 'date' };
+/* 2027-01-01부터 정하는 큰 소원은 '성실 메달 3개' (1개 🍬 · 2개 🎁 · 3개 🌟). 그 전에 정한 소원은 약속대로 황금 도장 15칸
+   깜짝 선물을 받았다는 표시는 둘 다 s5(🍬)·s10(🎁)을 씀 */
+const GOAL_MEDAL_AT = Date.parse('2027-01-01T00:00:00+09:00');
+const goalMedal = g => !!g && (g.at || 0) >= GOAL_MEDAL_AT;
+const goalN = g => goalMedal(g) ? 3 : GOAL_N;
+const goalStep = (g, n) => goalMedal(g) ? n / 5 : n;   /* 선물 5·10이 열리는 칸 수 */
+const goalCnt = (s, g, upto) => goalMedal(g) ? `🏅 ${goalProg(s, g, upto)}/3` : `${goalProg(s, g, upto)}/${GOAL_N}`;
+/* 메달 소원이 세는 주: 정한 주의 월요일부터 · 앞 소원을 이루는 데 쓴 메달은 다시 안 셈 */
+function goalMedalWeeks(s, g, upto) {
+  let from = monOf(g.from); if (from < MEDAL2) from = MEDAL2;
+  const prev = Object.values(s.wish || {}).filter(w => w.kind === 'goal' && w.reachedAt && goalMedal(w) && (w.at || 0) < (g.at || 0)).sort((a, b) => b.at - a.at)[0];
+  if (prev) { const u = goalMedalWeeks(s, prev, prev.reachedDay || upto), last = u[Math.min(3, u.length) - 1]; if (last && last >= from) from = addD(last, 7); }
+  return weeks(s, upto).filter(w => w.mon >= from && w.medal).map(w => w.mon);
+}
 const GIFTS0 = {   /* 조건은 하나만 — '친구랑 ○○'처럼 두 가지가 걸리지 않게 (누구랑 쓰든 그 권리가 생기는 것) */
   mini: ['🎮 게임 15분 더', '🍬 편의점 간식 1개', '🎲 보드게임 한 판', '🛌 토요일 30분 늦잠'],
   date: ['🎬 영화관', '🍔 햄버거 세트', '🍢 떡볶이', '📸 인생네컷', '🎤 코인노래방', '🧁 베이킹'],
@@ -777,6 +821,7 @@ function goalNow(s) {   /* 지금 달려가는 큰 소원 (이룬 것 빼고 가
   const g = gs[gs.length - 1]; return g && !g.reachedAt ? g : null;
 }
 function goalProg(s, g, upto) {
+  if (goalMedal(g)) return Math.min(3, goalMedalWeeks(s, g, upto || today()).length);
   let n = 0; for (let k = g.from; k <= (upto || today()); k = addD(k, 1)) if (gold(s, k)) n++;
   return Math.min(GOAL_N, n);
 }

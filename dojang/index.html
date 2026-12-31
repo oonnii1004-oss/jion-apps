@@ -144,6 +144,8 @@ table.wk{width:100%;border-collapse:collapse;table-layout:fixed;min-width:640px}
 .gex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0}.chip{font:400 16px Jua,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid #CECBF6;background:#EEEDFE;color:#3C3489}
 .goal{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 14px}.gh small{color:var(--soft);font-size:14px}.gh b{display:block;font:400 26px Jua,sans-serif;color:#3C3489}
 .gcells{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:5px;margin:12px 0 8px}.gc{aspect-ratio:1;border-radius:10px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:18px}.gc.on{border:none;background:#FAC775;color:#854F0B;font:400 20px Jua,sans-serif}
+.mds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 4px}.md{border:2px dashed var(--line);border-radius:14px;text-align:center;padding:10px 4px;font:400 17px Jua,sans-serif;color:var(--soft)}.md i{display:block;font-style:normal;font-size:34px;line-height:1.3}.md.on{border:2px solid var(--gold);background:var(--goldbg);color:#7A5C00}
+.mwk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}.mc{border:2px dashed var(--line);border-radius:14px;text-align:center;padding:8px 2px;font:400 17px Jua,sans-serif;color:var(--soft)}.mc i{display:block;font-style:normal;font-size:24px;height:36px;line-height:36px}.mc small{display:block;font-size:13px}.mc.cg{border:2px solid #FAC775;background:#FAC775;color:#633806}.mc.cf,.mc.cs{border:2px solid #85B7EB;background:#E6F1FB;color:#0C447C}.mc.cs i,.mc.cx i{font-size:16px}.mc.cx{border:2px solid var(--line);background:var(--bg)}
 .gn{font:400 17px Jua,sans-serif;color:var(--soft);margin:0}
 .legend{font-size:14px;color:var(--soft);margin:10px 2px}
 .fl{overflow-x:auto;margin:4px -4px 0;padding:0 4px 24px}
@@ -214,8 +216,8 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612312345"></script>
-<script src="guide.js?v=2612312345"></script>
+<script src="core.js?v=2701010020"></script>
+<script src="guide.js?v=2701010020"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -259,7 +261,7 @@ function banner(s, comp, rw, T, proj) {
   $('#banner').innerHTML = `<div class="bn"><div><div class="who">📒 지오야 도장깨자 · ${fmtLong(T)}</div><p class="ment">${esc(mention(s, comp, rw, T))}</p></div>
   <div class="stats"><div class="st"><small>다음 완결 목표</small><b>${next ? esc(SHORT[next.id]) + ' · ' + fmtMD(nd) + (dd > 0 ? ' (D-' + dd + ')' : dd === 0 ? ' (D-DAY)' : '') : '모두 완결!'}</b>${next && late > 0 ? `<small style="color:#A32D2D">목표 ${fmtMD(next.target)}보다 ${late}일 밀렸어</small>` : next && late < 0 ? `<small style="color:#3B6D11">목표보다 ${-late}일 빨라!</small>` : ''}</div>
   <div class="st wl"><small>${wl.payday}에 받을 용돈</small><b>👛 ${wl.total.toLocaleString()}원${wl.yday ? ' <span class="fine">어제 −500</span>' : wl.lost ? ` <span class="fine">−${wl.lost.toLocaleString()}</span>` : ''}</b></div>
-  <div class="st" id="goalst" role="button" style="cursor:pointer"><small>${gl ? '🎯 큰 소원까지' : '🎯 큰 소원'}</small><b>${gl ? `${esc(gl.text.length > 9 ? gl.text.slice(0, 9) + '…' : gl.text)} ${goalProg(s, gl, T)}/${GOAL_N}` : '목표 정하러 가기 ▶'}</b></div></div></div>`;
+  <div class="st" id="goalst" role="button" style="cursor:pointer"><small>${gl ? '🎯 큰 소원까지' : '🎯 큰 소원'}</small><b>${gl ? `${esc(gl.text.length > 9 ? gl.text.slice(0, 9) + '…' : gl.text)} ${goalCnt(s, gl, T)}` : '목표 정하러 가기 ▶'}</b></div></div></div>`;
   $('#goalst').onclick = () => { page = 5; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 }
 
@@ -296,7 +298,7 @@ function pToday(s, comp, rw, T) {
     <span class="amt">${esc(t.what || (FALLBACK[t.id] ?? '오늘 할 일'))}</span>${!t.checked && half(t.id) ? '<span class="half-tag">△ 일부만 했어 · 남은 거 이어서 하자 ▶</span>' : ''}${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
     ${timer(T, t)}
     ${t.checked ? '<span class="ring"></span>' : ''}</button>`)(r.t)).join('');
-  h += (plan ? `<div class="tiles" style="grid-template-columns:1fr">` : '') + `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' + ((s.days[T] || {}).done > 1e12 ? `<br><span style="font-size:17px">${hmOf((s.days[T] || {}).done)} 끝!</span>` : '') : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장${goalNow(s) ? `<br><span style="font-size:17px;color:#534AB7">+ 🎯 ${esc(goalNow(s).text)} 1칸!</span>` : ''}<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
+  h += (plan ? `<div class="tiles" style="grid-template-columns:1fr">` : '') + `<button class="tile dn ${g ? 'gold' : all ? 'ready' : ''}" id="done">${g ? '<span class="gseal">황금<br>도장</span>오늘 다 했어요!' + ((s.days[T] || {}).done > 1e12 ? `<br><span style="font-size:17px">${hmOf((s.days[T] || {}).done)} 끝!</span>` : '') : all ? '다 했다!<br>여기를 꾹 눌러 황금 도장' : `다 하면 황금 도장${goalNow(s) && !goalMedal(goalNow(s)) ? `<br><span style="font-size:17px;color:#534AB7">+ 🎯 ${esc(goalNow(s).text)} 1칸!</span>` : ''}${medalToday(s, T) ? '<br><span style="font-size:17px;color:#8A6A00">+ 🏅 성실 메달 1칸!</span>' : ''}<br><span style="font-size:16px">${tasks.length - n}칸 남았어</span>`}</button></div>`;
   h += `<p class="hint">${g ? '잘못 눌렀다면 황금 도장 칸을 한 번 더 누르면 원래대로 돌아가요' : '한 가지 끝낼 때마다 그 칸을 눌러 동그라미!'}</p>`;
   h += gQuiz(s, T, tasks);
   if (!g && !ex && !sickWait(s, T)) h += `<button class="skb" data-sick="ask">🤒 오늘 아파요</button>`;
@@ -364,9 +366,9 @@ const medalNeed = T => { const s = Sync.state, w = weeks(s, T).pop(), t1 = addD(
 function sickView(s, T, comp, tasks) {
   const ok = excused(s, T), done = tasks.filter(t => t.checked).map(t => SHORT[t.id] || t.name), tm = excused(s, addD(T, 1));
   return `<div class="skv"><div class="gface" style="font-size:72px;animation:none">🤒</div><h2>${ok ? '엄마도 확인했어' : '오늘은 푹 쉬자, 지오야'}</h2><p>${ok ? '오늘은 쉬는 날이야. 용돈도 그대로!' : '알람은 다 껐어. 몸이 나아지는 게 오늘 할 일이야.'}</p></div>
-    <div class="skr">${ok ? `<b>이번 주 메달은</b> 황금 도장 ${medalNeed(T)}개면 받을 수 있어.` : '<b>엄마한테 알렸어.</b> 엄마가 보면 여기에 답이 와. 기다리는 동안 용돈은 빠지지 않아.'}</div>
+    <div class="skr">${ok ? (monOf(T) >= MEDAL2 ? (medalWeek(s, monOf(T), T).dead ? '모은 메달은 그대로 있어. 메달 도전은 다음 주 월요일에 다시 출발!' : isWD(T) ? '<b>성실 메달은</b> 오늘 칸을 토요일이나 일요일 황금 도장으로 채울 수 있어.' : '오늘은 푹 쉬는 게 먼저야.') : `<b>이번 주 메달은</b> 황금 도장 ${medalNeed(T)}개면 받을 수 있어.`) : '<b>엄마한테 알렸어.</b> 엄마가 보면 여기에 답이 와. 기다리는 동안 용돈은 빠지지 않아.'}</div>
     ${tm ? '<p class="skp">내일도 쉬기로 했어. 아침 알람은 안 울려.</p>' : ''}${done.length ? `<p class="skp">아까 한 ${esc(done.join(', '))} 동그라미는 그대로 있어.</p>` : ''}
-    <button class="btn skw" data-sick="well">이제 괜찮아</button>` + QAV([['점점 더 아파', '참지 말고 바로 엄마나 옆에 있는 어른한테 말해.'], ['공부가 밀릴까 봐 걱정돼', '책은 멈춘 데서 이어지고, 앱이 날짜를 다시 맞춰 줘. 내일 두 배로 하지 않아.'], ['메달을 못 받으면 어떡해?', '엄마가 확인하면 그 주 메달에 필요한 황금 도장이 하나 줄어.'], ['누워 있는데 심심해', '자는 게 제일 좋아. 잠이 안 오면 편하게 누워서 쉬어.']]) + bedView(s);
+    <button class="btn skw" data-sick="well">이제 괜찮아</button>` + QAV([['점점 더 아파', '참지 말고 바로 엄마나 옆에 있는 어른한테 말해.'], ['공부가 밀릴까 봐 걱정돼', '책은 멈춘 데서 이어지고, 앱이 날짜를 다시 맞춰 줘. 내일 두 배로 하지 않아.'], ['메달을 못 받으면 어떡해?', monOf(T) >= MEDAL2 ? '모은 메달은 없어지지 않아. 평일에 아파서 쉰 날은 토요일과 일요일 황금 도장으로 이틀까지 채울 수 있어.' : '엄마가 확인하면 그 주 메달에 필요한 황금 도장이 하나 줄어.'], ['누워 있는데 심심해', '자는 게 제일 좋아. 잠이 안 오면 편하게 누워서 쉬어.']]) + bedView(s);
 }
 function sickCard(s, T, ex) {   /* 평소 화면 맨 위 한 장: 나아진 날 · 엄마가 아니라고 한 날 · 쉬고 돌아온 날 */
   const x = sickOf(s, T), y = sickOf(s, addD(T, -1));
@@ -610,7 +612,7 @@ function stopConfirm(T, go) {
   const s = Sync.state, comp = compute(s, T), n = pzWeek(s, T, comp).length + 1, fine = n > PZ_FREE, gl = goalNow(s);
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface" style="font-size:64px">🤔</div><p class="gtalk" style="margin:6px 0 12px">정말 여기까지만 할까?</p>
-    <div style="text-align:left;font-size:17px;line-height:1.6;margin:0 auto 14px;max-width:420px">· 오늘 황금 도장이 없어${gl ? `서 🎯 ${esc(gl.text)} 1칸을 못 받아` : ''}.<br>· 남은 건 내일 맨 앞에 붙어서 내일 할 일이 늘어나.<br>· 이번 주 ▶ ${n}/${PZ_FREE}${fine ? ' · <b style="color:#C0392B">이번엔 −500이야</b>' : ' · 3번째부턴 −500'}</div>
+    <div style="text-align:left;font-size:17px;line-height:1.6;margin:0 auto 14px;max-width:420px">· 오늘 황금 도장이 없어${gl && !goalMedal(gl) ? `서 🎯 ${esc(gl.text)} 1칸을 못 받아` : ''}.<br>${medalBreak(s, T) ? '· 이번 주 🏅 성실 메달이 끊겨.<br>' : ''}· 남은 건 내일 맨 앞에 붙어서 내일 할 일이 늘어나.<br>· 이번 주 ▶ ${n}/${PZ_FREE}${fine ? ' · <b style="color:#C0392B">이번엔 −500이야</b>' : ' · 3번째부턴 −500'}</div>
     <button class="btn" id="cfm" style="font-size:22px;padding:14px 28px">조금만 더 해 볼게 💪</button><br><button class="btn" id="cfs" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">응, 여기까지만</button></div>`;
   document.body.appendChild(o);
   o.querySelector('#cfm').onclick = () => { o.remove(); toast('좋아! 할 수 있어 💪'); };
@@ -886,7 +888,7 @@ function pWeek(s, comp, rw, T) {
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));   /* 목록에 없는 줄은 맨 아래로 (맨 위로 튀지 않게) */
-  const wk = weeks(s, days[6] < T ? days[6] : T).find(w => w.mon === mon) || { g: 0, need: 5, medal: false };
+  const wk = weeks(s, days[6] < T ? days[6] : T).find(w => w.mon === mon) || { g: 0, need: 5, medal: false, dead: false };
   const isPast = days[6] < T, isFut = days[0] > T;
   let h = `<div class="ttl"><h2>${wkOff === 0 ? '이번 주' : wkOff < 0 ? '지난주' : '다음 주'} 플래너</h2><div class="wnav"><button id="wp">◀</button><span style="font:400 16px Jua">${fmtMD(days[0])} ~ ${fmtMD(days[6])}</span><button id="wn">▶</button>${wkOff ? '<button id="w0">이번 주</button>' : ''}</div></div>`;
   if (!rows.length) h += `<div class="empty">이 주에는 할 일이 없어요</div>`;
@@ -911,8 +913,8 @@ function pWeek(s, comp, rw, T) {
     });
     h += `<tr><td class="n">황금 도장</td>${days.map(k => `<td>${k < START ? '' : gold(s, k) ? '<span class="gd">★</span>' : excused(s, k) ? `<span class="ex">${sickOf(s, k) ? '🤒' : '🌈'}</span>` : sickWait(s, k) ? '<span class="ex">🤒</span>' : ''}</td>`).join('')}</tr></table></div>`;
   }
-  h += `<div class="wsum"><div><small>${isFut ? '이 주 목표' : '이 주 황금 도장'}</small><b>${isFut ? '황금 도장 5개' : wk.medal ? '🏅 성실 메달 획득!' : `${wk.g} / ${wk.need}${isPast ? '' : ` · ${Math.max(0, wk.need - wk.g)}개 더!`}`}</b></div><div><small>모은 성실 메달</small><b>🏅 ${rw.M}개</b></div><div><small>🎯 큰 소원</small><b>${goalNow(s) ? `${goalProg(s, goalNow(s), T)} / ${GOAL_N}` : '목표 정하기 ▶'}</b></div></div>
-  <p class="legend">빨간 동그라미는 한 것, 점선은 지나간 날 못 한 것, 글씨만 있는 칸은 앞으로 할 양이에요. 그날을 다 채우면 요일 옆에 ★</p>`;
+  h += `<div class="wsum"><div><small>${isFut ? '이 주 목표' : '이 주 황금 도장'}</small><b>${isFut ? (mon >= MEDAL2 ? '월~금 황금 도장 5칸' : '황금 도장 5개') : wk.medal ? '🏅 성실 메달 획득!' : wk.dead ? (isPast ? '메달 없음' : '다음 주 월요일에 다시 출발!') : wk.v2 ? `월~금 ${wk.g} / 5${isPast ? '' : ` · ${5 - wk.g}칸 더!`}` : `${wk.g} / ${wk.need}${isPast ? '' : ` · ${Math.max(0, wk.need - wk.g)}개 더!`}`}</b></div><div><small>모은 성실 메달</small><b>🏅 ${rw.M}개</b></div><div><small>🎯 큰 소원</small><b>${goalNow(s) ? goalCnt(s, goalNow(s), T) : '목표 정하기 ▶'}</b></div></div>
+  <p class="legend">빨간 동그라미는 한 것, 점선은 지나간 날 못 한 것, 글씨만 있는 칸은 앞으로 할 양이에요. 그날을 다 채우면 요일 옆에 ★${mon >= MEDAL2 ? ' · 월~금 ★ 다섯 칸을 이으면 🏅 성실 메달! 쉰 평일은 토·일 ★로 채울 수 있어요' : ''}</p>`;
   $('#panel').innerHTML = h;
   $('#wp').onclick = () => { wkOff--; render(); }; $('#wn').onclick = () => { wkOff++; render(); };
   const w0 = $('#w0'); if (w0) w0.onclick = () => { wkOff = 0; render(); };
@@ -1052,6 +1054,13 @@ function pReview(s, comp, rw, T) {
 }
 
 /* ⑤ 소원 */
+/* 메달 3개 줄 + 이번 주 월~금 다섯 칸 (2027-01-01 미리보기로 확정) */
+const medalRow = p => `<div class="mds">${[['🍬', '깜짝 선물'], ['🎁', '깜짝 선물'], ['🌟', '큰 소원']].map(([e, l], i) => `<div class="md ${i < p ? 'on' : ''}"><i>${i < p ? '🏅' : e}</i>${i + 1}개 · ${l}</div>`).join('')}</div>`;
+function medalBox(s, T) {
+  if (monOf(T) < MEDAL2) return '<div class="goal"><div class="gh"><small>🏅 성실 메달</small></div><p class="gn" style="color:var(--ink);margin-top:8px">1월 4일 월요일부터 메달 도전 시작! 월요일부터 금요일까지 다섯 칸을 이으면 성실 메달이야</p></div>';
+  const w = medalWeek(s, monOf(T), T), I = { g: '★', f: '★', s: '쉼', x: '빠짐', '-': '' };
+  return `<div class="goal"><div class="gh"><small>🏅 이번 주 성실 메달</small></div><div class="mwk">${w.cells.map((c, i) => `<div class="mc ${c === '-' ? '' : 'c' + c}"><i>${I[c]}</i>${WD[i + 1]}${c === 'f' ? '<small>주말에 채움</small>' : ''}</div>`).join('')}</div><p class="gn" style="color:var(--ink)">${medalSay(w)}</p></div>`;
+}
 function pWish(s, comp, rw, T) {
   const list = Object.entries(s.wish).map(([id, w]) => Object.assign({ id }, w)).sort((a, b) => (a.at || 0) - (b.at || 0));
   const open = list.find(w => (w.st === 'pending' || w.st === 'redo') && w.kind !== 'goal');
@@ -1062,18 +1071,18 @@ function pWish(s, comp, rw, T) {
   const form = (txt, btn) => `<p class="legend">예를 들면 이런 거! (눌러서 고르거나 직접 써도 돼)</p><div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <textarea id="gt" maxlength="60" placeholder="나의 큰 소원">${esc(txt)}</textarea><div class="err" id="ge"></div><button class="btn" id="ggo">${btn}</button>`;
   if (!g) {
-    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"이번엔 어떤 큰 소원을 향해 달려갈까? 황금 도장 15칸을 채우면 내가 꼭 이뤄 줄게! 가는 길에 깜짝 선물도 숨겨 놨어 ✨"</div></div>` + form('', '🎯 이걸 목표로!');
+    h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"이번엔 어떤 큰 소원을 향해 달려갈까? 월요일부터 금요일까지 황금 도장을 이어 가면 성실 메달 1개! 메달 3개를 모으면 내가 꼭 이뤄 줄게! 가는 길에 깜짝 선물도 숨겨 놨어 ✨"</div></div>` + form('', '🎯 이걸 목표로!');
   } else {
     /* 큰 소원은 지오가 직접 찾아보고 정하는 것 — 10칸 전까지는 언제든 고쳐 쓸 수 있음 (모은 칸은 그대로) · 2026-12-21 */
-    const canEdit = p < 10;
+    const md = goalMedal(g), canEdit = p < goalStep(g, 10);
     h += `<div class="goal"><div class="gh"><small>${g.st === 'ok' ? '🎯 지금 달려가는 큰 소원' : g.st === 'redo' ? '🎯 조금만 더 다듬을 큰 소원' : '🎯 지니가 살펴보는 중인 큰 소원'}</small><b>${esc(g.text)}</b></div>
-      ${g.st === 'pending' ? '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 살펴보는 중이야! 그동안 황금 도장은 계속 모이고 있어 ✨"</div></div>' : ''}
+      ${g.st === 'pending' ? '<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"마법 구슬에 담아서 살펴보는 중이야! 그동안 ' + (md ? '메달' : '황금 도장') + '은 계속 모이고 있어 ✨"</div></div>' : ''}
       ${g.st === 'redo' ? `<div class="genie" style="margin:8px 0"><div class="gface">🧞</div><div class="gtalk">"${esc(g.msg || REDO[g.reason] || REDO.later)}"</div></div>` : ''}
-      <div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
-      <p class="gn">${p >= GOAL_N ? '다 채웠어! 🌟' : `황금 도장 ${p} / ${GOAL_N} · ${p < 5 ? `🍬 깜짝 선물까지 ${5 - p}칸` : p < 10 ? `🎁 깜짝 선물까지 ${10 - p}칸` : `🌟 큰 소원까지 ${GOAL_N - p}칸`}`}</p></div>`;
-    if (canEdit && g.st === 'redo') h += form(g.text, '🎯 다시 적어서 보내기');
-    else if (canEdit) h += `<details class="gedit" style="margin:8px 0"><summary style="cursor:pointer;color:var(--soft)">✏️ 큰 소원 바꾸기 (10칸 전까지 언제든! 모은 칸은 그대로)</summary>${form(g.text, '🎯 이걸로 바꾸기')}</details>`;
-    else h += `<p class="legend">10칸을 넘었으니 이제 이 소원으로 끝까지 달려가자! 🌟</p>`;
+      ${md ? medalRow(p) : `<div class="gcells">${Array.from({ length: GOAL_N }, (_, i) => `<span class="gc ${i < p ? 'on' : ''}">${i < p ? '★' : GOAL_STOPS[i + 1] === 'mini' ? '🍬' : GOAL_STOPS[i + 1] === 'date' ? '🎁' : i + 1 === GOAL_N ? '🌟' : ''}</span>`).join('')}</div>
+      <p class="gn">${p >= GOAL_N ? '다 채웠어! 🌟' : `황금 도장 ${p} / ${GOAL_N} · ${p < 5 ? `🍬 깜짝 선물까지 ${5 - p}칸` : p < 10 ? `🎁 깜짝 선물까지 ${10 - p}칸` : `🌟 큰 소원까지 ${GOAL_N - p}칸`}`}</p>`}</div>${md ? medalBox(s, T) : ''}`;
+    if (g.st === 'redo') h += form(g.text, '🎯 다시 적어서 보내기');
+    else if (canEdit) h += `<details class="gedit" style="margin:8px 0"><summary style="cursor:pointer;color:var(--soft)">✏️ 큰 소원 바꾸기 (${md ? '메달 2개 받기 전까지 언제든! 모은 메달은 그대로' : '10칸 전까지 언제든! 모은 칸은 그대로'})</summary>${form(g.text, '🎯 이걸로 바꾸기')}</details>`;
+    else h += `<p class="legend">${md ? '메달 2개를 모았으니' : '10칸을 넘었으니'} 이제 이 소원으로 끝까지 달려가자! 🌟</p>`;
   }
   if (open && open.st === 'pending') h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"선물 소원을 마법 구슬에 담았어. 살펴보는 중이야!"<div style="font:400 17px 'Gowun Dodum';color:#534AB7;margin-top:6px">“${esc(open.text)}”</div></div></div>`;
   else if (open && open.st === 'redo') h += `<div class="genie"><div class="gface">🧞</div><div class="gtalk">"${esc(open.msg || REDO[open.reason] || REDO.later)}"</div></div><textarea id="wt" maxlength="80" placeholder="다시 적어 줘">${esc(open.text)}</textarea><div class="err" id="we"></div><button class="btn" id="wgo">🌟 다시 빌기</button>`;
@@ -1096,7 +1105,7 @@ function pWish(s, comp, rw, T) {
     const t = $('#gt').value.trim(); if (!t) { $('#ge').textContent = '큰 소원을 먼저 적어 줘'; return; }
     if (g) { if (t === g.text && g.st !== 'redo') { $('#ge').textContent = '지금 소원이랑 똑같아!'; return; } Sync.set(`wish/${g.id}`, Object.assign({}, Sync.state.wish[g.id], { text: t, st: 'pending', reason: null, msg: null, seen: true, at2: Date.now() })); }
     else Sync.set(`wish/${Date.now()}${rid(3)}`, { kind: 'goal', text: t, at: Date.now(), from: T, st: 'pending', seen: true });
-    toast(g ? '🎯 큰 소원을 마법 구슬에 담았어! 모은 칸은 그대로야 ✨' : '🎯 목표 완성! 이제 황금 도장을 모아 보자!');
+    toast(g ? `🎯 큰 소원을 마법 구슬에 담았어! 모은 ${goalMedal(g) ? '메달' : '칸'}은 그대로야 ✨` : '🎯 목표 완성! 월~금을 이어서 성실 메달을 모아 보자!');
   };
 }
 
@@ -1105,7 +1114,7 @@ let genieShown = false, goalAsked = false;
 /* 큰 소원 가는 길 깜짝 정거장 (5칸 미니 선물 · 10칸 엄마랑 데이트) */
 function stationPop(s, g, n) {
   const kind = GOAL_STOPS[n], ex = giftShown(s, kind);   /* 5칸은 작은 선물 — 목록에서만 고름 (2026-12-21) */
-  const msg = n === 5 ? '우와, 소원에 점점 가까워지고 있어! 일주일을 다 채우다니 너무 멋진걸? 미니 선물을 줘야겠어 🍬' : '벌써 10칸이야! 이건 엄마랑 데이트감이지? 깜짝 선물 🎁';
+  const msg = goalMedal(g) ? (n === 5 ? '월화수목금을 모두 이었구나! 첫 성실 메달 🏅 정말 멋져! 미니 선물을 줘야겠어 🍬' : '성실 메달이 벌써 2개야! 꾸준한 지오에게 깜짝 선물 🎁') : n === 5 ? '우와, 소원에 점점 가까워지고 있어! 일주일을 다 채우다니 너무 멋진걸? 미니 선물을 줘야겠어 🍬' : '벌써 10칸이야! 이건 엄마랑 데이트감이지? 깜짝 선물 🎁';
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"${msg}"</p><p style="color:var(--soft);margin:0 0 8px">${n === 5 ? '이 중에서 하나 골라 줘! 작은 깜짝 선물이야 ^^' : '이 중에서 골라도 되고, 원하는 걸 직접 적어도 돼! 지니한테 알려줘 ^^'}</p>
     <div class="gex">${ex.map(x => `<button class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
@@ -1137,17 +1146,17 @@ function genieCheck(s) {
   /* 큰 소원 목표가 없으면: 앱을 열 때마다 지니가 먼저 불러 줌 (목표를 정할 때까지) */
   if (!g && !goalAsked && page !== 5) { genieShown = true; goalAsked = true;
     const o = document.createElement('div'); o.className = 'ov';
-    o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">"지오야! 이번엔 어떤 큰 소원을 향해 달려갈까?<br>황금 도장 15칸을 채우면 내가 꼭 이뤄 줄게!<br>가는 길에 깜짝 선물도 숨겨 놨어 ✨"</p><button class="btn" id="gq1">🎯 소원 정하러 가기</button><br><button class="btn" id="gq2" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">이따 정할게</button></div>`;
+    o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">"지오야! 이번엔 어떤 큰 소원을 향해 달려갈까?<br>월요일부터 금요일까지 이어 가면 성실 메달 1개!<br>메달 3개를 모으면 내가 꼭 이뤄 줄게!<br>가는 길에 깜짝 선물도 숨겨 놨어 ✨"</p><button class="btn" id="gq1">🎯 소원 정하러 가기</button><br><button class="btn" id="gq2" style="margin-top:10px;background:#fff;color:var(--soft);border:1px solid var(--line)">이따 정할게</button></div>`;
     document.body.appendChild(o);
     o.querySelector('#gq1').onclick = () => { o.remove(); genieShown = false; page = 5; render(); };
     o.querySelector('#gq2').onclick = () => { o.remove(); genieShown = false; };
     return; }
   if (g) {   /* 5칸·10칸 깜짝 선물은 큰 소원이 확정 전(살펴보는 중·다시 쓰기)이어도 나옴 — 칸은 이미 채우고 있으니까 (2026-12-21) */
-    const p = goalProg(s, g), stop = [5, 10].find(n => p >= n && !g['s' + n]);
+    const p = goalProg(s, g), stop = [5, 10].find(n => p >= goalStep(g, n) && !g['s' + n]);
     if (stop) { genieShown = true; stationPop(s, g, stop); return; }
-    if (g.st === 'ok' && p >= GOAL_N) { genieShown = true;
+    if (g.st === 'ok' && p >= goalN(g)) { genieShown = true;
       const o = document.createElement('div'); o.className = 'ov';
-      o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"우와!! 황금 도장 15칸을 다 채웠어!<br>약속한 큰 소원을 이뤄 줄게 🌟"</p><p style="font:400 20px Jua,sans-serif;color:#534AB7">“${esc(g.text)}”</p><p style="color:var(--soft)">소원 성취 증서가 보관함에 들어갔어! 📜</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
+      o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 8px">"우와!! ${goalMedal(g) ? '성실 메달 3개를 다 모았어' : '황금 도장 15칸을 다 채웠어'}!<br>약속한 큰 소원을 이뤄 줄게 🌟"</p><p style="font:400 20px Jua,sans-serif;color:#534AB7">“${esc(g.text)}”</p><p style="color:var(--soft)">소원 성취 증서가 보관함에 들어갔어! 📜</p><button class="btn">야호! 고마워 지니! ✨</button></div>`;
       document.body.appendChild(o);
       o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${g.id}/reachedAt`, Date.now()); Sync.set(`wish/${g.id}/reachedDay`, today()); genieShown = false; page = 5; render(); };
       return; }
@@ -1156,7 +1165,7 @@ function genieCheck(s) {
   if (!w) return; genieShown = true;
   const [id, x] = w, ok = x.st === 'ok';
   const o = document.createElement('div'); o.className = 'ov';
-  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok && x.kind === 'goal' ? `"마법이 닿았어! 이제 이게 지오의 큰 소원 목표야 🎯<br>황금 도장 15칸, 같이 달려가자!"` : ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>소원 성취 증서가 보관함에 들어갔어! 📜"` : `"${esc(x.msg || REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
+  o.innerHTML = `<div class="card"><div class="gface">🧞</div><p class="gtalk" style="margin:10px 0 16px">${ok && x.kind === 'goal' ? `"마법이 닿았어! 이제 이게 지오의 큰 소원 목표야 🎯<br>${goalMedal(x) ? '성실 메달 3개' : '황금 도장 15칸'}, 같이 달려가자!"` : ok ? `"짜잔! 지오의 소원을 들어줄게 ✨<br>소원 성취 증서가 보관함에 들어갔어! 📜"` : `"${esc(x.msg || REDO[x.reason] || REDO.later)}"`}</p><p style="color:var(--soft)">“${esc(x.text)}”</p><button class="btn">${ok ? '고마워 지니! ✨' : '알겠어!'}</button></div>`;
   document.body.appendChild(o);
   o.querySelector('button').onclick = () => { o.remove(); Sync.set(`wish/${id}/seen`, true); genieShown = false; if (!ok || x.kind === 'goal') { page = 5; render(); } };
 }
