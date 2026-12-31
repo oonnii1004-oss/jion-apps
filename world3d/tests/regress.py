@@ -23,7 +23,7 @@ PAGE_CI = {}
 def state(cur='B-1', region=None, **kw):
     """훈련·체크인을 끝낸 지오 상태"""
     k = datetime.date.today().isoformat()
-    s = {'cur': PAGE_CI.get(cur, 0), 'rules': {'checkinOn': 0, 'gameWk': 0, 'gameWe': 0, 'gameVac': 0, 'gameVacWe': 0, 'testOn': 0},
+    s = {'cur': PAGE_CI.get(cur, 0), 'rules': {'checkinOn': 0, 'gameWk': 0, 'gameWe': 0, 'gameVac': 0, 'gameVacWe': 0, 'testOn': 0, 'dogTalk': 0},
          'passMig': 1, 'mig1': 1, 'mig2': 1, 'region': region, 'ani3d': [], 'days': {k: {'said': 0, 'heard': 0, 'done': False, 'newStages': [], 'train': {'done': True}, 'ck': {'done': True}}}}
     r = kw.pop('rules', {}); s['rules'].update(r); s.update(kw); return s
 class Game:
@@ -92,19 +92,37 @@ def checks_winter0(br):
     ok('마법 마을에 초원 눈사람이 안 나타남', g.js('__w.smL().length') == 0)
     g.js("()=>{for(let i=0;i<12&&!__w.smL().length;i++){__w.setYaw(i*.55);__w.snowMan()}}")
     ok('마법 마을에서 눈사람 만들기', g.js('__w.smL().length') == 1, g.js('JSON.stringify([__w.P_.pos,__w.S.inv.snowball])')); ok('초원 기록은 그대로', g.js('__w.S.snowmen') == old)
-    # 트인 평지를 찾아 눈사람 앞 3칸 / 벽 뒤 / 9칸에서 눌러 보기 (기록엔 저장 안 함)
-    spot = g.js('''()=>{const w=__w;for(let z=30;z<100;z++)for(let x=25;x<90;x++){const y=w.height(x,z);let f=1;for(let d=-1;f&&d<11;d++)for(let e=-1;e<2;e++){for(let u=0;u<5;u++)if(w.get(x+e,y+u,z+d)){f=0;break}if(!w.get(x+e,y-1,z+d)){f=0;break}}if(f)return[x,y,z]}return null}''')
-    ok('트인 땅 찾음', bool(spot))
-    hit = '''([x,y,z,d])=>new Promise(r=>{const w=__w;w.P_.pos.set(x+.5,y+.02,z+d+.5);w.setYaw(0);setTimeout(()=>{const c=w.cam(),V=c.position.clone().set(x+.5,y+1.1,z+.5).project(c);w.aimAt((V.x+1)/2*innerWidth,(1-V.y)/2*innerHeight);r(w.hitSnowman())},900)})'''
-    if spot:
-        x, y, z = spot; keep = g.js('JSON.stringify(__w.S.smen)')
-        g.js('([x,y,z])=>{__w.S.smen.magic=[{x,y,z,r:0}];__w.drawSnowmen()}', spot)
-        ok('가까운 눈사람은 눌림', g.js(hit, [x, y, z, 3]) == 0); ok('먼 눈사람은 가로채지 않음', g.js(hit, [x, y, z, 9]) is None)
-        g.js('([x,y,z])=>{for(let u=0;u<4;u++)for(let e=-1;e<2;e++)__w.setBlock(x+e,y+u,z+1,__w.B.cobble)}', spot); ok('벽 뒤 눈사람은 가로채지 않음', g.js(hit, [x, y, z, 4]) is None)
-        g.js('([x,y,z,k])=>{for(let u=0;u<4;u++)for(let e=-1;e<2;e++)__w.setBlock(x+e,y+u,z+1,0);__w.S.smen=JSON.parse(k);__w.drawSnowmen();G.save()}', [x, y, z, keep])
     g.reload(); ok('다시 켜도 마법 마을에 있음', g.js('__w.smL().length') == 1 and g.js('__w.smDrawn()') == 1)
     g.js("()=>{__w.S.region=null;G.save()}"); g.reload()
     ok('초원엔 초원 눈사람만', g.js('__w.smDrawn()') == 1 and g.js('__w.smL()') == old); ok('오류 없음', not g.errs, g.errs[:3]); g.close()
+
+def checks_snowtap(br):
+    print('■ 눈사람 누르기: 보이는 가까운 눈사람만')
+    hit = """([x,y,z,d,fp])=>new Promise(r=>{const w=__w;w.P_.pos.set(x+.5,y+.02,z+d+.5);w.P_.vel.set(0,0,0);w.setYaw(0);setTimeout(()=>{const c=w.cam(),V=c.position.clone().set(x+.5,y+1.1,z+.5).project(c);w.aimAt((V.x+1)/2*innerWidth,(1-V.y)/2*innerHeight);r(w.hitSnowman())},900)})"""
+    wall = "([x,y,z,h,on])=>{for(let u=0;u<h;u++)for(let e=-2;e<3;e++)__w.setBlock(x+e,y+u,z+1,on?__w.B.cobble:0)}"
+    for reg in (None, 'magic'):
+        nm = reg or 'meadow'; g = Game(br, False, state('B-14', reg, snowmen=[{'x': 3, 'y': 12, 'z': 3, 'r': 0}]))
+        spot = g.js("""()=>{const w=__w;for(let z=20;z<100;z++)for(let x=25;x<100;x++){const y=w.height(x,z)+1;let f=1;for(let d=-1;f&&d<11;d++)for(let e=-2;f&&e<3;e++){for(let u=0;u<5;u++)if(w.get(x+e,y+u,z+d))f=0;if(!w.get(x+e,y-1,z+d)||w.get(x+e,y-1,z+d)===w.B.water)f=0}if(f)return[x,y,z]}return null}""")
+        ok(nm + ' 트인 땅 찾음', bool(spot))
+        if not spot: g.close(); continue
+        g.js("([x,y,z])=>{const L=__w.smL();L.push({x,y,z,r:0});__w.drawSnowmen()}", spot); me = g.js('__w.smL().length-1')
+        for view in ('처음 시점', '바꾼 시점'):
+            ok(f'{nm} {view}: 가까우면 눌림', g.js(hit, spot + [3]) == me); ok(f'{nm} {view}: 멀면 안 가로챔', g.js(hit, spot + [9]) is None)
+            g.js(wall, spot + [4, 1]); ok(f'{nm} {view}: 벽 뒤면 안 가로챔', g.js(hit, spot + [4]) is None)
+            g.js(wall, spot + [4, 0])
+            if view == '처음 시점': g.js(wall, spot + [1, 1]); ok(f'{nm} {view}: 낮은 담 너머로 보이면 눌림', g.js(hit, spot + [4]) == me); g.js(wall, spot + [1, 0])   # 1인칭은 화면 가운데로 조준해서 제외
+            g.js("()=>document.getElementById('kV').click()"); g.p.wait_for_timeout(500)
+        # 검수에서 찾은 경우: 문틀 아래(3인칭)에서도 눌리고, 멀거나 유리 뒤일 땐 당근을 먹지 않음
+        door = "([x,y,z,on])=>{for(let e=-2;e<3;e++)for(let u=0;u<4;u++)if(e||u>1)__w.setBlock(x+e,y+u,z+3,on?__w.B.wood:0)}"
+        g.js(door, spot + [1]); g.js('()=>__w.setPitch(-.7)'); ok(f'{nm} 문틀 아래에서도 눌림', g.js(hit, spot + [3]) == me, g.js(hit, spot + [3])); g.js(door, spot + [0]); g.js('()=>__w.setPitch(-.35)')
+        eatT = "async([x,y,z,d])=>{const w=__w;w.S.inv.carrot=2;w.S.hunger=5;w.S.inv.stick=0;w.setSel('carrot','place');w.dogPos().set(x-12,y+3,z);w.animals().forEach(a=>{a.m.position.y=-50;a.b.pos.y=-50});G.closeModal();const c=w.cam(),V=c.position.clone().set(x+.5,y+1.1,z+.5).project(c);w.action((V.x+1)/2*innerWidth,(1-V.y)/2*innerHeight,false);return w.S.inv.carrot}"
+        g.js(hit, spot + [8]); ok(f'{nm} 먼 눈사람을 당근 들고 눌러도 안 먹음', g.js(eatT, spot + [8]) == 2)
+        gl = "([x,y,z,on])=>{for(let u=0;u<4;u++)for(let e=-2;e<3;e++)__w.setBlock(x+e,y+u,z+1,on?__w.B.glass:0)}"
+        g.js(gl, spot + [1]); g.js(hit, spot + [4]); ok(f'{nm} 유리 뒤 눈사람을 눌러도 당근 안 먹음', g.js(eatT, spot + [4]) == 2); g.js(gl, spot + [0])
+        # 진짜 누르기: 당근 코 달기 → 치우기까지 예전처럼 되는지
+        g.js(hit, spot + [3]); r = g.js("""async([x,y,z])=>{const w=__w,m0=w.dogPos().set(x-12,y+3,z),m=w.smL().length-1;w.S.inv.carrot=2;w.S.inv.stick=0;w.setSel('carrot','place');G.closeModal();const c=w.cam(),V=c.position.clone().set(x+.5,y+1.1,z+.5).project(c),X=(V.x+1)/2*innerWidth,Y=(1-V.y)/2*innerHeight;w.action(X,Y,false);const nose=w.smL()[m].nose;w.setSel(null,'mine');const n=w.smL().length;await new Promise(r=>setTimeout(r,500));w.dogPos().set(x-12,y+3,z);G.closeModal();w.action(X,Y,true);return [nose,n-w.smL().length,document.getElementById('box').innerText.slice(0,60),w.hitSnowman()]}""", spot)
+        ok(nm + ' 당근 코 · 치우기 그대로', r[:2] == [1, 1], r); ok(nm + ' 다른 눈사람 기록 그대로', g.js('__w.S.snowmen') == [{'x': 3, 'y': 12, 'z': 3, 'r': 0}])
+        ok(nm + ' 오류 없음', not g.errs, g.errs[:3]); g.close()
 
 def checks_remote(br):
     print('■ 엄마 리모컨: 겨울왕국 스위치는 완성 전까지 잠김')
