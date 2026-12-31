@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2701010020"></script>
+<script src="core.js?v=2701010100"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -344,7 +344,7 @@ function wdRepWeek(mode, T, late) {   /* 보여 줄 대표 주: 다음 주 월�
 const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)', geo: '빨강도형', dj: '독해력자신감', mini: '미니논술', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서', dsn: '단꿈논술', urr: '으랏차차 (한국사·세계사)' };
 function wdRows(s) {
   const comp = compute(s, today()), rows = [];
-  LINES.forEach(l => { if (l.items.every(id => comp.done[id])) return; rows.push({ key: l.id, name: WD_NAME[l.id] || l.name, modes: l.only ? [l.only] : ['sem', 'vac'], line: l }); });
+  LINES.forEach(l => { if (l.id === 'sci') return;   /* 단꿈과학은 특강 없는 일요일에 저절로 맞춰짐 */ if (l.items.every(id => comp.done[id])) return; rows.push({ key: l.id, name: WD_NAME[l.id] || l.name, modes: l.only ? [l.only] : ['sem', 'vac'], line: l }); });
   WD_FIXED.forEach(id => { const f = FIXED.find(x => x.id === id); rows.push({ key: id, name: f.name, modes: ['sem', 'vac'], fixed: f }); });
   return rows;
 }
@@ -380,7 +380,7 @@ function pWallet(s, comp, T) {
   const w = wallet(s, T, comp), rf = (s.cfg || {}).refund || {};
   let h = `<div class="card"><div class="h2">👛 용돈 지갑 · ${Number(T.slice(5, 7))}월</div>
     <div class="row"><div><b>${w.payday}에 줄 용돈</b><div class="note">기본 30,000원 = 저축 15,000 + 쓰는 돈 15,000 · 빠진 날은 쓰는 돈에서 −500원</div></div><b style="font:400 24px Jua,sans-serif">${w.total.toLocaleString()}원</b></div>
-    <div class="note">저축 15,000원 · 쓰는 돈 ${w.spend.toLocaleString()}원 · 🌈 사정 있는 날은 빼지 않아요 · 지오 화면에는 돌려준 날만 초록색 +로 보여요.</div></div>`;
+    <div class="note">저축 15,000원 · 쓰는 돈 ${w.spend.toLocaleString()}원 · 🌈 사정 있는 날은 빼지 않아요 · 단꿈과학(일요일)은 안 해도 −500이 없어요 · 지오 화면에는 돌려준 날만 초록색 +로 보여요.</div></div>`;
   h += `<div class="card"><div class="h2">빠진 날 (${w.rows.length})</div>${w.rows.length ? w.rows.map(r => { const left = tasksFor(s, r.k, compute(s, r.k)).filter(t => !t.checked).length;
     return `<div class="row"><div><b>${fmtMD(r.k)} (${WD[dow(r.k)]}) ${r.back ? `<span style="color:#3B6D11">+${r.back} 돌려줌</span>` : '<span style="color:#C0392B">−500</span>'}</b><div class="note">${left}칸 남음</div></div>
       <div class="bs">${[100, 200, 300, 500].map(v => `<button class="b ${r.back === v ? 'ink' : ''}" data-rf="${r.k}|${v}">${v === 500 ? '전액' : '+' + v}</button>`).join('')}${r.back ? `<button class="b" data-rf="${r.k}|0">취소</button>` : ''}</div></div>`; }).join('') : '<div class="note">이번 달엔 아직 빠진 날이 없어요 👏</div>'}
