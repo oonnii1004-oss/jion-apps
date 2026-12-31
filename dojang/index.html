@@ -214,8 +214,8 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2612312240"></script>
-<script src="guide.js?v=2612261900"></script>
+<script src="core.js?v=2612312345"></script>
+<script src="guide.js?v=2612312345"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -325,7 +325,7 @@ function pToday(s, comp, rw, T) {
     if (gsOn(T, id) && !on && !b._ok && !gsDone(T, id)) { gsOpen(T, id); return; }
     if (['rd', 'rd3'].includes(id) && !on && !b._ok) { starAsk(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
-    if ((id === 'dj3' || id === 'dj4') && !on && !b._ok && !needStart(T, id)) { djCheck(T, id, () => { b._ok = true; b.click(); }); return; }
+    if ((id === 'dj3' || id === 'dj4') && !gsOn(T, id) && !on && !b._ok && !needStart(T, id)) { djCheck(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'sch' && !on && !b._ok) { schAsk(T, () => { b._ok = true; b.click(); }); return; }
     if (on && id === 'sch') { Sync.set(`days/${T}/sn`, null); Sync.set(`days/${T}/sm`, null); }
     if (id === 'note' && !on && !b._ok) { noteAsk(T, () => { b._ok = true; b.click(); }); return; }
@@ -504,7 +504,7 @@ function startTile(T, id) {
   if (schGate(T, id)) { toast('먼저 🏫 알림장·가정통신문부터! 엄마한테 보여주고 시작하자'); return; }
   const info = dueInfo(T), late = info && info.id === id && Date.now() - info.due > 3 * 60000 ? Math.round((Date.now() - info.due) / 60000) : 0;
   const go = est => { Sync.set(`days/${T}/t/${id}`, Object.assign({ s: Date.now() }, est ? { est } : {}, late ? { late } : {})); toast(est ? `${est}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱` : '시작! 다 하면 칸을 눌러 동그라미 ⏱'); if (gsOn(T, id)) { $('#toast').style.display = 'none'; gsOpen(T, id); } };
-  const go2 = est => { go(est); if (id === 'dj3' || id === 'dj4') setTimeout(() => djCard(T, id), 300); };
+  const go2 = est => { go(est); if ((id === 'dj3' || id === 'dj4') && !gsOn(T, id)) setTimeout(() => djCard(T, id), 300); };   /* 1/6부터는 guide.js 단계별 화면이 같은 안내를 함 */
   if (EST_IDS.includes(id)) estAsk(id, go2); else go2(0);
 }
 /* 📖 독해력자신감 순서 안내 (2026-12-30): 시작할 때 한 번 → 공부 중엔 종이 책갈피 → 끝날 때 확인 2개
