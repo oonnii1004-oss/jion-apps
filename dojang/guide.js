@@ -44,7 +44,7 @@ const GTASK={
   {h:'문단마다 ○ · 밑줄 · 한 줄',p:'한 문단을 읽으면 ① 자주 나오는 낱말(키워드)에 ○ ② 그 문단에서 제일 하고 싶은 말(중심문장)에 밑줄 ③ 문단 옆에 내 말로 한 줄. 다음 문단도 똑같이!',r:'순서는 📑 책갈피에 있어. 태블릿은 엎어 두고 문제집만!',q:[['중심문장이 안 보여','딱 맞는 문장이 없으면 내 말로 만들어 써도 돼.'],['시야','시는 연마다(연 = 한 줄 띄어진 덩어리). 반복되는 말 ○, 말하는 이의 마음 밑줄, 연마다 한 줄.'],['이야기야','이야기는 장면마다. 인물 ○, 중요한 사건 밑줄, 장면마다 한 줄.']],k:'go',m:15,sh:'문단마다 ○·밑줄·한 줄'},
   {h:'글 전체 중심문장 쓰기',p:'글쓴이가 이 글에서 가장 하고 싶은 말을 문제집 아래 빈칸에 한 문장으로 써 봐. 쓰고 나서 그 쪽을 사진으로!',r:'시는 "분위기와 하고 싶은 말", 이야기는 "전하는 말"을 한 문장으로.',q:[['뭘 써야 할지 모르겠어','문단마다 쓴 한 줄을 이어서 읽어 봐. 그걸 한 문장으로 줄이면 돼.']],k:'photo',id:'dp',m:5,sh:'글 전체 중심문장'},
   {h:'문제 풀기',p:'이제 문제를 풀어. 헷갈리면 밑줄 친 중심문장부터 다시 봐.',k:'go',m:7,sh:'문제 풀기'},
-  {h:'채점하기',p:'틀린 문제는 지문에서 답이 있는 곳을 찾아 밑줄 긋기.',k:'num',id:'dn',ph:'틀린 문제 수',u:'개 틀렸어',m:5,sh:'채점하고 밑줄'}]},
+  {h:'채점하기',p:'틀린 문제는 지문에서 답이 있는 곳을 찾아 밑줄 긋고, 다시 풀어서 고치기.',k:'num',id:'dn',ph:'틀린 문제 수',u:'개 틀렸어',m:5,sh:'채점하고 밑줄'}]},
  w1:{tab:'글쓰기 월',wr:1,name:'끄적끄적 글쓰기',min:30,st:[gm(SC,3),gm(WH,3),gm(FE,3),gm(ME,3),gm(DO,3),gm(WR(6),12),gm(FX,3)]},
  w2:{tab:'글쓰기 수',wr:1,name:'끄적끄적 글쓰기',min:20,st:[gm(SC,2),gm(WH,2),gm(FE,2),gm(ME,2),gm(WR(5),9),gm(FX,3)]},
  w3:{tab:'글쓰기 금',wr:1,name:'끄적끄적 글쓰기',min:20,st:[
@@ -159,12 +159,6 @@ function bindGuide(T) {
 }
 
 /* 연산·도형: 책을 덮기 전에 ☆ 문제만 바로 한 번 더 (그날 그 자리에서) */
-const STAR_IDS = FM_IDS[2].concat(FM_IDS[3]);
-function starAsk(T, id, yes) {
-  if (T < GS_START || !STAR_IDS.includes(id)) { yes(); return; }
-  const o = gOv(`<h2 style="text-align:center">☆ 문제, 바로 한 번 더 풀었어?</h2><p style="text-align:center">채점하고 틀린 문제에 ☆ 하고, 책을 덮기 전에 그 문제만 한 번 더!</p><button class="btn" data-y="1" style="width:100%">응, 한 번 더 풀었어</button><button class="btn gw" data-y="1" style="width:100%;margin-top:10px">다 맞아서 ☆가 없어</button><button class="btn gw" data-y="0" style="width:100%;margin-top:10px">앗, 아직이야</button>`);
-  o.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { o.remove(); if (b.dataset.y === '1') yes(); else toast('☆ 문제만 풀고 다시 눌러 줘. 금방이야!'); });
-}
 
 /* ---------- 단계별 화면 (독해 · 끄적끄적 글쓰기) ----------
    days[날짜].gs[칸] = { i: 지금 단계, v: 적은 것, g: 순서표 체크, done } · 사진은 <코드>_ph/날짜/(dj|djb|wr) */
@@ -245,7 +239,7 @@ function gsOpen(T, id) {
   const hid = () => { if (document.hidden && o.isConnected) save(); }; document.addEventListener('visibilitychange', hid);
   const close = () => { if (id === 'en') enHush(); document.removeEventListener('visibilitychange', hid); o.remove(); render(); };
   const fin = () => { if (id === 'en') enHush(); save({ done: Date.now(), i: 0 }); document.removeEventListener('visibilitychange', hid);
-    const b = document.querySelector(`.tile[data-t="${id}"]`); if (b && !b.classList.contains('on')) { b._ok = true; b.click(); }
+    const b = document.querySelector(`.tile[data-t="${id}"]`); if (b && !b.classList.contains('on')) { b._ok = b._gr = true; b.click(); }
     o.firstChild.innerHTML = `<div class="gend"><div class="gring">끝!</div><h2>동그라미 쾅!</h2><p>${esc(nm)}, 빠진 단계 없이 다 했어.</p>${id === 'wr' ? `<div class="grule">${GV.noph ? '오늘은 엄마한테 바로 보여주자. 공책을 들고 가면 돼!' : wrFix(T) ? '고친 글이 잘 올라갔어. 이번 주 글쓰기 끝!' : '글이 잘 올라갔어! 엄마가 보면 답이 와. 기다리지 말고 다음 공부를 하러 가자.'}</div>` : id === 'en' ? `<div class="grule">${enEnd()}</div>` : ''}<button class="btn gnx">좋아!</button></div>`;
     o.scrollTop = 0; o.querySelector('.gnx').onclick = () => { o.remove(); render(); }; };
   const draw = keep => { const st = gsSteps(T, id), n = st.length, y = o.scrollTop; let h = `<div class="gtop"><span>${esc(nm)}${id === 'en' ? ` · ${esc(enTitle(T))}` : ''}${id === 'wr' && !wrFix(T) ? ` · ${esc(wrT(T)[0])}` : ''}</span><button class="gx" aria-label="잠깐 닫기">잠깐 닫기</button></div>`;
@@ -262,8 +256,8 @@ function gsOpen(T, id) {
     if (id === 'en') enBind(o, s, () => { save(); draw(true); });
     q('.gx,[data-cl]', () => { save(); close(); toast('여기까지 적어 뒀어. 칸에서 이어서 할 수 있어'); });
     q('[data-pv]', () => { if (i) { if (id === 'en') enHush(); i--; save(); draw(); } });
-    q('[data-nx]', () => { if (!gsOk(T, id, s)) { msg(G_NEED[s.k]); return; } if (i === st.length - 1) { fin(); return; } if (id === 'en') enHush(); i++; save(); draw(); });
-    q('[data-nx2]', b => { if (b.classList.contains('on')) fin(); else msg(st.some(x => x.k === 'photo') && !gsNp(T, id) && !GV.noph ? '공책 사진을 올려 줘!' : '아직 체크 안 한 순서가 있어!'); });
+    q('[data-nx]', () => { if (!gsOk(T, id, s)) { msg(G_NEED[s.k]); return; } if (i === st.length - 1) { if (GR_IDS.includes(id) && !((((Sync.state.days[T] || {}).gr) || {})[id])) { save(); gradeAsk(T, id, fin, Number(GV.dn) || 0); } else fin(); return; } if (id === 'en') enHush(); i++; save(); draw(); });
+    q('[data-nx2]', b => { if (b.classList.contains('on')) { if (GR_IDS.includes(id) && !((((Sync.state.days[T] || {}).gr) || {})[id])) gradeAsk(T, id, fin); else fin(); } else msg(st.some(x => x.k === 'photo') && !gsNp(T, id) && !GV.noph ? '공책 사진을 올려 줘!' : '아직 체크 안 한 순서가 있어!'); });
     q('[data-peek]', () => { peek = true; draw(); }); q('[data-one]', () => { lv = 1; i = 0; draw(); });
     q('[data-g]', b => { const j = Number(b.dataset.g); g = st.map((_, x) => x === j ? (g[x] ? 0 : 1) : g[x] ? 1 : 0); save(); draw(true); });
     q('[data-c]', b => { const a = GV[s.id] = GV[s.id] || []; a[0] = b.dataset.c; draw(true); });

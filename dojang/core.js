@@ -613,6 +613,9 @@ function marksOf(s, id, ch) {
   Object.keys(a).concat(Object.keys(b)).forEach(q => { const v = markOf(s, id, ch, q); if (v) out[q] = v; });
   return out;
 }
+/* 문제집 채점·오답 (2027-01-02 엄마): days[날짜].gr[칸] = { w: 틀린 문제 있었는지 0|1, fix: 'done' 고침 | 'mom' 엄마 확인 받고 남겨 둠, at } · 남겨 둔 오답을 나중에 고치면 fix:'later' */
+const GR_IDS = ['w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3', 'dj4', 'wj4', 'hs1', 'wj5', 'hj4b'];
+const grHeld = (s, T, id) => Object.keys(s.days || {}).filter(k => k < T && ((((s.days[k] || {}).gr || {})[id]) || {}).fix === 'mom').sort();   /* 아직 안 고친 날들 */
 /* 미니논술 2단계(51~100번): 빙고판에서 골라 쓴 주제 번호 — days[날짜].mnn (2027-01-02 엄마) */
 const MN2_FROM = 51, MN2_TO = 100;
 const mn2Used = (s, skip) => Object.entries(s.days || {}).filter(([k, d]) => k !== skip && d && d.mnn && (d.c || {}).mn2 != null).map(([, d]) => Number(d.mnn)).sort((a, b) => a - b);

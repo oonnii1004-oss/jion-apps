@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2701021945"></script>
+<script src="core.js?v=2701022010"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -132,7 +132,7 @@ function pDays(s, comp, T) {
     const d = s.days[k] || {}, tasks = tasksFor(s, k, comp), n = tasks.filter(t => t.checked).length, g = !!d.done, ex = !!d.ex;
     h += `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${k === T ? '<span class="tag">오늘</span>' : ''} ${g ? `<span class="tag g">🌟 황금 ${hm(d.done)}</span>` : ''}${ex ? `<span class="tag e">${d.sk ? '🤒 아픈 날' : '🌈 사정'}</span>` : sickWait(s, k) ? '<span class="tag r">🤒 확인 전</span>' : ''}${d.up ? `<span class="tag">☀️ 기상 ${pad(new Date(d.up).getHours())}:${pad(new Date(d.up).getMinutes())}</span>` : isVac(k) ? '<span class="tag">기상 기록 없음</span>' : ''}
       <div class="note">체크 ${n}/${tasks.length}${Object.entries(d.t || {}).filter(([, x]) => x && x.s && x.e).map(([id, x]) => ` · ${esc((tasks.find(t => t.id === id) || {}).name || id)} ${Math.round((x.e - x.s - (x.pm || 0)) / 60000)}분`).join('')}${d.cx ? ` · 엄마 취소 기록 ${hm(d.cx)}` : ''}</div>
-      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.id === 'sch' ? (d.sn === 1 ? ' · 📄 가정통신문 있음' : d.sn === 0 ? ' · 가정통신문 없음' : '') + (d.sm === 'photo' ? ' · 📷 엄마 외출 중 사진으로' : '') : t.id === 'hw' && d.hwn ? ' · 숙제 없음' : t.what ? ' ' + esc(t.what) : ''}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
+      <div class="tks">${tasks.map(t => `<button class="tk ${t.checked ? 'on' : ''}" data-tk="${k}|${t.id}|${t.amt}">${t.checked ? '✓' : (d.pz || {})[t.id] ? ((d.pz[t.id].st === 'stop' ? '▶' : '⏸')) : (d.part || {})[t.id] ? '△' : '○'} ${esc(t.name)}${!t.checked && (d.pz || {})[t.id] ? ` (${esc(d.pz[t.id].at)})` : !t.checked && (d.part || {})[t.id] ? ' (일부만)' : ''}${t.id === 'sch' ? (d.sn === 1 ? ' · 📄 가정통신문 있음' : d.sn === 0 ? ' · 가정통신문 없음' : '') + (d.sm === 'photo' ? ' · 📷 엄마 외출 중 사진으로' : '') : t.id === 'hw' && d.hwn ? ' · 숙제 없음' : t.what ? ' ' + esc(t.what) : ''}${(x => !x || !t.checked ? '' : !x.w ? ' · 💯 다 맞음' : x.fix === 'mom' ? ' · 📌 오답 남음(엄마 확인)' : x.fix === 'later' ? ' · ✏️ 남겨 둔 오답 나중에 고침' : ' · ✏️ 오답 고침')((d.gr || {})[t.id])}${t.parts ? ' · ' + t.parts.map(p => p.mark + (((d.nr || {})[p.key] || t.checked) ? '✓' : '—')).join(' ') : ''}</button>`).join('')}</div>${Object.keys(d.np || {}).length ? `<button class="b" data-ph="${k}" style="margin-top:8px">📷 사진 보기 (${Object.values(d.np).reduce((a, b) => a + Number(b), 0)}장)</button>` : ''}</div>
       <div class="bs" style="flex-direction:column;align-self:start">${g ? `<button class="b red" data-cx="${k}">취소</button>` : ''}<button class="b rain ${ex && d.sk ? 'on' : ''}" data-sk="${k}">${ex && d.sk ? '🤒 해제' : '🤒 아픈 날'}</button><button class="b rain ${ex && !d.sk ? 'on' : ''}" data-ex="${k}">${ex && !d.sk ? '🌈 해제' : '🌈 다른 사정'}</button><button class="b" data-man="${k}">⏱ 시간 넣기</button></div></div>`;
   }
   $('#page').innerHTML = h + '</div>';
@@ -150,6 +150,7 @@ function pDays(s, comp, T) {
     const [k, id, amt] = b.dataset.tk.split('|'), on = b.classList.contains('on');
     Sync.set(`days/${k}/c/${id}`, on ? null : Number(amt));
     if (on && id === 'note') Sync.set(`days/${k}/nr`, null);
+    if (on && GR_IDS.includes(id)) Sync.set(`days/${k}/gr/${id}`, null);
     if (on && id === 'mn2') Sync.set(`days/${k}/mnn`, null);
     if (on && id === 'sch') { Sync.set(`days/${k}/sn`, null); Sync.set(`days/${k}/sm`, null); }
     if (on && id === 'hw') Sync.set(`days/${k}/hwn`, null);
