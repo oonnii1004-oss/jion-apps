@@ -263,9 +263,14 @@ function migrate(S) {
   S.set('cfg/mig41', Date.now());
 }
 /* ---------- 👛 용돈 지갑 ----------
-   한 달 30,000원(저축 15,000 + 쓰는 돈 15,000) · 할 일 있는 날 동그라미가 다 안 차면 −500원(쓰는 돈에서)
+   한 달 30,000원(저축 15,000 + 쓰는 돈 15,000), 2027-03-01부터 40,000원 · 할 일 있는 날 동그라미가 다 안 차면 −500원(쓰는 돈에서)
    🌈 사정 있는 날은 빼지 않음 · 엄마가 리모컨에서 재량껏 돌려줌(cfg.refund[날짜]) · 매달 1일 다시 꽉 참 */
-const WALLET = { start: '2026-12-15', base: 30000, save: 15000, fine: 500 };
+const WALLET = { start: '2026-12-15', fine: 500 };
+/* 용돈 금액: '받는 달' 기준으로 그 달부터 쭉 (3월 1일부터 4만 원 — 2027-01-02 엄마) · 엄마가 리모컨에서 바꾸면 cfg.allow[받는 달] = { base, save }가 우선 */
+const ALLOW0 = { '2027-01': { base: 30000, save: 15000 }, '2027-03': { base: 40000, save: 15000 } };
+const allowAll = s => Object.assign({}, ALLOW0, (s.cfg || {}).allow || {});
+const allowOf = (s, pay) => { const A = allowAll(s), k = Object.keys(A).filter(x => x <= pay).sort().pop() || '2027-01'; return { from: k, base: Number(A[k].base) || 0, save: Number(A[k].save) || 0 }; };
+const monAdd = (m, n) => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const NO_FINE = ['sci'];   /* 이 칸이 비어도 −500 없음 (지오 화면에는 따로 말하지 않음) */
 function walletDay(s, k, comp) {   /* 'kept' | 'fine' | 'ex' | null(할 일 없음·시작 전·아직 오늘) */
   if (k < WALLET.start) return null;
@@ -345,14 +350,14 @@ function dayPlan(s, k, comp) {   /* [{ label, start, rows: [{ t, at } | { rest, 
     b.rows = out; b.end = m; });
   return blocks;
 }
-function wallet(s, T, comp) {
-  const m = T.slice(0, 7), first = m + '-01', rf = (s.cfg || {}).refund || {}, rows = [];
-  for (let k = first < WALLET.start ? WALLET.start : first; k < T; k = addD(k, 1)) {
+/* mon = 공부한 달(기본 이번 달) → 다음 달 1일에 받는 용돈 */
+function wallet(s, T, comp, mon) {
+  const m = mon || T.slice(0, 7), first = m + '-01', rf = (s.cfg || {}).refund || {}, rows = [];
+  for (let k = first < WALLET.start ? WALLET.start : first; k < T && k.slice(0, 7) === m; k = addD(k, 1)) {
     const st = walletDay(s, k, comp); if (st === 'fine') rows.push({ k, back: Number(rf[k]) || 0 });
   }
-  const lost = rows.reduce((a, r) => a + WALLET.fine - Math.min(WALLET.fine, r.back), 0);
-  const nm = new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 1);
-  return { rows, lost, total: WALLET.base - lost, spend: WALLET.base - WALLET.save - lost, payday: `${nm.getMonth() + 1}월 1일` };
+  const pay = monAdd(m, 1), al = allowOf(s, pay), lost = rows.reduce((a, r) => a + WALLET.fine - Math.min(WALLET.fine, r.back), 0);
+  return { rows, lost, pay, base: al.base, save: al.save, total: al.base - lost, spend: al.base - al.save - lost, payday: `${Number(pay.slice(5))}월 1일` };
 }
 const freshState = () => ({ days: {}, rv: {}, rvn: {}, rvq: {}, rvd: {}, wish: {}, cfg: {} });
 function normalize(s) { s = Object.assign(freshState(), s || {}); s.days = s.days || {}; s.rv = s.rv || {}; s.rvn = s.rvn || {}; s.rvq = s.rvq || {}; s.rvd = s.rvd || {}; s.wish = s.wish || {}; s.cfg = s.cfg || {}; s.wrv = s.wrv || {}; return s; }

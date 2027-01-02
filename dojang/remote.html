@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2701022100"></script>
+<script src="core.js?v=2701022200"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -378,14 +378,26 @@ function pWd(s, comp, T) {
 }
 
 /* 6. 👛 용돈 지갑 — 동그라미 다 못 채운 날 −500원(쓰는 돈에서) · 주말에 밀린 걸 하면 재량껏 돌려주기 */
+let wlMon = null, wlEdit = null;   /* 보고 있는 달(공부한 달) · 바꿀 금액을 적는 중인 달 */
 function pWallet(s, comp, T) {
-  const w = wallet(s, T, comp), rf = (s.cfg || {}).refund || {};
-  let h = `<div class="card"><div class="h2">👛 용돈 지갑 · ${Number(T.slice(5, 7))}월</div>
-    <div class="row"><div><b>${w.payday}에 줄 용돈</b><div class="note">기본 30,000원 = 저축 15,000 + 쓰는 돈 15,000 · 빠진 날은 쓰는 돈에서 −500원</div></div><b style="font:400 24px Jua,sans-serif">${w.total.toLocaleString()}원</b></div>
-    <div class="note">저축 15,000원 · 쓰는 돈 ${w.spend.toLocaleString()}원 · 🌈 사정 있는 날은 빼지 않아요 · 단꿈과학(일요일)은 안 해도 −500이 없어요 · 지오 화면에는 돌려준 날만 초록색 +로 보여요.</div></div>`;
-  h += `<div class="card"><div class="h2">빠진 날 (${w.rows.length})</div>${w.rows.length ? w.rows.map(r => { const left = tasksFor(s, r.k, compute(s, r.k)).filter(t => !t.checked).length;
+  const now = T.slice(0, 7), lo = WALLET.start.slice(0, 7); if (!wlMon || wlMon > now || wlMon < lo) wlMon = now;
+  const w = wallet(s, T, comp, wlMon), cur = wlMon === now, won = n => n.toLocaleString() + '원', ym = p => `${p.slice(0, 4)}년 ${Number(p.slice(5))}월`;
+  let h = `<div class="card"><div class="bs" style="justify-content:space-between;align-items:center"><button class="b" data-wm="-1" ${wlMon <= lo ? 'disabled' : ''}>◀ 이전 달</button><b style="font-size:18px">👛 ${ym(w.pay)} 1일</b><button class="b" data-wm="1" ${cur ? 'disabled' : ''}>다음 달 ▶</button></div>
+    <div class="row"><div><b>${w.payday}에 ${cur ? '줄 용돈' : '준 용돈'}</b><div class="note">${Number(wlMon.slice(5))}월${wlMon === lo ? ' 15일부터' : ''} 공부로 정해져요 · 빠진 날 하루 −500원${cur ? ' · 아직 바뀔 수 있어요' : ''}</div></div><b style="font:400 24px Jua,sans-serif">${won(w.total)}</b></div>
+    <div class="note">기본 ${won(w.base)}${w.lost ? ` − 빠진 날 ${won(w.lost)}` : ''} = 저축 ${won(w.save)} + 쓰는 돈 ${won(w.spend)}<br>🌈 사정 있는 날은 빼지 않아요 · 단꿈과학(일요일)은 안 해도 −500이 없어요 · 지오 화면에는 돌려준 날만 초록색 +로 보여요.</div></div>`;
+  { /* 받은 용돈 한눈에 */
+    const L = []; for (let m = now; m >= lo; m = monAdd(m, -1)) L.push(wallet(s, T, comp, m));
+    h += `<div class="card"><div class="h2">달마다 받은 용돈</div>${L.map(x => `<div class="row"><div><b>${ym(x.pay)}</b>${x.pay > now ? ' <span class="tag">예정</span>' : ''}<div class="note">기본 ${won(x.base)}${x.lost ? ` · 빠진 날 −${won(x.lost)}` : ' · 빠진 날 없음'}</div></div><div class="bs" style="align-items:center"><b>${won(x.total)}</b><button class="b ${monAdd(x.pay, -1) === wlMon ? 'ink' : ''}" data-wg="${monAdd(x.pay, -1)}">보기</button></div></div>`).join('')}</div>`; }
+  { /* 용돈 금액 바꾸기 — 다음에 줄 달부터만 */
+    const next = monAdd(now, 1), A = allowAll(s), mine = (s.cfg || {}).allow || {}, ups = Object.keys(A).filter(k => k > next).sort(), e = wlEdit || { m: next, base: allowOf(s, next).base, save: allowOf(s, next).save }, ip = 'width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:17px;background:#fff';
+    h += `<div class="card"><div class="h2">용돈 금액 바꾸기</div><div class="row"><div><b>지금 기준</b><div class="note">${ym(next)}에 받을 용돈</div></div><b>${won(allowOf(s, next).base)}</b></div>${ups.map(k => `<div class="row"><div><b>${ym(k)}부터</b><div class="note">저축 ${won(Number(A[k].save))} + 쓰는 돈 ${won(A[k].base - A[k].save)}</div></div><div class="bs" style="align-items:center"><b>${won(Number(A[k].base))}</b>${mine[k] ? `<button class="b red" data-wx="${k}">${ALLOW0[k] ? '처음 값으로' : '삭제'}</button>` : ''}</div></div>`).join('')}
+      <div class="note" style="margin-top:10px">언제 받는 용돈부터 바꿀까요? 고른 달부터 쭉 적용되고, 이미 준 달은 그대로예요.</div>
+      <select id="wam" style="${ip};margin-top:6px">${Array.from({ length: 15 }, (_, i) => monAdd(next, i)).map(k => `<option value="${k}" ${k === e.m ? 'selected' : ''}>${ym(k)} 1일부터</option>`).join('')}</select>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><label class="note">한 달 용돈 (원)<input id="wab" data-wf="1" type="number" inputmode="numeric" step="1000" value="${e.base}" style="${ip}"></label><label class="note">그중 저축 (원)<input id="was" data-wf="1" type="number" inputmode="numeric" step="1000" value="${e.save}" style="${ip}"></label></div>
+      <div class="err" id="wae"></div><button class="b ink" id="wao" style="width:100%;margin-top:6px">저장</button></div>`; }
+  h += `<div class="card"><div class="h2">${Number(wlMon.slice(5))}월에 빠진 날 (${w.rows.length})</div>${w.rows.length ? w.rows.map(r => { const left = tasksFor(s, r.k, compute(s, r.k)).filter(t => !t.checked).length;
     return `<div class="row"><div><b>${fmtMD(r.k)} (${WD[dow(r.k)]}) ${r.back ? `<span style="color:#3B6D11">+${r.back} 돌려줌</span>` : '<span style="color:#C0392B">−500</span>'}</b><div class="note">${left}칸 남음</div></div>
-      <div class="bs">${[100, 200, 300, 500].map(v => `<button class="b ${r.back === v ? 'ink' : ''}" data-rf="${r.k}|${v}">${v === 500 ? '전액' : '+' + v}</button>`).join('')}${r.back ? `<button class="b" data-rf="${r.k}|0">취소</button>` : ''}</div></div>`; }).join('') : '<div class="note">이번 달엔 아직 빠진 날이 없어요 👏</div>'}
+      <div class="bs">${[100, 200, 300, 500].map(v => `<button class="b ${r.back === v ? 'ink' : ''}" data-rf="${r.k}|${v}">${v === 500 ? '전액' : '+' + v}</button>`).join('')}${r.back ? `<button class="b" data-rf="${r.k}|0">취소</button>` : ''}</div></div>`; }).join('') : `<div class="note">${cur ? '이번 달엔 아직' : '이 달엔'} 빠진 날이 없어요 👏</div>`}
     <div class="note" style="margin-top:6px">밀린 걸 주말에 해냈으면 노력만큼 재량껏 돌려주세요. 꾸준함이 아니라서 전액은 권하지 않아요.</div></div>`;
   { const ex = (s.cfg || {}).pzEx || {}, rows = [];
     for (let k = addD(monOf(T), -7); k < T; k = addD(k, 1)) { if (k < WALLET.start) continue; const ts = tasksFor(s, k, comp); if (ts.length && !ts.every(t => t.checked) && pzDay(s, k, ts)) rows.push(k); }
@@ -395,6 +407,17 @@ function pWallet(s, comp, T) {
         return `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${ex[k] ? ' <span class="tag">빼 줌</span>' : walletDay(s, k, comp) === 'fine' ? ' <span style="color:#C0392B">−500 (3번째)</span>' : ''}<div class="note">${z.map(([id, x]) => `${esc((ITEMS[id] || {}).name || (id === 'oo' || id === 'oo2' ? '온리원' : id))} ${x.st === 'stop' ? '▶' : '⏸(안 이어서 함)'} ${esc(x.at)}`).join(' · ')}</div></div>
         <div class="bs"><button class="b ${ex[k] ? 'ink' : ''}" data-pzx="${k}">${ex[k] ? '되돌리기' : '사정 있어 빼기'}</button></div></div>`; }).join('') : '<div class="note">지난주·이번 주에 ▶ 쓴 날이 없어요.</div>'}</div>`; }
   $('#page').innerHTML = h;
+  $('#page').querySelectorAll('[data-wm]').forEach(b => b.onclick = () => { wlMon = monAdd(wlMon, Number(b.dataset.wm)); render(); });
+  $('#page').querySelectorAll('[data-wg]').forEach(b => b.onclick = () => { wlMon = b.dataset.wg; render(); window.scrollTo(0, 0); });
+  $('#page').querySelectorAll('[data-wx]').forEach(b => b.onclick = () => { Sync.set(`cfg/allow/${b.dataset.wx}`, null); toast('지웠어요'); render(); });
+  const wv = () => ({ m: $('#wam').value, base: $('#wab').value, save: $('#was').value });
+  $('#wam').onchange = () => { const a = allowOf(Sync.state, $('#wam').value); $('#wab').value = a.base; $('#was').value = a.save; wlEdit = wv(); };
+  $('#wab').oninput = $('#was').oninput = () => { wlEdit = wv(); $('#wae').textContent = ''; };
+  $('#wao').onclick = () => { const v = wv(), base = Number(v.base), save = Number(v.save);
+    if (v.base === '' || !Number.isInteger(base) || base < 0 || base > 1000000) { $('#wae').textContent = '한 달 용돈을 숫자로 적어 주세요'; return; }
+    if (v.save === '' || !Number.isInteger(save) || save < 0 || save > base) { $('#wae').textContent = '저축은 0원부터 한 달 용돈 사이로 적어 주세요'; return; }
+    if (document.activeElement) document.activeElement.blur();
+    wlEdit = null; Sync.set(`cfg/allow/${v.m}`, { base, save }); toast(`${ym(v.m)} 1일부터 ${won(base)}으로 바꿨어요`); render(); };
   $('#page').querySelectorAll('[data-pzx]').forEach(b => b.onclick = () => { const k = b.dataset.pzx, on = !!(((Sync.state.cfg || {}).pzEx || {})[k]); Sync.set(`cfg/pzEx/${k}`, on ? null : true); toast(on ? `${fmtMD(k)} 되돌렸어요` : `${fmtMD(k)} ▶ 횟수에서 뺐어요`); });
   $('#page').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.rf.split('|'); Sync.set(`cfg/refund/${k}`, Number(v) || null); toast(Number(v) ? `${fmtMD(k)} +${v}원 돌려줬어요` : `${fmtMD(k)} 돌려주기를 취소했어요`); });
 }
