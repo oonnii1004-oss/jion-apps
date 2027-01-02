@@ -216,8 +216,8 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2701022010"></script>
-<script src="guide.js?v=2701022010"></script>
+<script src="core.js?v=2701022100"></script>
+<script src="guide.js?v=2701022100"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -834,7 +834,7 @@ function gradeAsk(T, id, yes, skip) {
   const o = document.createElement('div'); o.className = 'ov grov'; document.body.appendChild(o);
   const held = grHeld(Sync.state, T, id), nm = SHORT[id] || '문제집';
   const gray = 'background:#fff;color:var(--ink);border:1px solid var(--line)';
-  const end = (w, fix) => { o.remove(); Sync.set(`days/${T}/gr/${id}`, Object.assign({ w, at: Date.now() }, fix ? { fix } : {})); yes(); };
+  const end = (w, fix) => { o.remove(); Sync.set(`days/${T}/gr/${id}`, Object.assign({ w, at: Date.now() }, fix ? { fix } : {})); if (WD_IDS.includes(id) && T >= GS_START && (Sync.state.days[T] || {}).wd == null) wordAsk(T, yes); else yes(); };
   const show = (face, t, sub, bs) => { o.innerHTML = `<div class="card"><div class="gface">${face}</div><p class="gtalk" style="margin:10px 0 6px">${t}</p><p style="font-size:17px;color:var(--soft);margin:0 0 14px">${sub}</p><div style="display:grid;gap:10px">${bs.map((b, i) => `<button class="btn" data-i="${i}" style="${b[2] ? gray : ''}">${b[0]}</button>`).join('')}</div></div>`;
     o.querySelectorAll('[data-i]').forEach(b => b.onclick = () => bs[b.dataset.i][1]()); };
   const back = m => () => { o.remove(); toast(m); };
@@ -844,6 +844,25 @@ function gradeAsk(T, id, yes, skip) {
   const q3 = () => show('✏️', '그럼 지금 고치자!', '답지를 덮고, ☆ 문제만 처음부터 다시 풀어 봐', [['다 고쳤어!', () => end(1, 'done')], ['고치고 올게', back('☆ 문제 고치고 다시 눌러 줘. 금방이야!'), 1], ['지금은 못 고쳐 (엄마한테 물어보기)', q4, 1]]);
   const q4 = () => show('👩', '문제집을 엄마한테 보여 줘', '엄마가 보고 아래 버튼을 눌러 주면 다음으로 넘어가. 남겨 둔 오답은 다음번에 다시 알려 줄게!', [['👩 엄마 확인', () => end(1, 'mom')], ['← 다시 고쳐 볼래', q3, 1]]);
   held.length ? q0() : q1();
+}
+/* 독해 끝: 모르는 낱말 2개 적기 · 토요일엔 이번 주 낱말 다시 보기 (2027-01-02 엄마) */
+function wordAsk(T, yes) {
+  const o = document.createElement('div'); o.className = 'ov wdov'; document.body.appendChild(o);
+  const inp = 'width:100%;box-sizing:border-box;font-size:19px;border:2px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px', gray = 'background:#fff;color:var(--ink);border:1px solid var(--line)';
+  const done = () => { if (dow(T) === 6 && wdWeek(Sync.state, T).length) review(); else { o.remove(); yes(); } };
+  const review = () => { const L = wdWeek(Sync.state, T), seen = {};
+    const draw = () => { const all = L.every((_, i) => seen[i]);
+      o.innerHTML = `<div class="card"><div class="gface">📒</div><p class="gtalk" style="margin:10px 0 6px">이번 주 낱말, 다시 만나자!</p><p style="font-size:16px;color:var(--soft);margin:0 0 12px">뜻을 먼저 말해 보고, 눌러서 맞는지 봐</p><div style="display:grid;gap:8px;max-height:46vh;overflow:auto">${L.map((x, i) => `<button class="btn" data-i="${i}" style="${gray};text-align:left"><b>${esc(x.w)}</b>${seen[i] ? ` · ${esc(x.m)}` : ''}</button>`).join('')}</div><button class="btn" id="wdr" ${all ? '' : 'disabled'} style="width:100%;margin-top:12px;${all ? '' : 'opacity:.5'}">다 봤어!</button></div>`;
+      o.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { seen[b.dataset.i] = 1; draw(); });
+      o.querySelector('#wdr').onclick = () => { o.remove(); yes(); }; }; draw(); };
+  o.innerHTML = `<div class="card"><div class="gface">🔎</div><p class="gtalk" style="margin:10px 0 6px">오늘 글에서 모르는 낱말 2개!</p><p style="font-size:16px;color:var(--soft);margin:0 0 12px">앞뒤 문장을 보고 뜻을 짐작한 다음, 사전에서 찾아 내 말로 짧게 적어 봐</p>
+    ${[1, 2].map(i => `<div style="text-align:left"><input id="wdw${i}" maxlength="20" placeholder="낱말 ${i}" style="${inp}"><input id="wdm${i}" maxlength="60" placeholder="뜻" style="${inp};margin-bottom:14px"></div>`).join('')}
+    <p id="wde" style="color:#B3261E;min-height:22px;margin:0 0 8px"></p><div style="display:grid;gap:10px"><button class="btn" id="wdok">다 적었어!</button><button class="btn" id="wdno" style="${gray}">모르는 낱말이 없었어</button></div></div>`;
+  const v = id => o.querySelector(id).value.trim();
+  o.querySelector('#wdok').onclick = () => { const L = [1, 2].map(i => ({ w: v('#wdw' + i), m: v('#wdm' + i) })).filter(x => x.w || x.m);
+    if (!L.length || L.some(x => !x.w || !x.m)) { o.querySelector('#wde').textContent = '낱말과 뜻을 같이 적어 줘!'; return; }
+    Sync.set(`days/${T}/wd`, L); done(); };
+  o.querySelector('#wdno').onclick = () => { Sync.set(`days/${T}/wd`, 0); done(); };
 }
 /* 미니논술 2단계: 다 쓰면 오늘 고른 주제 번호 남기기 (2027-01-02 엄마) */
 function mnAsk(T, yes) {
