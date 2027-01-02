@@ -58,7 +58,7 @@ const GTASK={
 const NB=n=>`<figure class="nb"><figcaption>${esc(n.t)}</figcaption><div class="pg">${n.l.map(x=>{const c=x[0]==='+'?'bl':x[0]==='-'?'e':'',t=esc(c?x.slice(1):x).replace(/_(.+?)_/g,'<u>$1</u>');return `<div class="${c}">${t}</div>`}).join('')}</div></figure>`;
 
 /* ---------- 네 걸음 ---------- */
-const FM_IDS = [['dg42', 'dg51'], ['note'], ['w41', 'w42', 'c4', 'w43', 'w44'], ['rd', 'rd3'], ['dj3', 'dj4', 'wj5', 'dj3b'], ['wr'], ['mn'], ['en'], ['hk'], ['gc'], ['chA', 'chB', 'ch2', 'ch3'], ['hj4b'], ['urk', 'urw'], ['ds2', 'bk'], ['tc'], ['oo', 'oo2'], ['ani', 'anr', 'hjd'], ['sci']];
+const FM_IDS = [['dg42', 'dg51'], ['note'], ['w41', 'w42', 'c4', 'w43', 'w44'], ['rd', 'rd3'], ['dj3', 'dj4', 'wj4', 'hs1', 'wj5', 'dj3b'], ['wr'], ['mn'], ['en'], ['hk'], ['gc'], ['chA', 'chB', 'ch2', 'ch3'], ['hj4b'], ['urk', 'urw'], ['ds2', 'bk'], ['tc'], ['oo', 'oo2'], ['ani', 'anr', 'hjd'], ['sci']];
 const FM_FROM = { 9: GC_START, 10: CHUBI_START, 11: GC_START, 17: SCI_START };   /* 2월에 새로 여는 과목은 그날부터 2주 동안 다시 자세히 */
 const f4Of = id => FM_IDS.findIndex(a => a.includes(id));
 const gLv = (T, k) => { const n = diffD(FM_FROM[k] || GS_START, T); return n < 14 ? 1 : n < 35 ? 2 : 3; };
@@ -167,13 +167,16 @@ function starAsk(T, id, yes) {
 
 /* ---------- 단계별 화면 (독해 · 끄적끄적 글쓰기) ----------
    days[날짜].gs[칸] = { i: 지금 단계, v: 적은 것, g: 순서표 체크, done } · 사진은 <코드>_ph/날짜/(dj|djb|wr) */
-const gsOn = (T, id) => T >= GS_START && (['dj3', 'dj4', 'wj5', 'dj3b', 'wr'].includes(id) || (id === 'en' && enOn(T)));
+const gsOn = (T, id) => T >= GS_START && (['dj3', 'dj4', 'wj4', 'hs1', 'wj5', 'dj3b', 'wr'].includes(id) || (id === 'en' && enOn(T)));
 const gsOf = (T, id) => (((Sync.state.days[T] || {}).gs) || {})[id] || null;
 const gsDone = (T, id) => !!(gsOf(T, id) || {}).done;
 const gsPk = id => id === 'wr' || id === 'en' ? id : id === 'dj3b' ? 'djb' : 'dj';
 const gsNp = (T, id) => Number((((Sync.state.days[T] || {}).np) || {})[gsPk(id)]) || 0;
 const wrT = k => WR_TITLE[k] || ['독후감 첫단추', ''];
-const gsTask = (T, id) => id === 'en' ? { name: '영어 원서', st: enSteps(T) } : GTASK[id !== 'wr' ? 'dj' : wrFix(T) ? 'w3' : dow(T) === 1 ? 'w1' : 'w2'];
+/* 4B 마지막 '실력 확인'은 글 표시 없이 문제만 */
+const GT_TEST = { name: '실력 확인', st: [{ h: '혼자 힘으로 풀기', p: '그동안 배운 걸 떠올리면서 끝까지 혼자 풀어 봐.', k: 'go', m: 20, sh: '문제 풀기' }, GTASK.dj.st[3]] };
+const isWjTest = (T, id) => id === 'wj4' && (((compute(Sync.state, T).plan[T] || { line: {} }).line.dj) || {}).from > 20;
+const gsTask = (T, id) => isWjTest(T, id) ? GT_TEST : id === 'en' ? { name: '영어 원서', st: enSteps(T) } : GTASK[id !== 'wr' ? 'dj' : wrFix(T) ? 'w3' : dow(T) === 1 ? 'w1' : 'w2'];
 /* 금요일에 고를 글: 이번 주에 실제로 쓴 글, 없으면 가장 최근 글 */
 function gsWk(T) {
   const out = [], s = Sync.state, did = k => (((s.days[k] || {}).c) || {}).wr != null && !wrFix(k);
