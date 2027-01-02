@@ -216,8 +216,8 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2701021500"></script>
-<script src="guide.js?v=2701021500"></script>
+<script src="core.js?v=2701021600"></script>
+<script src="guide.js?v=2701021600"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -550,6 +550,7 @@ function alarmLoop() {
   almTick = setInterval(() => {
     const T = today(), info = dueInfo(T);
     if (!info || Date.now() < info.due) { if (almEl) { almEl.remove(); almEl = null; almId = null; } return; }
+    const vo = document.querySelector('.vacov[data-first]'); if (vo && Date.now() - Number(vo.dataset.at) > 120000) { vo.remove(); genieShown = false; }   /* 방학 안내창이 2분 넘게 그대로면 알람이 먼저 · 안내는 나중에 다시 뜸 */
     if (document.querySelector('.ov:not(.almov)')) return;   /* 다른 창(예상 시간 고르기 등)이 떠 있으면 잠깐 기다림 */
     if (!almEl || almId !== info.id) {
       if (almEl) almEl.remove(); almId = info.id; almT0 = Date.now(); almNext = 0;
@@ -626,7 +627,7 @@ function pickAt(T, t, save) {
   const o = document.createElement('div'); o.className = 'ov';
   const stepper = (k, lab, unit, big) => `<div class="stp"><span>${lab}</span><button data-k="${k}" data-d="-${big}">−${big}</button><button data-k="${k}" data-d="-1">−1</button><b id="v-${k}">—</b><span>${unit}</span><button data-k="${k}" data-d="1">+1</button><button data-k="${k}" data-d="${big}">+${big}</button></div>`;
   const ooS = ooSub(T) && (id === 'oo' || id === 'oo2') ? (ooSub(T)[id === 'oo' ? 0 : 1] || '') : '';   /* 방학 온리원: 한 칸에 한 과목 */
-  const body = ooS ? `<p style="margin:0 0 10px;font-size:17px">${esc(ooS)}, 여기까지 했어!</p><div class="chips">${['강의 중간까지', '강의 끝까지', '문제 중간까지'].map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>` : id === 'oo' || id === 'oo2' ? `<p style="margin:0 0 10px;font-size:17px">끝낸 과목을 눌러 줘</p><div class="chips">${['국어', '수학', '사회', '과학', '영어', '마스터'].filter(x => !(x === '수학' && /수학 빼고/.test(t.sub || ''))).map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>`
+  const body = ooS ? `<p style="margin:0 0 10px;font-size:17px">${esc(ooS)}, 여기까지 했어!</p><div class="chips">${['강의 중간까지', '강의 끝까지', '문제 중간까지'].map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>` : id === 'oo' || id === 'oo2' ? `<p style="margin:0 0 10px;font-size:17px">끝낸 과목을 눌러 줘</p><div class="chips">${['국어', '수학', '사회', '과학', '영어', '마스터'].filter(x => !(x === '수학' && today() >= OO_FROM && today() < OO_MAIN)).map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>`
     : lec ? stepper('m', `${esc(t.what || '')} 강의`, '분까지', 5) : calc ? stepper('p', '', '쪽', 10) + stepper('n', '', '번까지', 5) : stepper('p', '', '쪽까지', 10);
   o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 12px">어디까지 했어?</p>${body}<p id="pkerr" style="color:#C0392B;font-size:15px;min-height:20px;margin:8px 0 0"></p><button class="btn" id="pks">적어 두기</button> <button class="btn" id="pkx" style="background:none;color:var(--soft)">취소</button></div>`;
   document.body.appendChild(o);
@@ -885,7 +886,7 @@ function pWeek(s, comp, rw, T) {
   const big = compute(s, days[6] > T ? days[6] : T, { assumeAfter: addD(T, -1) });
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj4: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', jt: 'math', rd3: 'rd', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
-  const RNAME = { rd: '빨강도형', chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
+  const RNAME = { rd: '빨강도형', chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈' };
   const order = ['sch', 'bag', 'anr', 'note', 'math', 'sci', 'hw', 'calc', 'rd', 'en', 'hk', 'gc', 'chubi', 'dj', 'mn', 'wr', 'el', 'bk', 'oo', 'oo2', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
@@ -1134,6 +1135,7 @@ function stationPop(s, g, n) {
 
 function genieCheck(s) {
   if (genieShown) return;
+  if (vacDue(s, today())) { genieShown = true; vacIntro(() => { genieShown = false; render(); }); return; }   /* 🎉 방학식 날 하교 후 한 번: 방학 안내 */
   /* 완결 보너스: 완결 증서가 기준을 넘을 때마다 한 번, 깜짝 소원권 투척 */
   const rw0 = rewards(s, compute(s, today())), seenB = Number((s.cfg || {}).bonusSeen) || 0;
   if (rw0.bonus > seenB) {

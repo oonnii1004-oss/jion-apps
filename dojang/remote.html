@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2701021500"></script>
+<script src="core.js?v=2701021600"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -184,7 +184,7 @@ let wrDraft = {}, wrPic = {};
 function pWrite(s, comp, T) {
   const L = wrList(s, T);
   let h = `<div class="card"><div class="h2">글 확인</div><div class="note">공책 사진을 보고 제일 좋은 문장(♥)과 금요일 파란 펜 미션을 하나만 적어 주세요. '확인했어요'를 누르면 지오 화면에 열려요. 미션을 안 적어도 금요일엔 지오가 스스로 고칠 곳을 찾게 안내해요.</div></div>`;
-  if (!L.length) h += `<div class="card"><div class="note">아직 올라온 글이 없어요. 1월 8일 편지부터 여기에 모여요.</div></div>`;
+  if (!L.length) h += `<div class="card"><div class="note">아직 올라온 글이 없어요. 1월 8일 글부터 여기에 모여요.</div></div>`;
   L.forEach(k => { const r = Object.assign({}, (s.wrv || {})[k], wrDraft[k]), d = s.days[k] || {}, g = ((d.gs || {}).wr || {}).v || {}, w = WR_TITLE[k] || ['독후감 첫단추', ''], st = r.st, n = Number((d.np || {}).wr) || 0;
     h += `<div class="card" ${wrWait(s, k) ? 'style="border-color:#E0A03F"' : ''}><b>${fmtMD(k)} (${WD[dow(k)]}) ${esc(w[0])}${w[1] ? ' · ' + esc(w[1]) : ''}</b>${st === 'ok' ? '<span class="tag g">확인함</span>' : st === 'blur' ? '<span class="tag r">다시 찍는 중</span>' : st === 're' ? '<span class="tag">다시 찍었어요</span>' : st === 'draft' ? '<span class="tag">검수됨</span>' : '<span class="tag r">확인 전</span>'}${r.seen ? '<span class="tag">지오가 봄</span>' : ''}
       ${g.scene ? `<div class="note">장면: ${esc(g.scene)}</div>` : ''}${n ? `<div data-pics="${k}">${wrPic[k] || `<button class="b" data-pic="${k}" style="margin-top:8px">📷 공책 사진 보기 (${n}장)</button>`}</div>` : '<div class="note">사진 없이 끝냈어요. 공책을 직접 봐 주세요.</div>'}
@@ -341,7 +341,7 @@ function wdRepWeek(mode, T, late) {   /* 보여 줄 대표 주: 다음 주 월�
   if (mode === 'vac') return allIn('vac') && w >= '2027-01-18' ? w : '2027-01-18';
   return allIn('sem') ? w : '2027-03-08';
 }
-const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)', geo: '빨강도형', dj: '독해력자신감', mini: '미니논술', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서', dsn: '단꿈논술', urr: '으랏차차 (한국사·세계사)' };
+const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈)', geo: '빨강도형', dj: '독해력자신감', mini: '미니논술', hk: '한능검 강의', hanja: '한자 어휘 4B', chubi: '추비독 강의', dsr: '단꿈독서', dsn: '단꿈논술', urr: '으랏차차 (한국사·세계사)' };
 function wdRows(s) {
   const comp = compute(s, today()), rows = [];
   LINES.forEach(l => { if (l.id === 'sci') return;   /* 단꿈과학은 특강 없는 일요일에 저절로 맞춰짐 */ if (l.items.every(id => comp.done[id])) return; rows.push({ key: l.id, name: WD_NAME[l.id] || l.name, modes: l.only ? [l.only] : ['sem', 'vac'], line: l }); });

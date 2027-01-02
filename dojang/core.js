@@ -46,8 +46,9 @@ const elWr = k => k >= '2027-02-15' && k <= '2027-02-26' && [1, 3, 5].includes(d
 const elDay = k => elWr(k) || (k >= '2027-02-27' && k <= VAC_END);
 /* 끄적끄적 글쓰기: 월·수에 쓸 글 (금요일은 고쳐 쓰기) */
 const wrFix = k => dow(k) === 5 && !WR_TITLE[k];   /* 고쳐 쓰는 금요일 (첫 주 1/8은 새로 쓰는 날) */
-const WR_TITLE = { '2027-01-08': ['편지', '사라에게 다시 쓰기'], '2027-01-11': ['독후감 첫단추', '엄마 찾아 삼만 리'], '2027-01-13': ['독후감 첫단추', '강아지똥'], '2027-01-18': ['독후감 첫단추', '강아지똥 · 다른 장면'], '2027-01-20': ['독후감 첫단추', '가방 들어주는 아이'], '2027-01-25': ['독후감 첫단추', '플랜더스의 개'], '2027-01-27': ['독후감 첫단추', '가방 들어주는 아이 · 다른 장면'], '2027-02-01': ['독후감 첫단추', '가방 들어주는 아이 · 또 다른 장면'], '2027-02-03': ['독후감 첫단추', '나쁜 어린이 표'], '2027-02-08': ['독후감 첫단추', '사람은 무엇으로 사는가'], '2027-02-10': ['독후감 첫단추', '나쁜 어린이 표 · 다른 장면'], '2027-03-01': ['독후감 첫단추', '나쁜 어린이 표 · 또 다른 장면'] };
-const BK_OF = k => k <= '2027-01-12' ? '강아지똥' : k <= '2027-01-26' ? '가방 들어주는 아이' : k <= '2027-02-09' ? '나쁜 어린이 표' : '지오가 고른 책';
+/* 직접 읽은 책으로만 씀 — 단꿈독서는 강의라 글감에서 뺌, 한 책으로 세 번까지 (2027-01-02 엄마 확정) */
+const WR_TITLE = { '2027-01-08': ['독후감 첫단추', '허클베리 핀의 모험'], '2027-01-11': ['독후감 첫단추', '허클베리 핀의 모험 · 다른 장면'], '2027-01-13': ['독후감 첫단추', '마당을 나온 암탉'], '2027-01-18': ['독후감 첫단추', '마당을 나온 암탉 · 다른 장면'], '2027-01-20': ['독후감 첫단추', '마당을 나온 암탉 · 또 다른 장면'], '2027-01-25': ['독후감 첫단추', '푸른 사자 와니니'], '2027-01-27': ['독후감 첫단추', '푸른 사자 와니니 · 다른 장면'], '2027-02-01': ['독후감 첫단추', '푸른 사자 와니니 · 또 다른 장면'], '2027-02-03': ['독후감 첫단추', '지오가 고른 명작'], '2027-02-08': ['독후감 첫단추', '지오가 고른 명작 · 다른 장면'], '2027-02-10': ['독후감 첫단추', '지오가 고른 명작 · 또 다른 장면'], '2027-03-01': ['독후감 첫단추', '새로 고른 명작'] };
+const BK_OF = k => k <= '2027-01-19' ? '마당을 나온 암탉' : k <= '2027-01-30' ? '푸른 사자 와니니' : k <= '2027-02-09' ? '지오가 고른 명작' : '새로 고른 명작';
 /* 영어 원서: 팀샬롯 Junior A-01~A-17, 한 권에 이야기 다섯 편 */
 const EN_TITLE = [["Butterfly, Lulu", "Wash my Hands", "Too many ants", "A sleepy dog", "Pizza's coming"], ["A kind Tiger", "3 Cicadas", "A Shy Rabbit", "Above The Sky", "1,2,3...50 Birds"], ["Like Superman", "Long Neck Giraffe", "Snail, Slow", "Hungry Earthworm", "My birthday"], ["Alligator, Huge", "Snowman, Snowy", "Unicorn, Smile", "Go to the Library", "Under the Sea"], ["Live on Chimney", "Tadpole, Luis", "Toothache", "Wanna be Red", "My Puppy"], ["I can count 11", "Crawl Crawl", "Lots of Monkeys", "BF, Rebecca", "Love You Most"], ["Add Yellow into Red", "Rain Rain Stop!", "Summer Santa", "Chick Runs Away", "Angry Cheetah"], ["Oink, Oink, Oink", "Thirsty Hippo", "Piggy Bank", "Brush my teeth", "Long, Long, Along"], ["Angry ugly", "8 Candles", "Where, Where, Where", "The Horse Neigh", "Speak English"], ["Upside Down", "Egg Yolk, White", "Some More", "A Dragon Fly", "Corn, Corn, Corn"], ["Parrot, Talky", "Melting Melting", "Move Move Move!", "Hedgehog Family", "Playful Wind"], ["Birthday Party", "Caterpillar, Zee", "Please, Please", "Creepy house", "Hopping Bunny"], ["In The Morning", "Frog Jumps", "Forward Backward", "Jumping Rope!", "1 for 1 Dollar!"], ["Big or Small Shadow", "Super Humid!", "Hardworking Mr. Ant", "Rain All Day Long", "Evaporation"], ["A Quacking Duckling", "Catch 10 ladybugs", "Freezing cold Ice cube", "Do Myself", "Clean up! up! up!"], ["The Wavy Sea!", "The Reptile Fam!", "Sunset Time", "The hungry witch", "As fast as"], ["Hammer & nail", "Catch me if you can!", "A cave man", "The last cicada", "Fill them up!"]];
 const EN_START = VAC_START, enOn = k => isVac(k) && k >= EN_START && isWD(k);
@@ -73,11 +74,11 @@ const ITEMS = {
   sci: { id: 'sci', name: '단꿈과학 과학 지식 편', unit: '차시', total: 10, base: 0, target: null, sub: '언어 5차시 → 구조 5차시 · 일요일 오전 (정주연 특강 없는 날)' },
   dg51: { id: 'dg51', name: '단꿈e 5-1', unit: '차시', total: 62, base: 0, target: null, note: true, sub: '단원마다 정승제 기본개념 → 정주연 심화 → 정승제 유형 Pick → 단원 평가 · 1단원은 정주연부터' },
   /* 원리셈 4-1 큰 수의 곱셈: 6주차 × 5일 = 30일 · 4주차 4일까지 함(12/13) → 12/10·12/12 기록 2일 + 그 전 17일 */
-  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 16,   /* 12/13까지 4주 4일(19일째) = 16 + 12/10·12/12·12/13 (2026-12-21 바로잡음) */ target: '2026-12-30', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-2로' },
-  w42: { id: 'w42', name: '원리셈 4-2 나눗셈', unit: 'Day', total: 28, base: 0, target: '2027-02-10' },
-  c4: { id: 'c4', name: '빨강연산 C4 분수·소수 기초', unit: '쪽', total: 88, base: 0, target: '2027-03-23' },
-  w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-04-20' },
-  w44: { id: 'w44', name: '원리셈 4-4 소수', unit: 'Day', total: 28, base: 0, target: '2027-05-18' },
+  w41: { id: 'w41', name: '원리셈 4-1 큰 수의 곱셈', unit: 'Day', total: 30, base: 16,   /* 12/13까지 4주 4일(19일째) = 16 + 12/10·12/12·12/13 (2026-12-21 바로잡음) */ target: '2026-12-30', from: '2026-12-10', sub: '4-1 뒷부분 마저 풀고 4-3 분수로' },
+  w42: { id: 'w42', name: '원리셈 4-2 나눗셈', unit: 'Day', total: 28, base: 0, target: '2027-04-21' },
+  /* 빨강연산 C4(초3 분수·소수 기초)는 4-3보다 앞 단계라 뺌 · from: 12/8에 푼 4-2 1 Day 기록이 그대로 남게 (2027-01-02) */
+  w43: { id: 'w43', name: '원리셈 4-3 분수', unit: 'Day', total: 28, base: 0, target: '2027-02-21', from: '2027-01-02' },
+  w44: { id: 'w44', name: '원리셈 4-4 소수', unit: 'Day', total: 28, base: 0, target: '2027-03-25', from: '2027-01-02' },
   rd3: { id: 'rd3', name: '빨강도형 D3', unit: '쪽', total: 95, base: 7,   /* 1호 마름모가 8쪽부터 */ target: null, step: 4, sub: 'D2 다음 책 · 하루 4쪽' },
   rd: { id: 'rd', name: '빨강도형 D2', unit: '쪽', total: 95, base: 17, target: '2027-01-26', step: 4, sub: '하루 4쪽 · 학기엔 주말, 방학엔 화·목·주말' },
   mn: { id: 'mn', name: '미니논술 순한 맛 빙고', unit: '칸', total: 50, base: 0, target: null, sub: '화·목 아침 독해 뒤 · 빙고판에서 주제 하나 골라 내 생각 + 이유 쓰기' },
@@ -143,7 +144,7 @@ const LINES = [
     amt: k => k >= SCI_START && dow(k) === 0 && !HOLI[k] && !LINES.find(l => l.id === 'jtk').amt(k) ? 1 : 0 },
   { id: 'math', name: '수학 강의 · 단꿈e', tag: '수학', items: ['dg42', 'dg51'],
     amt: k => k < START ? 0 : k < MATH_DAILY ? ([1, 5].includes(dow(k)) ? 1 : 0) : (isWE(k) ? 0 : 1) },
-  { id: 'calc', name: '연산 · 한 권씩 격파', tag: '연산', items: ['w41', 'w42', 'c4', 'w43', 'w44'],
+  { id: 'calc', name: '연산 · 한 권씩 격파', tag: '연산', items: ['w41', 'w43', 'w44', 'w42'],
     amt: (k, it) => { if (k < START) return 0; if (!isVac(k) && k >= '2026-12-15' && k < MATH_DAILY && [1, 5].includes(dow(k))) return 0;   /* 학기 중 단꿈수학 날(월·금)은 원리셈 쉼 (2026-12-15) */ if (isVac(k) && ((k >= HK_START && [2, 4].includes(dow(k))) || chubiHw(k) || chubiSat(k))) return 0;   /* 방학 평일은 월·수·금 (화·목은 도형), 추비독 숙제·강의 날은 쉼 (2026-12-26) */ const n = 1; return it.unit === '쪽' ? n * 3 : n; } },
   { id: 'geo', name: '도형 · 빨강도형', tag: '도형', items: ['rd', 'rd3'],
     amt: k => k < START ? 0 : isWE(k) ? (chubiSat(k) ? 0 : 4) : isVac(k) && k >= HK_START && [2, 4].includes(dow(k)) && !chubiHw(k) ? 4 : 0 },   /* 방학 평일은 화·목 (2026-12-26) */
@@ -532,7 +533,7 @@ function tasksFor(s, k, comp) {
     if (fid === 'bag') { what = '사인받은 가정통신문'; sub = '가방에 넣고 학교에 내기'; }
     if (fid === 'hw' && isSchool(k)) sub = '알림장에 적힌 오늘 숙제';
     let short = '';
-    if ((fid === 'oo' || fid === 'oo2') && ooSub(k)) { what = ooSub(k)[fid === 'oo' ? 0 : 1] || ''; sub = k < OO_MAIN ? '강의 → 문제 → 틀린 문제 고치기 · 수학 빼고' : '온리원 시간표 보고 · 강의 → 문제 → 틀린 문제 고치기'; short = what; }
+    if ((fid === 'oo' || fid === 'oo2') && ooSub(k)) { what = ooSub(k)[fid === 'oo' ? 0 : 1] || ''; sub = k < OO_MAIN ? '강의 → 문제 → 틀린 문제 고치기' : '온리원 시간표 보고 · 강의 → 문제 → 틀린 문제 고치기'; short = what; }
     if (fid === 'wr') { const w = WR_TITLE[k]; if (wrFix(k)) { what = '고쳐 쓰기'; sub = '이번 주 글 하나를 골라 파란 펜으로 더 멋지게'; short = '고쳐 쓰기'; } else { what = w ? `${w[0]} · ${w[1]}` : '독후감 첫단추'; sub = w && w[0] === '편지' ? '주인공에게 편지 · 끝말은 끝까지 "~어, ~야"' : '기억나는 장면 하나 + 내 마음과 이유 · 끝말은 끝까지 "~다"'; short = w ? w[1].split(' · ')[0] : ''; } }
     if (fid === 'el') { what = elWr(k) ? '정한 내용으로 준비하기' : '소리 내어 5분 연습'; short = '준비'; }
     if (fid === 'en') { const e = enInfo(s, k); if (e) { const x = enName(e.n);

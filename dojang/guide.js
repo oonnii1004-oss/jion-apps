@@ -18,9 +18,9 @@ const FS=["만나기", "해 보기", "맞춰 보기", "다시 만나기"],FD=['�
 ["추비독", "숙제 목·금, 강의 토", "내가 먼저 풀고, 선생님 생각과 맞춰 보는 공부야.", ["목·금: 지문을 읽어.", "문제를 풀고 채점까지 해. 목은 앞부분, 금은 뒷부분.", "토: 강의를 들으면서 선생님은 답을 어떻게 찾는지 봐.", "틀린 문제를 고치고, 왜 틀렸는지 한마디 적어."], [["강의가 길어", "수업이 두 개로 나뉘어 있어. 사이에 꼭 쉬어!"]]],
 ["한자 4B", "2/15부터 월·수·금", "한자를 알면 처음 보는 낱말도 뜻을 맞힐 수 있어.", ["한자를 보고 뜻과 소리를 말해. \"고칠 개!\"", "순서대로 쓰면서 한 번 더 말해.", "그 한자가 들어간 낱말의 뜻을 맞혀 봐.", "다섯 글자마다 정리 두 쪽에서 다시 만나."], [["자꾸 까먹어", "그 한자가 든 낱말 하나만 기억해. 글자가 따라와."]]],
 ["으랏차차", "방학엔 매일 1권, 3월엔 금·토", "한능검에 나올 사람들을 이야기로 미리 만나.", ["제목과 표지를 보고 무슨 이야기일지 맞혀 봐.", "끝까지 읽어. 외우지 말고 재미있게!", "누가 무슨 일을 했는지 한마디로 말하고 스티커를 붙여.", "한능검 강의에서 같은 사람이 나오면 \"어, 나 알아!\""], [["모르는 말이 나와", "그림을 보고 짐작하고 계속 읽어."]]],
-["단꿈독서 · 독후감 책", "단꿈독서 토, 책 화·토", "글쓰기에 쓸 장면을 모으는 시간이야.", ["이야기를 듣거나 책을 읽어.", "마음에 남는 장면이 나오면 쪽지를 붙이거나 제목을 적어.", "왜 거기서 멈췄는지 한마디로 말해 봐.", "글쓰기 날에 그 장면을 꺼내서 써."], [["다 재미있어", "그중에 제일 먼저 떠오르는 하나만!"]]],
+["단꿈독서 · 독후감 책", "단꿈독서 토, 책 화·토", "단꿈독서는 편하게 듣고, 책에서는 글쓰기에 쓸 장면을 모아.", ["이야기를 듣거나 책을 읽어.", "책을 읽다가 마음에 남는 장면이 나오면 그 쪽에 쪽지를 붙여.", "왜 거기서 멈췄는지 한마디로 말해 봐.", "글쓰기 날에 그 장면을 꺼내서 써."], [["다 재미있어", "그중에 제일 먼저 떠오르는 하나만!"]]],
 ["팀샬롯 강의", "매일 아침", "밥 먹으면서 영어 소리에 귀를 여는 시간이야.", ["먹으면서 편하게 들어.", "들리는 말 하나를 소리 내어 따라 해.", "오늘 배운 말 하나를 우리말로 떠올려 봐.", "오전 영어 시간에 17시제로 다시 만나."], [["잘 안 들려", "괜찮아. 아는 말 하나만 잡으면 돼."]]],
-["온리원", "평일마다 (방학엔 영어 다음, 점심 전)", "5학년에서 배울 걸 미리 만나 두는 시간이야.", ["오늘 과목 강의를 봐.", "이어서 나오는 문제를 풀어.", "틀린 문제는 설명을 읽고 바로 고쳐.", "학교에서 배울 때 \"아, 이거!\" 하고 다시 만나."], [["오늘 두 과목이야", "하나는 점심 전에, 하나는 한능검 다음에 해. 칸이 따로 있어."], ["수학도 보여", "수학은 단꿈수학에서 하니까 여기서는 넘어가면 돼."]]],
+["온리원", "평일마다 (방학엔 영어 다음, 점심 전)", "5학년에서 배울 걸 미리 만나 두는 시간이야.", ["오늘 과목 강의를 봐.", "이어서 나오는 문제를 풀어.", "틀린 문제는 설명을 읽고 바로 고쳐.", "학교에서 배울 때 \"아, 이거!\" 하고 다시 만나."], [["오늘 두 과목이야", "하나는 점심 전에, 하나는 한능검 다음에 해. 칸이 따로 있어."]]],
 ["동물도감 · 한자도감", "동물 월~토, 한자 토·일", "짧게 자주 만나면 저절로 외워져.", ["새로 나온 것을 봐.", "반복 한 판을 해.", "틀린 것만 다시 봐.", "내일 또 나와. 매일 조금씩이 비결이야!"], [["틀린 게 또 나와", "앱이 일부러 다시 보여 주는 거야. 곧 친구가 돼."]]],
 ["단꿈과학", "2/14부터 일요일 오전", "과학에서 쓰는 말의 뜻을 알면 과학책이 술술 읽혀.", ["지난번에 배운 용어 2개를 안 보고 말해 봐. 그다음 강의를 들어.", "선생님과 함께 워크북을 채워.", "워크북을 덮고 오늘 배운 용어 2개를 내 말로 설명해. 그다음 펴서 맞는지 봐.", "다음 과학 날, 맨 처음에 그 용어를 또 말해 봐."], [["설명하다가 막혔어", "워크북에서 그 용어만 다시 보고, 덮고 한 번 더 말해 봐."], ["내 말이 맞는지 모르겠어", "워크북에 있는 뜻과 비교해 봐. 빠진 말이 있으면 그걸 넣어서 다시!"]]]];
 
@@ -94,6 +94,34 @@ function f4Intro() {
   draw();
 }
 
+/* ---------- 🎉 방학 안내창 (2027-01-02 엄마 확정) ----------
+   저장된 기록을 불러온 뒤에만(Sync.last) · 1/6 방학식 날 낮 12시 이후 처음 열 때 한 번, 그날 못 보면 1/7부터 · 다 보면 cfg/vacSeen · 공부 방법 '방학 하루 흐름'에서 다시 보기 */
+const VAC_DAY = addD(VAC_START, -1);
+const vacFrom = T => T <= VAC_END && (T >= VAC_START || (T === VAC_DAY && new Date().getHours() >= 12));
+const vacDue = (s, T) => Sync.last > 0 && vacFrom(T) && !(s.cfg || {}).vacSeen && !document.querySelector('.ov') && !vacBusy(s, T);
+/* 공부하는 중(시작하고 아직 ⭕ 전, 90분 안)에는 안 뜸 */
+const vacBusy = (s, T) => { const d = s.days[T] || {}; return Object.entries(d.t || {}).some(([id, x]) => x && x.s && !x.ps && (d.c || {})[id] == null && Date.now() - x.s < 90 * 60000); };
+/* 완결 날짜는 지금까지 한 만큼으로 다시 계산 */
+function vacGoals(T) {
+  const f = compute(Sync.state, addD(VAC_END, 60), { assumeAfter: addD(T, -1) }), ur = Object.keys(f.plan).sort().find(k => { const x = f.plan[k].line.urr; return x && x.id === 'urk' && x.to >= 59; });   /* 방학 안에 끝나는 것만 보여 줌 */
+  return [['단꿈수학 4-2 완결', f.done.dg42], ['한능검 22강 완강', f.done.hk], ['원리셈 4-3 분수 완결', f.done.w43], ['으랏차차 한국사 59권', ur]].filter(x => x[1] && x[1] <= VAC_END).sort((a, b) => a[1] < b[1] ? -1 : 1);
+}
+function vacIntro(first) {
+  const T = today(), R = (c, a, b) => `<div class="vr" style="background:${c === 4 ? '#F3F2EE;color:#444' : F4C[c]}"><b>${a}</b><span>${b}</span></div>`, N = 4, eve = T < VAC_START;
+  const P = [
+    `<h2>🎉 지오야, ${eve ? '방학식 축하해!' : '신나는 방학이야!'}</h2><p>한 학기 동안 정말 수고했어. ${eve ? '내일부터 겨울방학이야!' : '이제 겨울방학이야!'}</p><p>방학 동안 하루를 어떻게 보낼지, 뭘 새로 만나는지 먼저 구경해 볼까?</p>`,
+    `<h2>☀️ 방학 하루는 이렇게 흘러가</h2>` + R(N, '6:30', '일어나서 기상 버튼 꾹!') + R(0, '아침', '밥 먹으며 팀샬롯 → 독해 → 글쓰기나 미니논술') + R(1, '8:30', '단꿈노트 → 단꿈수학 → 연산이나 도형 → 영어 → 온리원') + R(N, '점심', '맛있게 먹고 푹 쉬기') + R(2, '1:00', '한능검. 어려운 공부는 3시 전에 끝!') + R(3, '저녁', '킥복싱 다녀와서 으랏차차 → 동물도감') + R(N, '9:00', '푹 자야 6시 30분에 일어날 수 있어'),
+    `<h2>✨ 방학에 새로 만나는 공부</h2>` + R(2, '한능검', '큰별쌤과 1강부터 22강까지 역사 여행') + R(0, '영어 원서', '듣고, 따라 하고, 써 보기') + R(1, '글쓰기', '첫 글은 허클베리 핀의 모험에서 한 장면') + R(1, '미니논술', '빙고판에서 골라 내 생각 쓰기') + R(3, '온리원', '5학년 공부 미리 맛보기') + R(0, '수학 5-1', `${fmtMD(vacM51(T))}부터 5학년 수학 시작`),
+    `<h2>📅 요일마다 조금씩 달라</h2>` + R(0, '월·목·금', '한능검 하고 킥복싱까지. 금요일은 온리원이 두 과목') + R(3, '화', '킥복싱이 없어. 오후에 다 끝내면 그때부터 자유!') + R(1, '수', '한능검이 없는 날. 동물도감 반복만 하면 킥복싱 갈 때까지 자유!') + R(2, '토', '오전엔 문제집, 오후엔 단꿈독서') + R(N, '일', '오전에만 하고 오후는 자유') + '<p style="margin-top:12px">2월 15일부터는 조금 달라져. 그날 할 칸을 보고 따라가면 돼.</p>',
+    `<h2>🎁 2월에는 이것도 열려</h2>` + R(0, '2월 11일', '추비독 시작. 숙제는 목·금, 강의는 토요일') + R(3, '2월 14일', '단꿈과학 시작') + R(2, '2월 15일', '한능검 기출문제에 도전') + R(1, '2월 15일', '한자 문제집 시작') + '<p style="margin-top:12px">지금 외우지 않아도 돼. 그날이 되면 여기서 하나씩 알려 줄게.</p>',
+    `<h2>🏅 이번 방학, 여기까지 가 보자!</h2>` + vacGoals(T).map((x, i) => R(i % 4, fmtMD(x[1]), x[0])).join('') + '<p style="margin-top:12px">비결은 하나야. <b>▶ 시작을 누르고, 맨 위 칸부터 하나씩!</b> 월요일부터 금요일까지 이어 가면 성실 메달도 받아.</p>'];
+  let i = 0; const o = gOv('', 'vacov'); if (first) o.dataset.first = 1;
+  const draw = () => { o.dataset.at = Date.now(); o.firstChild.innerHTML = `<div class="gtop"><span>겨울방학 안내</span><span>${i + 1} / ${P.length}</span></div>${P[i]}<div class="gnav"><button data-d="-1" ${i ? '' : 'disabled'}>◀ 이전</button><button class="on" data-d="1">${i < P.length - 1 ? '다음 ▶' : !first ? '다 봤어!' : eve ? '좋아, 내일부터 시작!' : '좋아, 시작!'}</button></div>`; o.scrollTop = 0;
+    o.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { i += Number(b.dataset.d); if (i >= P.length) { o.remove(); if (first) { Sync.set('cfg/vacSeen', Date.now()); first(); } return; } draw(); }); };
+  draw();
+}
+const vacM51 = T => { const f = compute(Sync.state, VAC_END, { assumeAfter: addD(T, -1) }); return Object.keys(f.plan).sort().find(k => (f.plan[k].line.math || {}).id === 'dg51') || '2027-01-20'; };
+
 /* 오늘 화면 위쪽 카드: 첫날 소개 · 글쓰기 답장 */
 function gTop(s, T) {
   let h = '';
@@ -150,7 +178,7 @@ const gsTask = (T, id) => id === 'en' ? { name: '영어 원서', st: enSteps(T) 
 function gsWk(T) {
   const out = [], s = Sync.state, did = k => (((s.days[k] || {}).c) || {}).wr != null && !wrFix(k);
   [[1, '월요일 글'], [3, '수요일 글']].forEach(([n, l]) => { const k = addD(monOf(T), n - 1); if (k < T && did(k)) out.push({ l, k }); });
-  const lf = addD(monOf(T), -3); if (lf >= GS_START && !wrFix(lf) && did(lf)) out.push({ l: '지난주 편지', k: lf });   /* 첫 주 금요일(1/8)에 새로 쓴 편지 */
+  const lf = addD(monOf(T), -3); if (lf >= GS_START && !wrFix(lf) && did(lf)) out.push({ l: '지난주 글', k: lf });   /* 첫 주 금요일(1/8)에 새로 쓴 글 */
   if (!out.length) for (let i = 1; i <= 21; i++) { const k = addD(T, -i); if (k >= GS_START && did(k)) { out.push({ l: `지난번 글 (${fmtMD(k)})`, k }); break; } }
   return out.length ? out : [{ l: '공책에 있는 글', k: '' }];
 }
@@ -248,16 +276,18 @@ function pMethod() {
   const N = ['네 걸음', '과목마다', '방학 하루 흐름', '한 주 흐름', '영어 소리'];
   const V = [() => `<h2>공부는 친구 사귀기랑 똑같아</h2><p>처음 만나고, 같이 해 보고, 잘 맞는지 보고, 또 만나면 진짜 친구가 돼. 모든 공부가 이 네 걸음이야!</p>${f4List(FD)}<div class="grule"><b>왜 다시 만나?</b> 한 번 본 건 금방 잊어버려. 잊을 만할 때 다시 보면 오래 기억나.</div>`,
     () => `<div class="gch">${FM.map((x, k) => `<button data-mk="${k}" class="${k === mdK ? 'on' : ''}">${esc(x[0])}</button>`).join('')}</div>${f4Page(mdK)}`,
-    () => `<h2>방학 하루는 이렇게 흘러가</h2><p>순서에는 다 이유가 있어. 이유를 알면 순서가 저절로 외워져!</p><div class="gdf">${DAYF.map(d => `<div><b>${d[0]}</b><span><b>${d[1]}</b><small>${d[2]}</small>${d[3]}</span></div>`).join('')}</div>`,
+    () => `${vacFrom(today()) ? '<button class="btn gw" data-vi="1" style="width:100%;margin-bottom:14px">🎉 방학 안내 다시 보기</button>' : ''}<h2>방학 하루는 이렇게 흘러가</h2><p>순서에는 다 이유가 있어. 이유를 알면 순서가 저절로 외워져!</p><div class="gdf">${DAYF.map(d => `<div><b>${d[0]}</b><span><b>${d[1]}</b><small>${d[2]}</small>${d[3]}</span></div>`).join('')}</div>`,
     () => `<h2>한 주 안에서 다시 만나</h2><p>같은 색은 같은 걸음이야. 오늘 만난 게 언제 다시 나오는지 찾아봐.</p><div class="f4n">${FS.map((n, k) => `<span style="background:${F4C[k]}">${k + 1}. ${n}</span>`).join('')}</div>${WKF.map(w => { const n = Math.max(7, w[1].length); return `<div class="gwf"><b>${w[0]}</b><small>${w[2]}</small><div style="grid-template-columns:repeat(${n},minmax(0,1fr))">${Array.from({ length: n }, (_, k) => { const x = w[1][k] || ''; return `<span ${x ? `style="background:${F4C[WC[x]]}"` : ''}><i>${k === 7 ? '다음 화' : '월화수목금토일'[k]}</i>${x}</span>`; }).join('')}</div></div>`; }).join('')}`,
     () => enSetup()];
   $('#panel').innerHTML = `<div class="ttl"><h2>공부 방법</h2><span>${mdV + 1} / ${N.length}</span></div><div class="gch">${N.map((x, k) => `<button data-mv="${k}" class="${k === mdV ? 'on' : ''}">${x}</button>`).join('')}</div><div class="gsc in">${V[mdV]()}<div class="gnav"><button data-mv="${mdV - 1}" ${mdV ? '' : 'disabled'}>이전</button><button class="on" data-mv="${(mdV + 1) % N.length}">${mdV === N.length - 1 ? '처음부터 다시' : '다음'}</button></div></div>`;
   $('#panel').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { enHush(); mdV = Number(b.dataset.mv); render(); window.scrollTo(0, 0); });
   $('#panel').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { mdK = Number(b.dataset.mk); render(); });
+  $('#panel').querySelectorAll('[data-vi]').forEach(b => b.onclick = () => vacIntro());
   if (mdV === 4) enSetupBind($('#panel'));
 }
 
 document.head.insertAdjacentHTML('beforeend', `<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap" rel="stylesheet"><style>
+.vr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;padding:9px 14px;border-radius:14px;margin-bottom:7px;font-size:18px;line-height:1.45;word-break:keep-all}
 .gsov{overflow:auto;place-items:start center!important}.ov .card.gsc{text-align:left;max-width:760px;margin:auto;padding:clamp(18px,3vw,30px)}
 .gsc h2{font:400 clamp(24px,3.6vw,31px)/1.3 Jua,sans-serif;margin:6px 0 10px}.gsc p{font-size:18px;margin:0 0 12px;line-height:1.55;word-break:keep-all}.gsc ol{font-size:18px;line-height:1.7;margin:0 0 12px;padding-left:26px}.gsc b{font-family:Jua,sans-serif;font-weight:400}
 .gtop{display:flex;justify-content:space-between;align-items:center;gap:10px;font:400 17px Jua,sans-serif;color:var(--soft)}.gx{flex:none;white-space:nowrap;border:1px solid var(--line);border-radius:12px;background:#fff;min-height:44px;padding:4px 14px;font:400 16px Jua,sans-serif;color:var(--soft)}
