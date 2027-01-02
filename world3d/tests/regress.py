@@ -124,6 +124,24 @@ def checks_snowtap(br):
         ok(nm + ' 당근 코 · 치우기 그대로', r[:2] == [1, 1], r); ok(nm + ' 다른 눈사람 기록 그대로', g.js('__w.S.snowmen') == [{'x': 3, 'y': 12, 'z': 3, 'r': 0}])
         ok(nm + ' 오류 없음', not g.errs, g.errs[:3]); g.close()
 
+def checks_ladder(br):
+    print('■ 사다리: 진짜 조작으로 오르고, 내려서고, 다시 내려오기')
+    FIND = "()=>{const w=__w,o=[];for(let x=0;x<112;x++)for(let z=0;z<w.SZ;z++){let s=null;for(let y=1;y<26;y++){const l=[w.B.ladder,w.B.ropeladder].includes(w.get(x,y,z));if(l&&s==null)s=y;if(!l&&s!=null){o.push([x,s,y-1,z]);s=null}}}return o}"
+    KEY = "const K=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c})),W=m=>new Promise(r=>setTimeout(r,m));"
+    UP = "async([x,y0,y1,z,ox,oz,yw])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+ox,y0+.02,z+oz);P.vel.set(0,0,0);w.setYaw(yw);K('KeyW',1);const t=performance.now();let ok=0;while(performance.now()-t<20000){await W(50);G.closeModal();if(P.pos.y>y1+.9&&P.ground){ok=1;break}}K('KeyW',0);return ok}"
+    DOWN = "async([x,y0,y1,z])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+.5,y1+.5,z+.5);P.vel.set(0,0,0);K('ShiftLeft',1);const b=document.getElementById('kD');const t=performance.now();while(performance.now()-t<20000&&P.pos.y>y0+.2){await W(50);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));}b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));return P.pos.y<y0+.3}"
+    for reg, want in (('sea', 2), ('forest', 1)):
+        g = Game(br, False, state('B-14', reg)); L = g.js(FIND); ok(f'{reg} 사다리 {want}개 이상', len(L) >= want, L)
+        for l in L:
+            r = [g.js(UP, l + [ox, oz, yw]) for ox, oz in ((.5, .5), (.05, .9)) for yw in (0, 1.57, 3.14, 4.71)]
+            ok(f'{reg} {l}: 어느 쪽을 봐도 꼭대기에 내려섬', all(r), r); ok(f'{reg} {l}: ⬇ 로 내려오기', g.js(DOWN, l))
+        if reg == 'sea':   # 리조트: 1층 → 2층에서 내리기 (뒤로/옆으로)
+            x, y0, y1, z = [q for q in L if q[0] == 71][0]
+            F2 = "async([x,y0,z,key,yw])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+.5,y0+.02,z+.5);w.setYaw(yw);K('KeyW',1);let t=performance.now();while(performance.now()-t<15000&&P.pos.y<y0+4.85)await W(20);K('KeyW',0);await W(150);K(key,1);t=performance.now();while(performance.now()-t<6000){await W(40);if(Math.hypot(P.pos.x-x-.5,P.pos.z-z-.5)>1.1)break}K(key,0);await W(900);return [+(P.pos.y-y0).toFixed(2),+(P.pos.x-x).toFixed(1),+(P.pos.z-z).toFixed(1)]}"
+            for key, yw in (('KeyS', 0), ('KeyS', 1.57), ('KeyD', 0)):
+                r = g.js(F2, [x, y0, z, key, yw]); ok(f'리조트 2층에서 내려서기 ({key}, {yw})', 4.9 <= r[0] <= 5.3, r)
+        ok(f'{reg} 오류 없음', not g.errs, g.errs[:3]); g.close()
+
 def checks_remote(br):
     print('■ 엄마 리모컨: 겨울왕국 스위치는 완성 전까지 잠김')
     c = br.new_context(); p = c.new_page(); errs = []; sent = []; p.on('pageerror', lambda e: errs.append(str(e)))

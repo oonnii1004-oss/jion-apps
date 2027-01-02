@@ -5767,8 +5767,9 @@ function genSea() {
     setRaw(lx, hb + 1, lz + 1, B.door); setRaw(lx, hb + 2, lz + 1, B.doort);
     for (let x = lx - 2; x <= lx + 2; x++) for (let z = lz - 2; z <= lz + 2; z++) setRaw(x, top + 1, z, B.wood);
     setRaw(lx, top + 1, lz, B.ladder);
-    for (let x = lx - 1; x <= lx + 1; x++) for (let z = lz - 1; z <= lz + 1; z++) { if (!(x === lx && z === lz)) { setRaw(x, top + 2, z, B.glass); } setRaw(x, top + 4, z, B.wool_r); }
-    setRaw(lx, top + 2, lz, B.lamp); setRaw(lx, top + 3, lz, B.glass); SEA_LH[2] = top + 2; }
+    // 꼭대기 전망대: 사다리로 올라와 한 바퀴 돌며 바다를 볼 수 있어요 (등불은 지붕 밑에)
+    for (let x = lx - 2; x <= lx + 2; x++) for (let z = lz - 2; z <= lz + 2; z++) { const ex = Math.abs(x - lx) === 2, ez = Math.abs(z - lz) === 2; if (ex && ez) { setRaw(x, top + 2, z, B.log); setRaw(x, top + 3, z, B.log); setRaw(x, top + 4, z, B.log); } else if (ex || ez) setRaw(x, top + 2, z, B.fence); setRaw(x, top + 5, z, (ex || ez) ? B.wool_r : B.wool); }
+    setRaw(lx, top + 4, lz, B.lamp); SEA_LH[2] = top + 4; }
   // 🌴 야자수
   [[22, 60], [30, 40], [44, 24], [64, 20], [78, 60], [90, 70], [70, 86], [52, 90], [26, 74], [60, 46], [40, 54], [86, 48], [50, 70], [74, 72]].forEach(([x, z]) => { const hh = hSea(x, z); if (hh < 0) return; for (let y = hh + 1; y <= hh + 5; y++) setRaw(x + (y - hh > 3 ? 1 : 0), y, z, B.log); const tx = x + 1, ty = hh + 6; [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].forEach(([a, b]) => setRaw(tx + a, ty - (Math.abs(a) + Math.abs(b) > 1 ? 1 : 0), z + b, B.leaves)); });
   // 🏝 리조트 짓는 곳 (동쪽 해변) 표지 말뚝
@@ -8759,6 +8760,24 @@ function itemPicker() {
 let camDist = 5, stuckChk = 0, walkT = 0, nearT = 0, stuckT = 0, stuckOn = null, autoJ = 1;
 let halted = false, ladWas = false;
 function onLadder() { const x = Math.floor(P_.pos.x), z = Math.floor(P_.pos.z); for (const dy of [.1, 1, 1.6]) if (isLad(get(x, Math.floor(P_.pos.y + dy), z))) return true; return false; }
+// 🪜 오를 때 사다리 한가운데로 붙어서 머리가 바닥 구멍 옆에 안 걸리게 · 꼭대기에선 옆의 발 디딜 바닥으로 내려서요
+let ladOut = null;
+function ladCenter(vx, vz) {
+  const x = Math.floor(P_.pos.x), z = Math.floor(P_.pos.z), pull = d => Math.max(-3, Math.min(3, d * 10));
+  let t = Math.floor(P_.pos.y + .1); if (!isLad(get(x, t, z))) t = isLad(get(x, t + 1, z)) ? t + 1 : t; if (!isLad(get(x, t, z))) return;
+  while (isLad(get(x, t + 1, z))) t++;
+  let best = null; if (vx != null) for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const f = get(x + a, t, z + c); if (!solid(f) || fenceHi(f) || solid(get(x + a, t + 1, z + c)) || solid(get(x + a, t + 2, z + c))) continue;
+    const sc = a * vx + c * vz; if (!best || sc > best.sc) best = { x: x + a + .5, z: z + c + .5, y: t + 1, sc, t: 1.2 }; }
+  if (vx != null && !best && !isLad(get(x, Math.floor(P_.pos.y + .1) + 1, z))) return;   // 내려설 바닥이 없는 사다리는 예전처럼 앞으로
+  P_.vel.x = pull(x + .5 - P_.pos.x); P_.vel.z = pull(z + .5 - P_.pos.z); ladOut = best;
+}
+function ladStep(dt, onLad, push) {
+  const o = ladOut; if (!push || flying || (o.t -= onLad ? 0 : dt) <= 0) { ladOut = null; return; }
+  if (onLad && P_.pos.y < o.y - .12) return;
+  const dx = o.x - P_.pos.x, dz = o.z - P_.pos.z, d = Math.hypot(dx, dz); if (d < .25 || P_.pos.y < o.y - 1) { ladOut = null; return; }
+  if (P_.pos.y < o.y + .05) { P_.vel.y = 3.4; if (!onLad) P_.vel.x = P_.vel.z = 0; } else { P_.vel.x = dx / d * 3; P_.vel.z = dz / d * 3; if (!P_.ground) P_.vel.y = Math.max(P_.vel.y, -1); }
+}
 function loop() {
   if (halted) return;
   const dt = Math.min(.05, clock.getDelta());
@@ -8779,7 +8798,8 @@ function loop() {
   else if (wet) { if (jHeld || (P_.hitWall && (vx || vz))) P_.vel.y = (P_.hitWall && (vx || vz) && !isWater(get(Math.floor(P_.pos.x), Math.floor(P_.pos.y + 1.1), Math.floor(P_.pos.z)))) ? 8.6 : 3.4; P_.vel.y = Math.max(P_.vel.y, -1.8); }   // 물가 벽에 닿으면 폴짝 올라와요   // 🏊 헤엄: 점프 = 위로, 가만히 = 천천히 가라앉기
   if (candyOn('cotton') && !flying && !wet && P_.vel.y < -1.6) P_.vel.y = -1.6;
   const onLad = !flying && onLadder();   // 🪜 사다리: 앞으로/점프 = 올라가기 · ⬇ 버튼 = 내려가기 · 가만히 = 매달리기
-  if (onLad) { if (jHeld || mz < 0) { P_.vel.y = 3.4; const lx = Math.floor(P_.pos.x), lz = Math.floor(P_.pos.z); if (isLad(get(lx, Math.floor(P_.pos.y + .1) + 1, lz))) P_.vel.x = P_.vel.z = 0; } else if (dHeld) { P_.vel.y = -3.4; P_.vel.x = P_.vel.z = 0; } else P_.vel.y = 0; }   // 사다리가 위로 이어지면 제자리에서 오르고, 꼭대기면 앞으로 내려서요
+  if (onLad) { if (jHeld || mz < 0) { P_.vel.y = 3.4; ladCenter(vx, vz); } else if (dHeld) { P_.vel.y = -3.4; ladCenter(); } else P_.vel.y = (vx || vz) && P_.hitWall ? 2.6 : 0; }
+  if (ladOut) ladStep(dt, onLad, jHeld || mz < 0);   // 사다리가 위로 이어지면 제자리에서 오르고, 꼭대기면 앞으로 내려서요
   if (onLad !== ladWas) { ladWas = onLad; $('#kD').style.display = onLad || flying ? '' : 'none'; if (onLad && !S.seen.ladder) { S.seen.ladder = 1; g.save(); dogSay('사다리다! 앞으로 가면 올라가고, ⬇ 버튼을 누르면 내려가! 🪜'); } }
   if (!flying && !onLad && !P_.ground && onPole() && !jHeld) { P_.vel.y = -7; P_.vel.x *= .2; P_.vel.z *= .2; }   // 🚒 미끄럼 봉: 쭉 내려와요
   if (SPX.float > 0 && !flying && !wet && !onLad) P_.vel.y = jHeld ? 3 : dHeld ? -3 : P_.pos.y < SPX.floatY ? 2.2 : Math.sin(performance.now() / 400) * .3;
