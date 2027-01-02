@@ -58,7 +58,7 @@ const GTASK={
 const NB=n=>`<figure class="nb"><figcaption>${esc(n.t)}</figcaption><div class="pg">${n.l.map(x=>{const c=x[0]==='+'?'bl':x[0]==='-'?'e':'',t=esc(c?x.slice(1):x).replace(/_(.+?)_/g,'<u>$1</u>');return `<div class="${c}">${t}</div>`}).join('')}</div></figure>`;
 
 /* ---------- 네 걸음 ---------- */
-const FM_IDS = [['dg42', 'dg51'], ['note'], ['w41', 'w42', 'c4', 'w43', 'w44'], ['rd', 'rd3'], ['dj3', 'dj4', 'wj4', 'hs1', 'wj5', 'dj3b'], ['wr'], ['mn'], ['en'], ['hk'], ['gc'], ['chA', 'chB', 'ch2', 'ch3'], ['hj4b'], ['urk', 'urw'], ['ds2', 'bk'], ['tc'], ['oo', 'oo2'], ['ani', 'anr', 'hjd'], ['sci']];
+const FM_IDS = [['dg42', 'dg51'], ['note'], ['w41', 'w42', 'c4', 'w43', 'w44'], ['rd', 'rd3'], ['dj3', 'dj4', 'wj4', 'hs1', 'wj5', 'dj3b'], ['wr'], ['mn', 'mn2'], ['en'], ['hk'], ['gc'], ['chA', 'chB', 'ch2', 'ch3'], ['hj4b'], ['urk', 'urw'], ['ds2', 'bk'], ['tc'], ['oo', 'oo2'], ['ani', 'anr', 'hjd'], ['sci']];
 const FM_FROM = { 9: GC_START, 10: CHUBI_START, 11: GC_START, 17: SCI_START };   /* 2월에 새로 여는 과목은 그날부터 2주 동안 다시 자세히 */
 const f4Of = id => FM_IDS.findIndex(a => a.includes(id));
 const gLv = (T, k) => { const n = diffD(FM_FROM[k] || GS_START, T); return n < 14 ? 1 : n < 35 ? 2 : 3; };
