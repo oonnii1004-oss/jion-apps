@@ -148,10 +148,30 @@ const md=s=>{const d=P(s);return (d.getMonth()+1)+'/'+d.getDate()};
 const mdw=s=>{const d=P(s);return (d.getMonth()+1)+'월 '+d.getDate()+'일('+DOW[d.getDay()]+')'};
 function days(a,b,ok){const r=[];for(let d=P(a);d<=P(b);d.setDate(d.getDate()+1))if(ok(d.getDay()))r.push(ymd(d));return r}
 const FS=x=>x==5||x==6,NS=x=>x!=0;
-const PLAN={k:{},w:{}};
-['2026-11-28','2026-11-29',...days('2026-12-01','2026-12-31',FS),...days('2027-01-01','2027-02-28',NS).slice(0,49),...days('2027-03-01','2027-03-31',FS)].forEach((d,i)=>PLAN.k[i+1]=d);
-days('2027-05-28','2027-12-31',FS).slice(0,50).forEach((d,i)=>PLAN.w[i+1]=d);
-const PHASES=[["11/28~11/29","한국사 1~2권","시작!"],["12월 금·토","한국사 3~10권","하루 1권 · 8일"],["1~2월 방학","한국사 11~59권","일요일 빼고 매일 1권 · 밀리면 일요일에 채우기"],["3월 금·토","한국사 60~67권","사전·연표·박물관 · 한능검 정리"],["4~5월","역사책 쉬기","한능검 문제 풀이 · 시험 5월 23일"],["5/28부터 금·토","세계사 1~50권","하루 1권 · 약 25주"]];
+const PLAN0={k:{},w:{}},PLAN={k:{},w:{}};  /* PLAN0 = 처음 정한 계획(밀렸는지 비교용), PLAN = 실제 진행에 맞춰 매번 다시 잡는 날짜 */
+['2026-11-28','2026-11-29',...days('2026-12-01','2026-12-31',FS),...days('2027-01-01','2027-02-28',NS).slice(0,49),...days('2027-03-01','2027-03-31',FS)].forEach((d,i)=>PLAN0.k[i+1]=d);
+days('2027-05-28','2027-12-31',FS).slice(0,50).forEach((d,i)=>PLAN0.w[i+1]=d);
+/* 자동 일정: 읽은 권 다음부터 읽는 날마다 1권씩. 방학(1~2월)은 매일, 그 외엔 금·토.
+   방학 중 일요일은 처음 계획보다 밀렸을 때만 읽는 날(밀리면 일요일에 채우기). 세계사는 5/28부터. */
+const VAC=['2027-01-01','2027-02-28'];
+function dueBy(c,s){let x=0;for(const n in PLAN0[c])if(PLAN0[c][n]<=s)x++;return x}
+function replan(){
+  const t=today();
+  for(const c of['k','w']){
+    const r=recs(c),P2={};let cnt=0;
+    for(const b of SER[c].books)if(r[b.n]){P2[b.n]=r[b.n].d;cnt++}
+    const d=P(t);if(Object.values(r).some(x=>x.d===t))d.setDate(d.getDate()+1);
+    if(c==='w'&&ymd(d)<'2027-05-28'){const s=P('2027-05-28');d.setTime(s.getTime())}
+    let g=0;
+    for(const b of SER[c].books){if(r[b.n])continue;
+      while(g++<4000){const s=ymd(d),w=d.getDay(),vac=s>=VAC[0]&&s<=VAC[1];
+        const ok=vac?(w!==0||cnt<dueBy(c,s)):(w===5||w===6);
+        d.setDate(d.getDate()+1);
+        if(ok){P2[b.n]=s;cnt++;break}}}
+    PLAN[c]=P2;
+  }
+}
+const PHASES=[["11/28~11/29","한국사 1~2권","시작!"],["12월 금·토","한국사 3~10권","하루 1권 · 8일"],["1~2월 방학","한국사 11~59권","일요일 빼고 매일 1권 · 밀리면 일요일에도 읽어 따라잡기 (날짜는 앱이 자동으로 다시 잡아요)"],["3월 금·토","한국사 60~67권","사전·연표·박물관 · 한능검 정리"],["4~5월","역사책 쉬기","한능검 문제 풀이 · 시험 5월 23일"],["5/28부터 금·토","세계사 1~50권","하루 1권 · 약 25주"]];
 const today=()=>ymd(new Date());
 const dayDiff=(a,b)=>Math.round((P(b)-P(a))/864e5);
 /* ---------- 강아지 스티커 ---------- */
@@ -176,15 +196,8 @@ const stickered=()=>['k','w'].reduce((a,c)=>a+Object.values(recs(c)).filter(r=>r
 const pending=()=>{const l=[];for(const c of['k','w'])for(const n in recs(c))if(!recs(c)[n].s)l.push({c,n:+n,d:recs(c)[n].d});return l.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.n-b.n)};
 const nextUnread=c=>SER[c].books.find(b=>!recs(c)[b.n]);
 const owned=()=>{const o={};for(const c of['k','w'])for(const n in recs(c))if(recs(c)[n].s)o[recs(c)[n].s]=1;return o};
-function status(c){const t=today();let due=0;for(const n in PLAN[c])if(PLAN[c][n]<=t)due++;return readCount(c)-due}
-function finish(c){
-  const R=SER[c].total-readCount(c);if(!R)return null;
-  const t=today(),readToday=Object.values(recs(c)).some(r=>r.d===t);
-  let ds=Object.values(PLAN[c]).filter(d=>readToday?d>t:d>=t);
-  const base=ds.length?ds[ds.length-1]:t,nx=P(base);nx.setDate(nx.getDate()+1);
-  ds=ds.concat(days(ymd(nx),ymd(new Date(nx.getFullYear()+3,0,1)),FS));
-  return ds[R-1];
-}
+function status(c){const t=today();let due=0;for(const n in PLAN0[c])if(PLAN0[c][n]<=t)due++;return readCount(c)-due}
+function finish(c){if(readCount(c)>=SER[c].total)return null;return PLAN[c][SER[c].total]}
 function nextDay(c){const t=today(),nx=nextUnread(c);if(!nx)return null;const p=PLAN[c][nx.n];return p&&p>t?p:Object.values(PLAN[c]).find(d=>d>t)||null}
 /* ---------- 저장 ---------- */
 let openModal=false,parent=false;
@@ -207,13 +220,13 @@ function weekCard(c){
 function seriesView(c){
   const sr=SER[c],nx=nextUnread(c),rc=readCount(c),st=status(c),fin=finish(c),t=today();
   const doneToday=Object.values(recs(c)).filter(r=>r.d===t).length;
-  const plannedToday=Object.values(PLAN[c]).includes(t);
+  const plannedToday=!!nx&&PLAN[c][nx.n]===t;
   const pend=pending();
   let h='';
   if(pend.length)h+=`<section class="card wait"><div class="big">${'<span class="slot" style="width:70px;height:70px;font-size:34px;border-color:var(--star)">🎁</span>'}</div><h2>스티커 ${pend.length}장이 기다려요!</h2><p class="lbl">${pend.map(p=>`${esc(SER[p.c].name)} ${p.n}권 (${md(p.d)})`).join(' · ')}</p><button class="btn star" data-stick="1">스티커 붙이러 가기</button></section>`;
   if(!nx)h+=`<section class="card today" style="display:block;text-align:center"><h2>🏆 ${sr.name} 전권 완주!</h2><p>${sr.total}권을 모두 읽었어요.</p></section>`;
   else{
-    const canRead=plannedToday||st<0||doneToday>0;
+    const canRead=plannedToday||doneToday>0;
     const nd=nextDay(c);
     const sub=doneToday?`오늘 ${doneToday}권 읽었어요! 멋져요 👏`:canRead?'오늘 읽을 책':'오늘은 쉬는 날이에요';
     h+=`<section class="card today"><div class="book"><b>${nx.n}</b><small>${esc(sr.name)}</small></div><div><div class="lbl">${sub}</div><h2>${nx.n}권 ${esc(title(c,nx.n))}</h2>${canRead&&!doneToday?`<button class="btn" data-read="${nx.n}">다 읽었어요! 스티커 받기</button>`:`<div class="lbl">${doneToday?'다음 책':'다음 읽는 날'}: ${nd?mdw(nd):'—'}${!doneToday&&nd?' · 그날 스티커를 붙일 수 있어요':''}</div>`}</div></section>`;
@@ -248,6 +261,7 @@ function planView(){
 }
 const SAYS=['오늘도 한 권, 으랏차차!','책 읽으면 강아지 친구가 와요 🐶','발바닥 미션을 채워보자!','역사 탐험대 출동!'];
 function render(){
+  replan();
   document.body.classList.toggle('w',tab==='w');
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   $('#app').innerHTML=tab==='dex'?dexView():tab==='plan'?planView():seriesView(tab);
@@ -261,8 +275,9 @@ function showOv(){openModal=true;$('#ov').classList.add('on')}
 function closeSheet(){$('#ov').classList.remove('on');openModal=false;cur=null;render();flush()}
 function openSheet(c,n){cur={c,n,mode:'book'};confirmDel=false;showOv();sheet()}
 function sheet(){
+  replan();
   const{c,n}=cur,r=recs(c)[n],sr=SER[c],nx=nextUnread(c),t=today();
-  const canRead=!r&&nx&&nx.n===n&&(Object.values(PLAN[c]).includes(t)||status(c)<0)&&!Object.values(recs(c)).some(x=>x.d===t);
+  const canRead=!r&&nx&&nx.n===n&&PLAN[c][n]===t&&!Object.values(recs(c)).some(x=>x.d===t);
   let body;
   if(r&&r.s)body=`<div class="big">${dogSVG(r.s,140,r.c)}</div><p style="text-align:center" class="j">${esc(DOG[r.s].name)} 스티커 · ${mdw(r.d)}</p>`;
   else if(r)body=`<div class="big"><span class="slot" style="width:110px;height:110px;font-size:46px;border-color:var(--pink)">🎁</span></div><p style="text-align:center">${mdw(r.d)}에 읽었어요</p><button class="btn star" style="width:100%" data-stickone="${n}">스티커 붙이기!</button>`;
