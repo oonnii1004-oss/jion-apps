@@ -28,7 +28,7 @@ const CHUBI_END = '2027-02-27';      // 방학 마지막 추비독 강의일 (�
 const isVac = k => k >= VAC_START && k <= VAC_END;
 const isWD = k => !isWE(k);
 /* 설 연휴: 그날 할 칸만 (2026-12-21 엄마가 정함) · 2/8부터는 계획대로 */
-const HOLI = { '2027-02-06': ['tc', 'ds2', 'urk', 'ani', 'hjd'], '2027-02-07': ['tc', 'ani', 'hjd'] };
+const HOLI = { '2027-02-06': ['tc', 'ds2', 'urk', 'ani', 'hjd'], '2027-02-07': ['tc', 'ani', 'hjd', 'urk'] };   /* 2/7 으랏차차는 2027-01-02 엄마가 더함 */
 const kickDay = k => isVac(k) && [1, 3, 4, 5].includes(dow(k));   // 방학 킥복싱: 월·수·목·금 15:20
 
 /* ---------- 방학 시간표 (2026-12-26 확정) — 전부 방학 날짜에만 걸림, 지난 날 계획은 그대로 ---------- */
@@ -82,7 +82,7 @@ const ITEMS = {
   hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-04-05', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
   dn2: { id: 'dn2', name: '단꿈논술 비밀 독후 노트', unit: '차시', total: 48, base: 28, target: null, sub: '단꿈독서 단원을 다 들은 다음 화요일 · 1차시 생각 펼치기 → 다음 화요일 2차시 독후감' },
   ds2: { id: 'ds2', name: '단꿈독서 고전명작 2', unit: '차시', total: 48, base: 21, target: null, sub: '24단원 × 2차시 · 토요일 1차시씩' },
-  urk: { id: 'urk', name: '으랏차차 한국사', unit: '권', total: 67, base: 2, target: null, sub: '하루 1권 · 12월·3월 금·토, 1~2월 일요일 빼고 매일 · 남으면 5/28부터 이어서' },
+  urk: { id: 'urk', name: '으랏차차 한국사', unit: '권', total: 67, base: 2, target: null, sub: '하루 1권 · 1~2월 매일(계획보다 밀렸을 때만 일요일도), 3월 금·토 · 남으면 5/28부터 이어서' },
   urw: { id: 'urw', name: '으랏차차 세계사', unit: '권', total: 50, base: 0, target: null, sub: '5/28부터 금·토 하루 1권' },
   ch3: { id: 'ch3', name: '추비독 3권', unit: '회차', total: null, base: 0, target: null, sub: '방학 동안 갈 수 있는 만큼 (무리하지 않기)' },
 };
@@ -153,7 +153,8 @@ const LINES = [
   { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: CHUBI_START, win: k => k >= CHUBI_START && k <= CHUBI_END, only: 'vac',
     amt: k => k >= CHUBI_START && k <= CHUBI_END && dow(k) === 6 && !HOLI[k] ? 1 : 0 },   /* 토요일만 · 설 연휴 2/6은 쉼 → 그 주 숙제 A·B도 없음 */
   /* 으랏차차 하루 1권: 12월 금·토 → 1~2월 일요일 빼고 매일 → 3월 금·토 → 4~5월 쉼(한능검) → 5/28부터 세계사 금·토
-     밀린 날은 그 주 일요일에 채움 (catchup) */
+     2027-01-01부터(2027-01-02 엄마 확인): 스티커북(urcc)과 같은 기준 — 방학 일요일은 처음 계획보다 밀렸을 때만 1권, 하루 1권 넘게 몰지 않음 (urrSunday)
+     그 전 12월은 예전대로 밀린 날을 그 주 일요일에 채움 (catchup) */
   { id: 'urr', name: '독서 · 으랏차차', tag: '독서', items: ['urk', 'urw'], catchup: '2026-12-14',   /* 도장깨자에 넣은 12/13 이전 날은 일요일 채우기에서 뺌 */
     amt: (k, it) => { if (k < '2026-12-14' || (it && it.id === 'urw' && k < '2027-05-28') || (k > '2027-03-31' && k < '2027-05-28')) return 0; const m = k.slice(0, 7), fs = [5, 6].includes(dow(k));
       if (m === '2026-12' || m === '2027-03') return fs ? 1 : 0;
@@ -385,6 +386,14 @@ const Sync = {
 const itemTotal = (s, it) => it.total;
 const itemBase = (s, it) => it.base + Number((s.cfg.adj || {})[it.id] || 0);
 
+/* 으랏차차 방학 일요일: 그날까지 읽은 권이 처음 계획보다 적으면 읽는 날 (스티커북 PLAN0와 같은 계획)
+   처음 계획 = 12월까지 10권 → 1~2월 일요일 빼고 하루 1권(59권까지) */
+const URR_NEW = '2027-01-01';
+function urrSunday(k, read) {
+  if (k < '2027-01-01' || k > '2027-02-28') return false;
+  let due = 10; for (let d = '2027-01-01'; d <= k && due < 59; d = addD(d, 1)) if (dow(d) !== 0) due++;
+  return read < due;
+}
 /* opt.assumeAfter: 이 날짜 뒤로는 (오늘 포함하려면 어제 날짜를 넘김) '계획대로 했다'고 가정해 미래를 미리 계산 (완결 예상일·이번 주 표)
    opt.rate: { lineId: n } 속도 바꿔 보기 — 그 줄의 공부하는 날마다 n(쪽은 n×3)씩 */
 function compute(s, upto, opt) {
@@ -405,7 +414,8 @@ function compute(s, upto, opt) {
     LINES.forEach(line => {
       const id = curOf(line, k); if (!id) return;
       const it = ITEMS[id]; let a = lineAmt(s, line, k, it);
-      if (line.catchup && dow(k) === 0 && !(opt.assumeAfter && k > opt.assumeAfter)) {   /* 그 주 밀린 날만큼 일요일에 */
+      if (line.id === 'urr' && dow(k) === 0 && k >= URR_NEW) a = id === 'urk' && urrSunday(k, prog.urk) ? 1 : 0;
+      else if (line.catchup && dow(k) === 0 && !(opt.assumeAfter && k > opt.assumeAfter)) {   /* 그 주 밀린 날만큼 일요일에 */
         for (let i = 1; i <= 6; i++) { const d = addD(k, -i); if (d >= START && d >= line.catchup && !(d >= SICK_FROM && (excused(s, d) || sickWait(s, d))) && lineAmt(s, line, d, it) > 0 && !line.items.some(x => (((s.days[d] || {}).c) || {})[x] != null)) a += 1; }
       }
       if (HOLI[k] && !HOLI[k].includes(id)) a = 0;   /* 설 연휴: 정한 칸만 (일요일 채우기도 안 함) */
@@ -530,7 +540,7 @@ function dayLayout(s, k, comp) {
   const tasks = tasksFor(s, k, comp).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   if (!isVac(k)) {
     /* 학기 평일: 아침(7:20) = 독해력자신감, 수요일만 원리셈 / 단꿈수학 강의 = 방과후 / 나머지는 저녁 */
-    if (isWE(k)) return tasks.map(t => ({ t }));
+    if (isWE(k)) { const late = t => dow(k) === 0 && ['urk', 'urw'].includes(t.id) ? 1 : 0; return tasks.sort((a, b) => late(a) - late(b)).map(t => ({ t })); }   /* 일요일 으랏차차는 맨 끝 */
     const am = t => t.id === 'dj3' || t.id === 'dj4' || t.id === 'mn' || t.id === 'tc' || t.id === 'anr' || t.id === 'bag';   /* 동물도감 반복 3분도 아침 (세수 후 독해 전, 2026-12-15) */   /* 아침: 밥 먹으며 팀샬롯 → 독해력자신감 (2026-12-15) */
     const CALC = ['w41', 'w42', 'c4', 'w43', 'w44'];
     /* 하교 후(잠깐 쉬고 바로): 월·금 단꿈수학 강의, 화요일 단꿈노트 */
@@ -614,7 +624,7 @@ const excused = (s, k) => !!((s.days[k] || {}).ex);
 /* ---------- 🤒 아픈 날 (2026-12-26 엄마와 정함) ----------
    days[k].sk = { at: 지오가 누른 때, st: 'wait'|'ok'|'no', ans: 엄마가 답한 때, well: '이제 괜찮아' 누른 때, mom: 엄마가 먼저 누름 }
    지오가 알리면 바로 알람 꺼짐 → 엄마가 리모컨에서 확인하면 ex=true(사정 있는 날과 같은 규칙: −500 없음 · 1/4 주부터 메달은 주말에 채우기) · '아니에요'면 10분 뒤 알람 다시
-   쉬는 날에 다 해서 황금 도장을 받으면 도장만 세고 메달 기준은 안 줄어듦 · 으랏차차 일요일 채우기에서도 쉰 날은 뺌 (둘 다 SICK_FROM부터) */
+   쉬는 날에 다 해서 황금 도장을 받으면 도장만 세고 메달 기준은 안 줄어듦 · 12월 으랏차차 일요일 채우기에서도 쉰 날은 뺌 (SICK_FROM부터) */
 const SICK_FROM = '2026-12-26', SICK_HOLD = 10 * 60000;
 const sickOf = (s, k) => (s.days[k] || {}).sk || null;
 const sickWait = (s, k) => { const x = sickOf(s, k); return !!x && x.st === 'wait'; };
