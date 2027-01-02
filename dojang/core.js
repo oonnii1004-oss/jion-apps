@@ -83,7 +83,7 @@ const ITEMS = {
   rd: { id: 'rd', name: '빨강도형 D2', unit: '쪽', total: 95, base: 17, target: '2027-01-26', step: 4, sub: '하루 4쪽 · 학기엔 주말, 방학엔 화·목·주말' },
   /* 1단계는 6번까지 이미 해서 7번부터 (2027-01-02 엄마) */
   mn: { id: 'mn', name: '미니논술 1단계 순한 맛', unit: '개', total: 50, base: 6, target: null, sub: '화·목 아침 독해 뒤 · 책 순서대로 주제 하나씩, 내 생각 + 이유 쓰기' },
-  mn2: { id: 'mn2', name: '미니논술 2단계 달콤한 맛', unit: '개', total: 50, base: 0, target: null, sub: '1단계 다음 책 · 화·목 하나씩' },
+  mn2: { id: 'mn2', name: '미니논술 2단계 달콤한 맛', unit: '개', total: 50, base: 0, target: null, sub: '51~100번 · 빙고판에서 골라 쓰고 번호 남기기' },
   /* 독해력자신감4는 사기 전이라 뺌 — 추후 결정 (2027-01-02 엄마) · 넣을 때: 여기에 36회로 되살리고 LINES dj의 items 끝에 'dj4' */
   /* 온리원 문제집 순서 (2027-01-02 엄마 확정): 4B → 한국사 독해 1 → (3월 시간표 때) 5A 주 2회 + 사회 자료 독해 5-1 주 2회
      5A 되살릴 때: wj5: { id: 'wj5', name: '완자 공부력 독해 5A', unit: '회', total: 20, base: 0, target: null } */
@@ -518,7 +518,8 @@ function tasksFor(s, k, comp) {
     if (line.id === 'dsn') { const u = Math.ceil(x.from / 2); what = `${u} ${DS_TITLE[u] || ''}`; sub = x.from % 2 ? '1차시 · 생각 펼치기 (워크시트 내려받아서)' : '2차시 · 독후감 완성하기 · 비밀노트에 사진까지'; }
     if (line.id === 'jtk') { const u = Math.ceil(x.from / 2); what = `${u}단원 특강 1·2차시`; sub = '개념강의(25분) → 개념확인 · 평일에 들을 단원 미리보기'; }
     if (line.id === 'sci') { what = x.from <= 5 ? `언어 ${x.from}차시` : `구조 ${x.from - 5}차시`; sub = (x.from > 1 ? '지난 용어 2개 말해 보기 → ' : '') + '강의 + 워크북 → 덮고 내 말로 설명하기'; }
-    if (line.id === 'mini') { what = `${x.id === 'mn2' ? '2단계' : '1단계'} ${x.from}번`; sub = '책 순서대로 · "내 생각은 ___. 왜냐하면 ___."'; }
+    if (line.id === 'mini') { what = `1단계 ${x.from}번`; sub = '책 순서대로 · "내 생각은 ___. 왜냐하면 ___."'; }
+    if (x.id === 'mn2') { const n = (s.days[k] || {}).mnn; what = n ? `2단계 ${n}번` : `2단계 ${x.from}번째 글`; sub = n ? '빙고판에서 고른 주제' : '빙고판에서 하나 골라 쓰기 · 다 쓰면 번호 적기'; }
     if (line.id === 'hanja') { what = HJ_TITLE[x.from] || `${x.from}번`; sub = /정리/.test(what) ? '정리 2쪽' : /맛보기/.test(what) ? '한 권 마지막!' : '하루 4쪽'; }
     if (line.id === 'dj' && isVac(k) && (x.pl || 0) >= 2) {   /* 방학 평일 독해력자신감 2지문: 아침 1지문(dj3) + 오전 1지문(dj3b) */
       const L = n => n <= 6 ? `기술 ${n}회` : `적용 ${n - 6}회`;
@@ -612,6 +613,9 @@ function marksOf(s, id, ch) {
   Object.keys(a).concat(Object.keys(b)).forEach(q => { const v = markOf(s, id, ch, q); if (v) out[q] = v; });
   return out;
 }
+/* 미니논술 2단계(51~100번): 빙고판에서 골라 쓴 주제 번호 — days[날짜].mnn (2027-01-02 엄마) */
+const MN2_FROM = 51, MN2_TO = 100;
+const mn2Used = (s, skip) => Object.entries(s.days || {}).filter(([k, d]) => k !== skip && d && d.mnn && (d.c || {}).mn2 != null).map(([, d]) => Number(d.mnn)).sort((a, b) => a - b);
 const starCount = (s, id, ch) => Object.keys(marksOf(s, id, ch)).length;
 /* 1회독 ☆ 기록을 했는지 (rvd/<책>/<차시> = 기록한 시각) — '기록 안 함'과 '다 맞음(☆ 0개)'을 구분 (2026-12-21) */
 const rvRecorded = (s, id, ch) => !!(((s.rvd || {})[id] || {})[ch]);

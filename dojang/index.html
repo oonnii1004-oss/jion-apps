@@ -216,8 +216,8 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2701021930"></script>
-<script src="guide.js?v=2701021930"></script>
+<script src="core.js?v=2701021945"></script>
+<script src="guide.js?v=2701021945"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -326,6 +326,8 @@ function pToday(s, comp, rw, T) {
     if (!on && needStart(T, id)) { toast('먼저 ▶ 시작을 눌러야 동그라미를 칠 수 있어! (시작을 깜빡하고 이미 했다면 엄마한테 말해 줘)'); const g = b.querySelector('[data-go]'); if (g) { g.classList.add('nudge'); setTimeout(() => g.classList.remove('nudge'), 1200); } return; }
     if (gsOn(T, id) && !on && !b._ok && !gsDone(T, id)) { gsOpen(T, id); return; }
     if (['rd', 'rd3'].includes(id) && !on && !b._ok) { starAsk(T, id, () => { b._ok = true; b.click(); }); return; }
+    if (id === 'mn2' && !on && !b._ok) { mnAsk(T, () => { b._ok = true; b.click(); }); return; }
+    if (on && id === 'mn2') Sync.set(`days/${T}/mnn`, null);
     if (id === 'hk' && !on && hkLec(comp, T) >= 10 && !b._ok) { hkAsk(T, () => { b._ok = true; b.click(); }); return; }
     if ((id === 'dj3' || id === 'dj4' || id === 'wj4' || id === 'hs1' || id === 'wj5') && !gsOn(T, id) && !on && !b._ok && !needStart(T, id)) { djCheck(T, id, () => { b._ok = true; b.click(); }); return; }
     if (id === 'sch' && !on && !b._ok) { schAsk(T, () => { b._ok = true; b.click(); }); return; }
@@ -825,6 +827,21 @@ document.addEventListener('visibilitychange', async () => {   /* 으랏차차 �
   const w = urccWait, t = tasksFor(Sync.state, w.T, compute(Sync.state, w.T)).find(x => x.id === w.id); if (!t || t.checked) { urccWait = null; return; }
   if (await urccHas(w.id === 'urk' ? 'k' : 'w', parseInt(t.what, 10))) { urccWait = null; render(); setTimeout(() => { const b = document.querySelector(`.tile[data-t="${w.id}"]`); if (b) { b._ok = true; b.click(); toast('스티커 확인! 으랏차차 동그라미 ⭕'); } }, 300); }
 });
+/* 미니논술 2단계: 다 쓰면 오늘 고른 주제 번호 남기기 (2027-01-02 엄마) */
+function mnAsk(T, yes) {
+  const used = mn2Used(Sync.state, T), o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="card"><div class="gface">✍️</div><h3>오늘 쓴 주제는 몇 번이야?</h3><p style="color:var(--soft);margin:0 0 10px">빙고판에서 고른 번호를 적어 줘</p>
+    <input id="mnn" type="number" inputmode="numeric" min="${MN2_FROM}" max="${MN2_TO}" placeholder="예: 57" style="width:140px;font-size:28px;text-align:center;border:2px solid var(--line);border-radius:14px;padding:10px"> <b style="font-size:22px">번</b>
+    <p id="mne" style="color:#B3261E;min-height:24px;margin:8px 0"></p>
+    ${used.length ? `<p style="font-size:16px;color:var(--soft);margin:0 0 12px">지금까지 쓴 번호: ${used.join(', ')}</p>` : ''}
+    <button class="btn" id="mny">⭕ 다 썼어!</button><button class="btn ghost" id="mnx" style="margin-top:8px">아직이야</button></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#mnx').onclick = () => o.remove();
+  o.querySelector('#mny').onclick = () => { const n = Number(o.querySelector('#mnn').value), e = o.querySelector('#mne');
+    if (!Number.isInteger(n) || n < MN2_FROM || n > MN2_TO) { e.textContent = `${MN2_FROM}번부터 ${MN2_TO}번 사이 번호를 적어 줘!`; return; }
+    if (used.includes(n)) { e.textContent = `${n}번은 벌써 썼어! 번호를 다시 봐 줘.`; return; }
+    o.remove(); Sync.set(`days/${T}/mnn`, n); yes(); };
+}
 function hkAsk(T, yes) {
   const o = document.createElement('div'); o.className = 'ov';
   o.innerHTML = `<div class="card"><div class="gface">📘</div><p class="gtalk" style="margin:10px 0 16px">틀린 문제, 해설 <b>❶❷❸</b>까지 봤어?<br><span style="font-size:16px;color:var(--soft)">다 맞았으면 응!</span></p><button class="btn" id="hky">응, 다 했어!</button> <button class="btn" id="hkn" style="background:#fff;color:var(--soft);border:1px solid var(--line)">앗, 아직</button></div>`;
