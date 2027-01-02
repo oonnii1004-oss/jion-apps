@@ -128,19 +128,36 @@ def checks_ladder(br):
     print('■ 사다리: 진짜 조작으로 오르고, 내려서고, 다시 내려오기')
     FIND = "()=>{const w=__w,o=[];for(let x=0;x<112;x++)for(let z=0;z<w.SZ;z++){let s=null;for(let y=1;y<26;y++){const l=[w.B.ladder,w.B.ropeladder].includes(w.get(x,y,z));if(l&&s==null)s=y;if(!l&&s!=null){o.push([x,s,y-1,z]);s=null}}}return o}"
     KEY = "const K=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c})),W=m=>new Promise(r=>setTimeout(r,m));"
-    UP = "async([x,y0,y1,z,ox,oz,yw])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+ox,y0+.02,z+oz);P.vel.set(0,0,0);w.setYaw(yw);K('KeyW',1);const t=performance.now();let ok=0;while(performance.now()-t<20000){await W(50);G.closeModal();if(P.pos.y>y1+.9&&P.ground){ok=1;break}}K('KeyW',0);return ok}"
+    UP = "async([x,y0,y1,z,ox,oz,yw])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+ox,y0+.02,z+oz);P.vel.set(0,0,0);w.setYaw(yw);K('KeyW',1);const t=performance.now();let ok=0;while(performance.now()-t<20000){await W(50);G.closeModal();if(P.pos.y>y1+.9&&P.ground){ok=1;break}}K('KeyW',0);return ok||[P.pos.x,P.pos.y,P.pos.z,P.ground,G.paused,w.isLocked(),w.isSitting()].join()}"
     DOWN = "async([x,y0,y1,z])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+.5,y1+.5,z+.5);P.vel.set(0,0,0);K('ShiftLeft',1);const b=document.getElementById('kD');const t=performance.now();while(performance.now()-t<20000&&P.pos.y>y0+.2){await W(50);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));}b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));return P.pos.y<y0+.3}"
     for reg, want in (('sea', 2), ('forest', 1)):
         g = Game(br, False, state('B-14', reg)); L = g.js(FIND); ok(f'{reg} 사다리 {want}개 이상', len(L) >= want, L)
         for l in L:
             r = [g.js(UP, l + [ox, oz, yw]) for ox, oz in ((.5, .5), (.05, .9)) for yw in (0, 1.57, 3.14, 4.71)]
-            ok(f'{reg} {l}: 어느 쪽을 봐도 꼭대기에 내려섬', all(r), r); ok(f'{reg} {l}: ⬇ 로 내려오기', g.js(DOWN, l))
+            ok(f'{reg} {l}: 어느 쪽을 봐도 꼭대기에 내려섬', all(v == 1 for v in r), r); ok(f'{reg} {l}: ⬇ 로 내려오기', g.js(DOWN, l))
         if reg == 'sea':   # 리조트: 1층 → 2층에서 내리기 (뒤로/옆으로)
             x, y0, y1, z = [q for q in L if q[0] == 71][0]
             F2 = "async([x,y0,z,key,yw])=>{" + KEY + "const w=__w,P=w.P_;G.closeModal();P.pos.set(x+.5,y0+.02,z+.5);w.setYaw(yw);K('KeyW',1);let t=performance.now();while(performance.now()-t<15000&&P.pos.y<y0+4.85)await W(20);K('KeyW',0);await W(150);K(key,1);t=performance.now();while(performance.now()-t<6000){await W(40);if(Math.hypot(P.pos.x-x-.5,P.pos.z-z-.5)>1.1)break}K(key,0);await W(900);return [+(P.pos.y-y0).toFixed(2),+(P.pos.x-x).toFixed(1),+(P.pos.z-z).toFixed(1)]}"
             for key, yw in (('KeyS', 0), ('KeyS', 1.57), ('KeyD', 0)):
                 r = g.js(F2, [x, y0, z, key, yw]); ok(f'리조트 2층에서 내려서기 ({key}, {yw})', 4.9 <= r[0] <= 5.3, r)
         ok(f'{reg} 오류 없음', not g.errs, g.errs[:3]); g.close()
+
+def checks_seaplay(br):
+    print('■ 바다 섬: 지오가 갇히거나 못 누르는 곳이 없는지')
+    KEY = "const w=__w,P=w.P_,K=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c})),W=m=>new Promise(r=>setTimeout(r,m));G.closeModal();"
+    g = Game(br, False, state('B-5', 'sea', rpx={'sea': [112.3, 0, 60]}))
+    ok('세상 밖에 저장됐어도 역에서 시작', g.js('Math.hypot(__w.P_.pos.x-20.5,__w.P_.pos.z-94.5)') < 2, g.js('JSON.stringify(__w.P_.pos)')); g.close()
+    g = Game(br, False, state('B-5', 'sea', rpx={'sea': [58.5, 10, 89.5]}, sea={'met': 1, 'mia': 1, 'rod': 1, 'fish': 0, 'shD': '', 'sh': [], 'egg': {'n': 3, 'd': '2020-01-01', 'h': '2020-01-02', 'met': 1}}))
+    for nm, x, z, yw in (('동', 104.5, 50.5, -1.571), ('서', 7.5, 50.5, 1.571), ('남', 70.5, 104.5, 3.142), ('북', 56.5, 7.5, 0)):
+        r = g.js("async([x,z,yw])=>{" + KEY + "P.pos.set(x,9.2,z);P.vel.set(0,0,0);w.setYaw(yw);K('KeyW',1);for(let i=0;i<60;i++){await W(150);G.closeModal()}const e=[P.pos.x,P.pos.y,P.pos.z];w.setYaw(yw+Math.PI);K('Space',1);let t=performance.now();while(performance.now()-t<25000&&Math.hypot(P.pos.x-56,P.pos.z-54)>39){await W(50);G.closeModal()}K('KeyW',0);K('Space',0);w.setJHeld(false);return [e,[P.pos.x,P.pos.y,P.pos.z]]}", [x, z, yw])
+        e, b = r; ok(f'{nm}쪽 끝까지 헤엄쳐도 안 떨어지고 섬으로 돌아옴', e[1] > 1 and 0 < e[0] < 112 and 0 < e[2] < 112 and b[1] > 2 and ((b[0]-56)**2+(b[2]-54)**2)**.5 < 46, r)
+    # 등대: 전망대에서 ⬇ 로 내려와 문으로 나가기
+    r = g.js("async()=>{" + KEY + "P.pos.set(85.5,21.05,34.5);P.vel.set(0,0,0);await W(600);const b=document.getElementById('kD'),vis=getComputedStyle(b).display!=='none';const t=performance.now();while(performance.now()-t<20000&&P.pos.y>14.3){K('ShiftLeft',1);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await W(50)}b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));const y=P.pos.y;if(w.get(84,14,35)===w.B.door)w.toggleDoor({x:84,y:14,z:35,id:w.B.door});await W(300);w.setYaw(Math.PI);K('KeyW',1);await W(4000);K('KeyW',0);return [vis,y,P.pos.y,P.pos.z]}")
+    ok('전망대에서 ⬇ 버튼이 보이고 내려옴', r[0] and r[1] < 14.5, r); ok('등대 문으로 걸어 나감', r[2] < 15 and r[3] > 35.5, r)
+    # 거북이 Tutu: 모래에서 보이고 눌림
+    r = g.js("async()=>{" + KEY + "P.pos.set(66.5,9.1,93.4);P.vel.set(0,0,0);w.setYaw(Math.PI);w.dogPos().set(60,10,88);await W(1500);G.closeModal();w.dogPos().set(60,10,88);const c=w.cam();for(const y of [9.2,9.0,8.8])for(const z of [96.5,95.8]){const V=c.position.clone().set(66.5,y,z).project(c);w.setSel(null,'mine');w.action((V.x+1)/2*innerWidth,(1-V.y)/2*innerHeight,false);await W(100);const t=document.getElementById('box').innerText;if(t.includes('Tutu'))return t}return ''}")
+    ok('모래사장에서 Tutu가 눌림', 'Tutu' in r, r); g.shot('tutu')
+    ok('오류 없음', not g.errs, g.errs[:3]); g.close()
 
 def checks_remote(br):
     print('■ 엄마 리모컨: 겨울왕국 스위치는 완성 전까지 잠김')
