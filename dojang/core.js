@@ -19,10 +19,10 @@ const monOf = k => addD(k, -((dow(k) + 6) % 7));
 
 /* ---------- 기간 ---------- */
 const START = '2026-12-07';          // 도장깨자 시작 (월)
-const VAC_START = '2027-01-06';      // 겨울방학 시작
+const VAC_START = '2027-01-07';      // 겨울방학 첫날 (1/6은 등교·방학식이라 학기 수요일 그대로, 2027-01-02 엄마 확인)
 const VAC_END = '2027-03-01';        // 개학 전날
 const MATH_DAILY = '2027-01-07';     // 단꿈e 수학 매일 시작
-const HK_START = '2027-01-07';       // 한능검 큰별쌤 강의 시작 (월~금 하루 1강)
+const HK_START = '2027-01-07';       // 한능검 큰별쌤 강의 시작 (주 4회 월·화·목·금 하루 1강 — 수요일은 숨 쉬는 날, 2027-01-02)
 const CHUBI_START = '2027-02-11';    // 추비독 녹화본 시작 (첫 숙제 앞부분 2/11 목 → 첫 강의 2/13 토) — 토요일 주1회 (2026-12-26: 한능검 강의 뒤로 옮김)
 const CHUBI_END = '2027-02-27';      // 방학 마지막 추비독 강의일 (토)
 const isVac = k => k >= VAC_START && k <= VAC_END;
@@ -32,7 +32,12 @@ const HOLI = { '2027-02-06': ['tc', 'ds2', 'urk', 'ani', 'hjd'], '2027-02-07': [
 const kickDay = k => isVac(k) && [1, 3, 4, 5].includes(dow(k));   // 방학 킥복싱: 월·수·목·금 15:20
 
 /* ---------- 방학 시간표 (2026-12-26 확정) — 전부 방학 날짜에만 걸림, 지난 날 계획은 그대로 ---------- */
-const GC_START = '2027-02-08';       // 한능검 강의 뒤: 시대별 기출 · 한자 4B(월수금) · 온리원(화목) 시작
+const GC_START = '2027-02-15';       // 한능검 강의(2/12 완강) 뒤: 시대별 기출 · 한자 4B(월수금) 시작 (2027-01-02, 이전 2/8)
+/* 온리원 5학년 1학기 예습 시간표(엄마가 올린 사진, 수학은 단꿈수학이 있어 뺌): 1/4~2/12 · 2/8·9·15는 자율 학습이라 없음
+   2/16부터 본과정 — 시간표가 바뀌면 사진 보고 여기를 고침 (그때까지 하루 두 과목으로 잡아 둠) · 첫 과목은 영어 뒤 점심 전, 둘째 과목은 한능검 뒤 */
+const OO_FROM = '2027-01-04', OO_MAIN = '2027-02-16';
+const OO_SUBJ = { '2027-01-04': ['국어'], '2027-01-05': ['사회'], '2027-01-06': ['국어'], '2027-01-07': ['과학'], '2027-01-08': ['국어', '마스터'], '2027-01-11': ['영어'], '2027-01-12': ['사회'], '2027-01-13': ['국어'], '2027-01-14': ['과학'], '2027-01-15': ['국어', '영어'], '2027-01-18': ['과학'], '2027-01-19': ['사회'], '2027-01-20': ['국어'], '2027-01-21': ['과학'], '2027-01-22': ['국어', '마스터'], '2027-01-25': ['영어'], '2027-01-26': ['사회'], '2027-01-27': ['국어'], '2027-01-28': ['과학'], '2027-01-29': ['국어', '영어'], '2027-02-01': ['과학'], '2027-02-02': ['사회'], '2027-02-03': ['국어'], '2027-02-04': ['과학'], '2027-02-05': ['국어', '마스터'], '2027-02-10': ['영어'], '2027-02-11': ['사회'], '2027-02-12': ['국어', '영어'] };
+const ooSub = k => k < OO_FROM || k > VAC_END ? null : k >= OO_MAIN ? (isWD(k) ? ['첫째 과목', '둘째 과목'] : []) : OO_SUBJ[k] || [];
 const SCI_START = '2027-02-14';      // 단꿈과학 시작 (일) — 1월 정주연 특강 3주와 설이 지난 뒤, 길게 안 끊기게
 const chubiSat = k => k >= CHUBI_START && k <= CHUBI_END && dow(k) === 6;
 const chubiHw = k => chubiSat(addD(k, 1)) || chubiSat(addD(k, 2));   /* 추비독 숙제 날(목·금)은 연산·도형 쉼 */
@@ -40,7 +45,8 @@ const chubiHw = k => chubiSat(addD(k, 1)) || chubiSat(addD(k, 2));   /* 추비�
 const elWr = k => k >= '2027-02-15' && k <= '2027-02-26' && [1, 3, 5].includes(dow(k));
 const elDay = k => elWr(k) || (k >= '2027-02-27' && k <= VAC_END);
 /* 끄적끄적 글쓰기: 월·수에 쓸 글 (금요일은 고쳐 쓰기) */
-const WR_TITLE = { '2027-01-06': ['편지', '사라에게 다시 쓰기'], '2027-01-11': ['독후감 첫단추', '엄마 찾아 삼만 리'], '2027-01-13': ['독후감 첫단추', '강아지똥'], '2027-01-18': ['독후감 첫단추', '강아지똥 · 다른 장면'], '2027-01-20': ['독후감 첫단추', '가방 들어주는 아이'], '2027-01-25': ['독후감 첫단추', '플랜더스의 개'], '2027-01-27': ['독후감 첫단추', '가방 들어주는 아이 · 다른 장면'], '2027-02-01': ['독후감 첫단추', '가방 들어주는 아이 · 또 다른 장면'], '2027-02-03': ['독후감 첫단추', '나쁜 어린이 표'], '2027-02-08': ['독후감 첫단추', '사람은 무엇으로 사는가'], '2027-02-10': ['독후감 첫단추', '나쁜 어린이 표 · 다른 장면'], '2027-03-01': ['독후감 첫단추', '나쁜 어린이 표 · 또 다른 장면'] };
+const wrFix = k => dow(k) === 5 && !WR_TITLE[k];   /* 고쳐 쓰는 금요일 (첫 주 1/8은 새로 쓰는 날) */
+const WR_TITLE = { '2027-01-08': ['편지', '사라에게 다시 쓰기'], '2027-01-11': ['독후감 첫단추', '엄마 찾아 삼만 리'], '2027-01-13': ['독후감 첫단추', '강아지똥'], '2027-01-18': ['독후감 첫단추', '강아지똥 · 다른 장면'], '2027-01-20': ['독후감 첫단추', '가방 들어주는 아이'], '2027-01-25': ['독후감 첫단추', '플랜더스의 개'], '2027-01-27': ['독후감 첫단추', '가방 들어주는 아이 · 다른 장면'], '2027-02-01': ['독후감 첫단추', '가방 들어주는 아이 · 또 다른 장면'], '2027-02-03': ['독후감 첫단추', '나쁜 어린이 표'], '2027-02-08': ['독후감 첫단추', '사람은 무엇으로 사는가'], '2027-02-10': ['독후감 첫단추', '나쁜 어린이 표 · 다른 장면'], '2027-03-01': ['독후감 첫단추', '나쁜 어린이 표 · 또 다른 장면'] };
 const BK_OF = k => k <= '2027-01-12' ? '강아지똥' : k <= '2027-01-26' ? '가방 들어주는 아이' : k <= '2027-02-09' ? '나쁜 어린이 표' : '지오가 고른 책';
 /* 영어 원서: 팀샬롯 Junior A-01~A-17, 한 권에 이야기 다섯 편 */
 const EN_TITLE = [["Butterfly, Lulu", "Wash my Hands", "Too many ants", "A sleepy dog", "Pizza's coming"], ["A kind Tiger", "3 Cicadas", "A Shy Rabbit", "Above The Sky", "1,2,3...50 Birds"], ["Like Superman", "Long Neck Giraffe", "Snail, Slow", "Hungry Earthworm", "My birthday"], ["Alligator, Huge", "Snowman, Snowy", "Unicorn, Smile", "Go to the Library", "Under the Sea"], ["Live on Chimney", "Tadpole, Luis", "Toothache", "Wanna be Red", "My Puppy"], ["I can count 11", "Crawl Crawl", "Lots of Monkeys", "BF, Rebecca", "Love You Most"], ["Add Yellow into Red", "Rain Rain Stop!", "Summer Santa", "Chick Runs Away", "Angry Cheetah"], ["Oink, Oink, Oink", "Thirsty Hippo", "Piggy Bank", "Brush my teeth", "Long, Long, Along"], ["Angry ugly", "8 Candles", "Where, Where, Where", "The Horse Neigh", "Speak English"], ["Upside Down", "Egg Yolk, White", "Some More", "A Dragon Fly", "Corn, Corn, Corn"], ["Parrot, Talky", "Melting Melting", "Move Move Move!", "Hedgehog Family", "Playful Wind"], ["Birthday Party", "Caterpillar, Zee", "Please, Please", "Creepy house", "Hopping Bunny"], ["In The Morning", "Frog Jumps", "Forward Backward", "Jumping Rope!", "1 for 1 Dollar!"], ["Big or Small Shadow", "Super Humid!", "Hardworking Mr. Ant", "Rain All Day Long", "Evaporation"], ["A Quacking Duckling", "Catch 10 ladybugs", "Freezing cold Ice cube", "Do Myself", "Clean up! up! up!"], ["The Wavy Sea!", "The Reptile Fam!", "Sunset Time", "The hungry witch", "As fast as"], ["Hammer & nail", "Catch me if you can!", "A cave man", "The last cicada", "Fill them up!"]];
@@ -77,7 +83,7 @@ const ITEMS = {
   mn: { id: 'mn', name: '미니논술 순한 맛 빙고', unit: '칸', total: 50, base: 0, target: null, sub: '화·목 아침 독해 뒤 · 빙고판에서 주제 하나 골라 내 생각 + 이유 쓰기' },
   dj4: { id: 'dj4', name: '독해력자신감4', unit: '회', total: 36, base: 0, target: null, sub: '독해기술 6회 + 독해적용 30회 · 하루 1지문' },
   dj3: { id: 'dj3', name: '독해력자신감3', unit: '회', total: 36, base: 2, target: '2027-01-16', sub: '독해기술 6회 + 독해적용 30회 · 기술 3회부터' },
-  hk: { id: 'hk', name: '한능검 큰별쌤 22강', unit: '강', total: 22, base: 0, target: '2027-02-05', sub: '강의 듣고 → 당일 확인학습 · 채점·고치기' },
+  hk: { id: 'hk', name: '한능검 큰별쌤 22강', unit: '강', total: 22, base: 0, target: '2027-02-12', sub: '월·화·목·금 · 강의 듣고 → 당일 확인학습 · 채점·고치기' },
   ch2: { id: 'ch2', name: '추비독 2권', unit: '회차', total: 13, base: 5, target: null, sub: '6회차부터 · 강의 전 이틀에 숙제 나눠 풀기' },
   hj4b: { id: 'hj4b', name: '한자 어휘 4B', unit: '번', total: 25, base: 0, target: '2027-04-05', sub: '완자 공부력 · 하루 4쪽 (5일마다 정리 2쪽)' },
   dn2: { id: 'dn2', name: '단꿈논술 비밀 독후 노트', unit: '차시', total: 48, base: 28, target: null, sub: '단꿈독서 단원을 다 들은 다음 화요일 · 1차시 생각 펼치기 → 다음 화요일 2차시 독후감' },
@@ -147,9 +153,9 @@ const LINES = [
   { id: 'mini', name: '글쓰기 · 미니논술', tag: '글쓰기', items: ['mn'], open: VAC_START,
     amt: k => k >= VAC_START && [2, 4].includes(dow(k)) ? 1 : 0 },
   { id: 'hk', name: '한국사 · 한능검 강의', tag: '한국사', items: ['hk'], open: VAC_START, win: k => k >= HK_START,
-    amt: k => k >= HK_START && isWD(k) ? 1 : 0 },
+    amt: k => k >= HK_START && [1, 2, 4, 5].includes(dow(k)) ? 1 : 0 },
   { id: 'hanja', name: '한자 · 한자 어휘', tag: '한자', items: ['hj4b'], open: GC_START,
-    amt: k => k >= GC_START && [1, 3, 5].includes(dow(k)) ? 1 : 0 },   /* 2/8부터 월·수·금 (2026-12-26) */
+    amt: k => k >= GC_START && [1, 3, 5].includes(dow(k)) ? 1 : 0 },   /* 2/15부터 월·수·금 */
   { id: 'chubi', name: '독해 · 추비독 (방학 녹화본)', tag: '독해', items: ['ch2', 'ch3'], open: CHUBI_START, win: k => k >= CHUBI_START && k <= CHUBI_END, only: 'vac',
     amt: k => k >= CHUBI_START && k <= CHUBI_END && dow(k) === 6 && !HOLI[k] ? 1 : 0 },   /* 토요일만 · 설 연휴 2/6은 쉼 → 그 주 숙제 A·B도 없음 */
   /* 으랏차차 하루 1권: 12월 금·토 → 1~2월 일요일 빼고 매일 → 3월 금·토 → 4~5월 쉼(한능검) → 5/28부터 세계사 금·토
@@ -220,7 +226,8 @@ const FIXED = [
   { id: 'note', name: '단꿈노트', tag: '수학', on: (k, ctx) => !!ctx.note },
   { id: 'chA', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwA },
   { id: 'chB', name: '추비독 숙제', tag: '독해', on: (k, ctx) => !!ctx.hwB },
-  { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) && !(k > VAC_START && k < GC_START) && !(isVac(k) && k >= GC_START && ![2, 4].includes(dow(k))), win: k => !(k > VAC_START && k < GC_START) },   /* 방학: 1/7~2/5 쉼, 2/8부터 화·목 (2026-12-26) */
+  { id: 'oo', name: '온리원 학습기', tag: '매일', on: k => k >= START && isWD(k) && (!ooSub(k) || ooSub(k).length > 0), win: k => !ooSub(k) },   /* 방학에도 안 쉼 — 시간표(OO_SUBJ)대로 (2027-01-02) */
+  { id: 'oo2', name: '온리원 둘째 과목', tag: '매일', on: k => !!ooSub(k) && ooSub(k).length > 1 },
   { id: 'tc', name: '팀샬롯', tag: '영어', start: '2026-12-09', on: k => k >= '2026-12-09' },   /* 매일 (2026-12-09부터) */
   { id: 'dkr', name: '단꿈독해', tag: '독해', on: k => false },   /* 2026-12 학기부터 쉼 (프리패스, 단꿈노트 습관이 먼저) — 3월에 다시 정함 */
   { id: 'hjd', name: '한자도감', tag: '한자', on: k => k >= START && (isWE(k) || (dow(k) === 3 && k <= '2027-01-06')) },   /* 토·일 (한자 문제집 없는 날) + 1/6까지 수요일 */
@@ -228,7 +235,7 @@ const FIXED = [
   { id: 'wr', name: '끄적끄적 글쓰기', tag: '글쓰기', on: k => isVac(k) && [1, 3, 5].includes(dow(k)) && !elWr(k) },   /* 월 30분 · 수 20분 · 금 고쳐 쓰기 20분 */
   { id: 'el', name: '선거 준비', tag: '학교', on: k => elDay(k) },
   { id: 'en', name: '영어 원서', tag: '영어', on: k => enOn(k) },   /* 월·수 30분 · 화·목·금 40분 */
-  { id: 'gc', name: '한능검 시대별 기출', tag: '한국사', on: k => isVac(k) && k >= GC_START && isWD(k) },
+  { id: 'gc', name: '한능검 시대별 기출', tag: '한국사', on: (k, ctx) => isVac(k) && k >= GC_START && isWD(k) && !ctx.hk },   /* 강의가 밀려 남은 날엔 강의만 */
   { id: 'bk', name: '독후감 책 읽기', tag: '독서', on: k => isVac(k) && [2, 6].includes(dow(k)) },
   { id: 'hw', name: '학교 숙제', tag: '숙제', start: '2026-12-16', on: k => k >= '2026-12-16' && isSchool(k) },   /* 스쿨리뷰 등 학교 숙제 (학기 평일, 2026-12-16부터) */
   { id: 'ani', name: '동물도감', tag: '매일', on: k => k >= START && (isWD(k) || dow(k) === 6 || !!(HOLI[k] && HOLI[k].includes('ani'))) },   /* 월~금 저녁 + 토요일 보스데이 (주6일) */
@@ -260,7 +267,7 @@ function walletDay(s, k, comp) {   /* 'kept' | 'fine' | 'ex' | null(할 일 없�
    days[k].pz[id] = { st: 'pause'|'stop', at: '66쪽 3번까지', t }  — 진도 있는 책만 (단꿈강의·원리셈·온리원·으랏차차)
    남은 칸이 전부 ⏸/▶이면 '▶ 날' — 황금 도장은 없지만, 한 주에 2번까지는 −500 없음 (3번째부터 −500)
    그날 안 이어서 끝낸 ⏸도 ▶로 셈 · 엄마가 리모컨에서 뺀 날(cfg.pzEx)은 횟수에서 빠짐 */
-const PZ_IDS = ['dg42', 'dg51', 'w41', 'w42', 'c4', 'w43', 'w44', 'oo', 'urk', 'urw'];
+const PZ_IDS = ['dg42', 'dg51', 'w41', 'w42', 'c4', 'w43', 'w44', 'oo', 'oo2', 'urk', 'urw'];
 const PZ_FREE = 2;
 function pzDay(s, k, ts) {
   const pz = ((s.days[k] || {}).pz) || {}, left = ts.filter(t => !t.checked && !NO_FINE.includes(t.id));
@@ -274,7 +281,15 @@ function pzWeek(s, k, comp) {   /* 그 주(월~일) ▶ 날 목록 — 엄마가
   return out;
 }
 function pzToday(s, k) { return Object.keys(((s.days[k] || {}).pz) || {}).filter(id => (((s.days[k] || {}).c) || {})[id] == null); }
+/* 온리원은 날마다 과목이 달라서: 바로 앞 온리원 날에 못 끝낸 과목을 첫 칸에 알려 줌 */
+function ooLeft(s, k) {
+  if (!ooSub(k)) return '';
+  for (let i = 1; i <= 7; i++) { const d = addD(k, -i), sb = ooSub(d); if (!sb) return ''; if (!sb.length) continue;
+    const x = s.days[d] || {}; return ['oo', 'oo2'].filter(q => (x.pz || {})[q] && (x.c || {})[q] == null).map(q => x.pz[q].at).join(', '); }
+  return '';
+}
 function pzPrev(s, k, id) {   /* 최근 7일 안에 ⏸/▶하고 못 끝낸 기록 → 오늘 칸에 '어제 여기까지' */
+  if ((id === 'oo' || id === 'oo2') && ooSub(k)) { const at = id === 'oo' ? ooLeft(s, k) : ''; return at ? { d: addD(k, -1), at, oo: true } : null; }
   for (let i = 1; i <= 7; i++) { const d = addD(k, -i), x = (s.days[d] || {}); const z = (x.pz || {})[id];
     if ((x.c || {})[id] != null) return null; if (z) return { d, at: z.at }; }
   return null;
@@ -307,9 +322,9 @@ function dayPlan(s, k, comp) {   /* [{ label, start, rows: [{ t, at } | { rest, 
   const ord = ['아침', '하교 후', '오전', '오후', '저녁']; blocks.sort((a, b) => ord.indexOf(a.label) - ord.indexOf(b.label));
   blocks.forEach(b => { let m = b.start; const out = [];
     b.rows.forEach((r, i) => { const d = durOf(k, r.t);
-      if (r.t.id === 'en' && i > 0) {   /* 영어는 정해진 시각에: 첫날 10:00, 그다음부터 11:00 · 추비독 숙제 날은 10분 쉬고 */
+      if (r.t.id === 'en' && i > 0) {   /* 영어는 정해진 시각에: 11:00 · 추비독 숙제 날은 10분 쉬고 */
         if (out.length && out[out.length - 1].rest) m = out.pop().at;
-        const to = Math.max(k === VAC_START ? 600 : 660, m + 10); out.push({ gap: `☕ ${Math.floor(to / 60)}:${pad(to % 60)}까지 쉬기`, at: m, dur: to - m, hold: true }); m = to; }
+        const to = Math.max(660, m + 10); out.push({ gap: `☕ ${Math.floor(to / 60)}:${pad(to % 60)}까지 쉬기`, at: m, dur: to - m, hold: true }); m = to; }
       if (!isVac(k) && b.label === '아침' && r.t.id !== 'tc' && m < 7 * 60 + 55) { if (i > 0) out.push({ gap: '🪥 세수·치카', at: m }); m = 7 * 60 + 55; }   /* 밥+팀샬롯 → 세수·치카 → 7:55 반복·독해 */
       out.push({ t: r.t, at: m, dur: d }); m += d;
       if (b.label !== '아침' && d >= 20 && i < b.rows.length - 1) { out.push({ rest: true, at: m, dur: REST_MIN, after: r.t.id }); m += REST_MIN; } });
@@ -442,7 +457,7 @@ function compute(s, upto, opt) {
     const part = chubiPart(s, k), chId = curOf(LINES.find(l => l.id === "chubi"), k);
     if (part && chId) p.hw = { id: chId, n: prog[chId] + 1, part };
     const pk = isSchool(k) ? prevSchool(k) : null;
-    const ctx = { note: p.note, hwA: p.hw && part === 'A', hwB: p.hw && part === 'B', bag: !!(pk && ((s.days || {})[pk] || {}).sn === 1) };
+    const ctx = { hk: !!p.line.hk, note: p.note, hwA: p.hw && part === 'A', hwB: p.hw && part === 'B', bag: !!(pk && ((s.days || {})[pk] || {}).sn === 1) };
     p.fixed = FIXED.filter(f => fixedOn(s, f, k, ctx)).map(f => f.id);
     plan[k] = p;
     const future = opt.assumeAfter && k > opt.assumeAfter;
@@ -517,7 +532,8 @@ function tasksFor(s, k, comp) {
     if (fid === 'bag') { what = '사인받은 가정통신문'; sub = '가방에 넣고 학교에 내기'; }
     if (fid === 'hw' && isSchool(k)) sub = '알림장에 적힌 오늘 숙제';
     let short = '';
-    if (fid === 'wr') { const w = WR_TITLE[k]; if (dow(k) === 5) { what = '고쳐 쓰기'; sub = '이번 주 글 하나를 골라 파란 펜으로 더 멋지게'; short = '고쳐 쓰기'; } else { what = w ? `${w[0]} · ${w[1]}` : '독후감 첫단추'; sub = w && w[0] === '편지' ? '주인공에게 편지 · 끝말은 끝까지 "~어, ~야"' : '기억나는 장면 하나 + 내 마음과 이유 · 끝말은 끝까지 "~다"'; short = w ? w[1].split(' · ')[0] : ''; } }
+    if ((fid === 'oo' || fid === 'oo2') && ooSub(k)) { what = ooSub(k)[fid === 'oo' ? 0 : 1] || ''; sub = k < OO_MAIN ? '강의 → 문제 → 틀린 문제 고치기 · 수학 빼고' : '온리원 시간표 보고 · 강의 → 문제 → 틀린 문제 고치기'; short = what; }
+    if (fid === 'wr') { const w = WR_TITLE[k]; if (wrFix(k)) { what = '고쳐 쓰기'; sub = '이번 주 글 하나를 골라 파란 펜으로 더 멋지게'; short = '고쳐 쓰기'; } else { what = w ? `${w[0]} · ${w[1]}` : '독후감 첫단추'; sub = w && w[0] === '편지' ? '주인공에게 편지 · 끝말은 끝까지 "~어, ~야"' : '기억나는 장면 하나 + 내 마음과 이유 · 끝말은 끝까지 "~다"'; short = w ? w[1].split(' · ')[0] : ''; } }
     if (fid === 'el') { what = elWr(k) ? '정한 내용으로 준비하기' : '소리 내어 5분 연습'; short = '준비'; }
     if (fid === 'en') { const e = enInfo(s, k); if (e) { const x = enName(e.n);
       if (e.mode === 'read') { what = `읽는 날 · ${x.no} ${x.title}`; sub = '눈 감고 듣기 → 보면서 듣기 → 뜻 → 한 문장씩 세 번 따라 하기 → 같이 → 혼자 → 17시제 말하기'; short = `읽기 ${x.no}`; }
@@ -531,9 +547,9 @@ function tasksFor(s, k, comp) {
 }
 
 /* ---------- 방학 하루 시간 배치 (오전 9:00 · 오후 13:00 · 저녁 18:30) ---------- */
-const DUR = { jt: 55, sci: 40, sch: 5, bag: 1, note: 20, dg42: 70, dg51: 70, w41: 25, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, rd3: 20, dj3: 25, dj4: 25, mn: 10, wr: 20, el: 20, en: 40, gc: 50, bk: 30, dn2: 30, dj3b: 25, hk: 80, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, hw: 10, tc: 20, hj4b: 15, hjd: 15, ani: 10, anr: 3, ds2: 30, dkr: 40, urk: 30, urw: 30 };
+const DUR = { jt: 55, sci: 40, sch: 5, bag: 1, note: 20, dg42: 70, dg51: 70, w41: 25, w42: 25, w43: 25, w44: 25, c4: 25, rd: 20, rd3: 20, dj3: 25, dj4: 25, mn: 10, wr: 20, el: 20, en: 40, gc: 50, bk: 30, dn2: 30, dj3b: 25, hk: 80, chA: 40, chB: 40, ch2: 100, ch3: 100, oo: 30, oo2: 30, hw: 10, tc: 20, hj4b: 15, hjd: 15, ani: 10, anr: 3, ds2: 30, dkr: 40, urk: 30, urw: 30 };
 const SLOT = { note: 0, dg42: 0, dg51: 0, w41: 0, w42: 0, w43: 0, w44: 0, c4: 0, rd: 0, rd3: 0, dj3: 1, dj4: 1, mn: 1, dn2: 1, hk: 0, chA: 1, chB: 1, ch2: 1, ch3: 1, oo: 1, tc: 1, ds2: 1, dkr: 1, hj4b: 2, hjd: 0, ani: 2, anr: 1, urk: 2, urw: 2 };
-const ORDER = ['sci', 'sch', 'anr', 'note', 'dg42', 'dg51', 'hw', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3b', 'hk', 'gc', 'ch2', 'ch3', 'chA', 'chB', 'en', 'dj3', 'dj4', 'mn', 'wr', 'oo', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd', 'bk', 'el'];   /* 하교 후 순서: 단꿈 → 숙제 → 원리셈 → 온리원 → 동물도감 → 한자 (2026-12-15) */
+const ORDER = ['sci', 'sch', 'anr', 'note', 'dg42', 'dg51', 'hw', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3b', 'hk', 'gc', 'ch2', 'ch3', 'chA', 'chB', 'en', 'dj3', 'dj4', 'mn', 'wr', 'oo', 'oo2', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd', 'bk', 'el'];   /* 하교 후 순서: 단꿈 → 숙제 → 원리셈 → 온리원 → 동물도감 → 한자 (2026-12-15) */
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /* 반환: [{ t: 할 일 }, { info: '점심' }, ...] — 방학이 아니면 시간 없이 순서만 */
 function dayLayout(s, k, comp) {
@@ -548,14 +564,14 @@ function dayLayout(s, k, comp) {
     return tasks.filter(am).sort((a, b) => ['tc', 'anr', 'dj3', 'dj4', 'mn', 'bag'].indexOf(a.id) - ['tc', 'anr', 'dj3', 'dj4', 'mn', 'bag'].indexOf(b.id)).map(t => ({ t, time: '아침' })).concat(tasks.filter(pm).sort((a, b) => { const r = t => t.id === 'sch' ? 0 : t.id === 'hw' ? 1 : t.id === 'anr' ? 2 : 3; return r(a) - r(b); }).map(t => ({ t, time: '하교 후' })), tasks.filter(t => !am(t) && !pm(t)).sort((a, b) => a.id === 'anr' ? (b.id === 'ani' ? -1 : 1) : b.id === 'anr' ? (a.id === 'ani' ? 1 : -1) : 0).map(t => ({ t, time: '저녁' })));   /* 목요일 반복 한 판은 저녁 미션(동물도감) 바로 앞 */
   }
   /* 방학 (2026-12-21 확정): 평일 아침(밥+팀샬롯 → 독해 1지문) · 오전 8:30 단꿈(노트→강의) → 원리셈 → 빨강 → 독해 2번째 → 추비독 숙제(목·금)
-     · 오후 13:00 반복 → 한능검 (화요일은 나머지까지 다 끝내면 자유) · 저녁 18:40 (킥복싱 날) 온리원 → 으랏차차 → 동물도감 → 한자
+     · 오후 13:00 반복 → 한능검 (화요일은 나머지까지 다 끝내면 자유) · 온리원은 영어 뒤 점심 전(둘째 과목은 한능검 뒤) · 저녁 18:40 (킥복싱 날) 으랏차차 → 동물도감 → 한자
      · 토 오전 10:00 원리셈 → 빨강 → 독해 → 추비독 강의 / 오후 14:00 단꿈독서 → 으랏차차 → 동물도감 → 한자도감 · 일 오전만 */
   const d = dow(k), lab = id => {
     if (id === 'tc') return '아침';
     if (isWE(k)) return d === 6 && ['ds2', 'urk', 'urw', 'bk', 'ani', 'hjd', 'el'].includes(id) ? '오후' : '오전';
     if (id === 'dj3' || id === 'dj4' || id === 'mn' || id === 'wr' || (id === 'el' && elWr(k))) return '아침';
-    if (['note', 'dg42', 'dg51', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3b', 'chA', 'chB', 'en'].includes(id)) return '오전';
-    if (['anr', 'hk', 'gc'].includes(id) || d === 2) return '오후';
+    if (['note', 'dg42', 'dg51', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3b', 'chA', 'chB', 'en', 'oo'].includes(id)) return '오전';
+    if (['anr', 'hk', 'gc', 'oo2'].includes(id) || d === 2) return '오후';
     return '저녁';
   };
   const WEO = ['jt', 'sci', 'w41', 'w42', 'c4', 'w43', 'w44', 'rd', 'rd3', 'dj3', 'dj4', 'ch2', 'ch3', 'ani', 'hjd', 'el'];   /* 주말 오전 순서 (추비독 강의는 문제집 뒤) */

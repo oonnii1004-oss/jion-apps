@@ -216,14 +216,14 @@ textarea{width:100%;min-height:110px;font:inherit;font-size:20px;padding:12px 14
   </div>
 </div>
 <div id="toast"></div>
-<script src="core.js?v=2701021245"></script>
-<script src="guide.js?v=2701021245"></script>
+<script src="core.js?v=2701021500"></script>
+<script src="guide.js?v=2701021500"></script>
 <script src="english.js?v=2612261900"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['오늘', '이번 주', '완결 지도', '전체 흐름', '회독', '소원', '공부 방법'];
 const TAGC = { '수학': 't-m', '과학': 't-f', '연산': 't-c', '원리셈': 't-c', '빨강연산': 't-c', '도형': 't-c', '국어': 't-f', '독해': 't-f', '글쓰기': 't-f', '고정': 't-f', '매일': 't-f', '한국사': 't-h', '영어': 't-e', '한자': 't-j', '독서': 't-h', '숙제': 't-c', '학교': 't-c' };
-const SHORT = { jt: '정주연 특강', sci: '단꿈과학', sch: '알림장', bag: '가방 챙기기', hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', mn: '미니논술', wr: '끄적끄적 글쓰기', el: '선거 준비', en: '영어 원서', gc: '한능검 기출', bk: '독후감 책 읽기', dn2: '단꿈논술', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
+const SHORT = { oo2: '온리원 둘째', jt: '정주연 특강', sci: '단꿈과학', sch: '알림장', bag: '가방 챙기기', hw: '학교 숙제', anr: '동물도감 반복', w41: '원리셈 4-1', urk: '으랏차차 한국사', urw: '으랏차차 세계사', dg42: '단꿈수학 4-2', dg51: '단꿈수학 5-1', w42: '원리셈 4-2', c4: '빨강연산 C4', w43: '원리셈 4-3', w44: '원리셈 4-4', rd: '빨강도형 D2', rd3: '빨강도형 D3', dj3: '독해력자신감3', dj4: '독해력자신감4', mn: '미니논술', wr: '끄적끄적 글쓰기', el: '선거 준비', en: '영어 원서', gc: '한능검 기출', bk: '독후감 책 읽기', dn2: '단꿈논술', dj3b: '독해력자신감3', hk: '한능검', ch2: '추비독 강의', ch3: '추비독 강의', chA: '추비독 숙제', chB: '추비독 숙제', note: '단꿈노트', oo: '온리원', tc: '팀샬롯', dkr: '단꿈독해', ds2: '단꿈독서', hj4b: '한자 어휘 4B', hjd: '한자도감', ani: '동물도감' };
 const UNIT = it => it.unit === 'Day' ? ' Day' : it.unit;
 const FALLBACK = { hw: '스쿨리뷰 등', oo: '학습기', tc: '', dkr: '문풀 → 강의', hjd: '새 낱말 추측', ani: '가볍게', anr: '반복 한 판 3분' };
 const FAR = '2027-12-31';
@@ -280,7 +280,7 @@ function pToday(s, comp, rw, T) {
   if (T >= VAC_START && !(s.cfg || {}).vacOpenSeen) {
     const nb = LINES.filter(l => l.open === VAC_START).map(l => ITEMS[l.items[0]].name);
     const hkDone = (spans(compute(s, FAR, { assumeAfter: addD(T, -1) })).hk || {}).e;
-    h += `<div class="cheer" style="background:var(--goldbg);color:#633806"><b style="color:#8A6A00">🎉 방학 도장이 열렸다!</b><p>새 책 ${nb.length}권: ${esc(nb.join(' · '))}</p><small style="color:#8A6A00">완결 지도 아래쪽에 생겼어. 하나씩 완결 도장 받아 보자!</small>${T < HK_START ? `<p style="font-size:17px;margin-top:8px">📘 내일부터 한능검 시작! 큰별쌤이랑 하루 1강씩 22강을 가면, ${hkDone ? fmtMD(hkDone) + '에 ' : ''}완결이야. 그다음엔 5/23 시험까지 기출로 달려!</p>` : ''}<button id="vacok" style="border-color:var(--gold);color:#8A6A00">좋아!</button></div>`;
+    h += `<div class="cheer" style="background:var(--goldbg);color:#633806"><b style="color:#8A6A00">🎉 방학 도장이 열렸다!</b><p>새 책 ${nb.length}권: ${esc(nb.join(' · '))}</p><small style="color:#8A6A00">완결 지도 아래쪽에 생겼어. 하나씩 완결 도장 받아 보자!</small>${T <= HK_START ? `<p style="font-size:17px;margin-top:8px">📘 ${T < HK_START ? '내일' : '오늘'}부터 한능검 시작! 큰별쌤이랑 하루 1강씩 22강을 가면, ${hkDone ? fmtMD(hkDone) + '에 ' : ''}완결이야. 그다음엔 5/23 시험까지 기출로 달려!</p>` : ''}<button id="vacok" style="border-color:var(--gold);color:#8A6A00">좋아!</button></div>`;
   }
   /* 엄마의 응원: 처음 한 번만 안내, 그 뒤로는 하루 하나 */
   const ch = cheerOf(s, T), introNeed = !(s.cfg || {}).cheerSeen;
@@ -449,7 +449,7 @@ function planView(s, T, comp, plan) {
         <span class="body"><span><span class="tag ${TAGC[t.tag] || 't-f'}">${t.tag}</span> <span class="nm">${esc(SHORT[t.id] || t.name)}</span></span>
         <span class="amt">${esc(t.what || (FALLBACK[t.id] ?? '오늘 할 일'))}</span>${t.sub ? `<span class="sb">${esc(t.sub)}</span>` : ''}
         ${z ? (z.st === 'stop' ? `<span class="pzt s">▶ 여기까지만 · ${esc(z.at)} · 남은 건 내일 맨 앞으로</span>` : z.go ? `<span class="pzt p">이어서 하는 중 · ${esc(z.at)}부터</span>` : `<span class="pzt p">⏸ ${esc(z.at)} · 다녀와서 이어서 하자</span><span class="go res" data-res="${t.id}" role="button">▶ 이어서 하기</span>`) : ''}
-        ${pv ? `<span class="pzt s">어제 ${esc(pv.at)} 했어 · 거기서부터 ▶</span>` : ''}
+        ${pv ? `<span class="pzt s">${pv.oo ? `지난번에 ${esc(pv.at)} 했어 · 그것부터 마저 하자 ▶` : `어제 ${esc(pv.at)} 했어 · 거기서부터 ▶`}</span>` : ''}
         ${z ? '' : timer(T, t)}${f4Tile(T, t, point)}</span>
         ${t.checked ? '<span class="ring"></span>' : ''}</button>`;
     });
@@ -506,7 +506,7 @@ function startTile(T, id) {
   if (schGate(T, id)) { toast('먼저 🏫 알림장·가정통신문부터! 엄마한테 보여주고 시작하자'); return; }
   const info = dueInfo(T), late = info && info.id === id && Date.now() - info.due > 3 * 60000 ? Math.round((Date.now() - info.due) / 60000) : 0;
   const go = est => { Sync.set(`days/${T}/t/${id}`, Object.assign({ s: Date.now() }, est ? { est } : {}, late ? { late } : {})); toast(est ? `${est}분 예상! 시작~ 다 하면 칸을 눌러 동그라미 ⏱` : '시작! 다 하면 칸을 눌러 동그라미 ⏱'); if (gsOn(T, id)) { $('#toast').style.display = 'none'; gsOpen(T, id); } };
-  const go2 = est => { go(est); if ((id === 'dj3' || id === 'dj4') && !gsOn(T, id)) setTimeout(() => djCard(T, id), 300); };   /* 1/6부터는 guide.js 단계별 화면이 같은 안내를 함 */
+  const go2 = est => { go(est); if ((id === 'dj3' || id === 'dj4') && !gsOn(T, id)) setTimeout(() => djCard(T, id), 300); };   /* 1/7부터는 guide.js 단계별 화면이 같은 안내를 함 */
   if (EST_IDS.includes(id)) estAsk(id, go2); else go2(0);
 }
 /* 📖 독해력자신감 순서 안내 (2026-12-30): 시작할 때 한 번 → 공부 중엔 종이 책갈피 → 끝날 때 확인 2개
@@ -625,22 +625,24 @@ function pickAt(T, t, save) {
   const st = { p: pg0 ? Number(pg0) : null, n: null, m: null, subj: [] };
   const o = document.createElement('div'); o.className = 'ov';
   const stepper = (k, lab, unit, big) => `<div class="stp"><span>${lab}</span><button data-k="${k}" data-d="-${big}">−${big}</button><button data-k="${k}" data-d="-1">−1</button><b id="v-${k}">—</b><span>${unit}</span><button data-k="${k}" data-d="1">+1</button><button data-k="${k}" data-d="${big}">+${big}</button></div>`;
-  const body = id === 'oo' ? `<p style="margin:0 0 10px;font-size:17px">끝낸 과목을 눌러 줘</p><div class="chips">${['국어', '수학', '사회', '과학', '영어'].filter(x => !(x === '수학' && /수학 빼고/.test(t.sub || ''))).map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>`
+  const ooS = ooSub(T) && (id === 'oo' || id === 'oo2') ? (ooSub(T)[id === 'oo' ? 0 : 1] || '') : '';   /* 방학 온리원: 한 칸에 한 과목 */
+  const body = ooS ? `<p style="margin:0 0 10px;font-size:17px">${esc(ooS)}, 여기까지 했어!</p><div class="chips">${['강의 중간까지', '강의 끝까지', '문제 중간까지'].map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>` : id === 'oo' || id === 'oo2' ? `<p style="margin:0 0 10px;font-size:17px">끝낸 과목을 눌러 줘</p><div class="chips">${['국어', '수학', '사회', '과학', '영어', '마스터'].filter(x => !(x === '수학' && /수학 빼고/.test(t.sub || ''))).map(x => `<button class="chip" data-sj="${x}">${x}</button>`).join('')}</div>`
     : lec ? stepper('m', `${esc(t.what || '')} 강의`, '분까지', 5) : calc ? stepper('p', '', '쪽', 10) + stepper('n', '', '번까지', 5) : stepper('p', '', '쪽까지', 10);
   o.innerHTML = `<div class="card"><p class="gtalk" style="margin:0 0 12px">어디까지 했어?</p>${body}<p id="pkerr" style="color:#C0392B;font-size:15px;min-height:20px;margin:8px 0 0"></p><button class="btn" id="pks">적어 두기</button> <button class="btn" id="pkx" style="background:none;color:var(--soft)">취소</button></div>`;
   document.body.appendChild(o);
   const show = () => ['p', 'n', 'm'].forEach(k => { const e = o.querySelector('#v-' + k); if (e) e.textContent = st[k] == null ? '—' : st[k]; });
   show();
   o.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, d = Number(b.dataset.d); st[k] = Math.max(1, (st[k] == null ? (d > 0 ? 0 : 1) : st[k]) + d); o.querySelector('#pkerr').textContent = ''; show(); });
-  o.querySelectorAll('[data-sj]').forEach(b => b.onclick = () => { const x = b.dataset.sj, i = st.subj.indexOf(x); if (i < 0) st.subj.push(x); else st.subj.splice(i, 1); b.classList.toggle('on', i < 0); o.querySelector('#pkerr').textContent = ''; });
+  o.querySelectorAll('[data-sj]').forEach(b => b.onclick = () => { const x = b.dataset.sj; if (ooS) { st.subj = [x]; o.querySelectorAll('[data-sj]').forEach(y => y.classList.toggle('on', y === b)); o.querySelector('#pkerr').textContent = ''; return; } const i = st.subj.indexOf(x); if (i < 0) st.subj.push(x); else st.subj.splice(i, 1); b.classList.toggle('on', i < 0); o.querySelector('#pkerr').textContent = ''; });
   o.querySelector('#pkx').onclick = () => o.remove();
   o.querySelector('#pks').onclick = () => {
     let at = null;
-    if (id === 'oo') at = st.subj.length ? st.subj.join('·') + ' 끝' : null;
+    if (ooS) at = st.subj.length ? `${ooS} ${st.subj[0]}` : null;
+    else if (id === 'oo' || id === 'oo2') at = st.subj.length ? st.subj.join('·') + ' 끝' : null;
     else if (lec) at = st.m ? `${t.what || ''} ${st.m}분까지`.trim() : null;
     else if (calc) at = st.p && st.n ? `${st.p}쪽 ${st.n}번까지` : null;
     else at = st.p ? `${st.p}쪽까지` : null;
-    if (!at) { o.querySelector('#pkerr').textContent = id === 'oo' ? '끝낸 과목을 하나 이상 눌러 줘!' : '숫자를 골라 줘!'; return; }
+    if (!at) { o.querySelector('#pkerr').textContent = ooS ? '어디까지 했는지 하나 눌러 줘!' : id === 'oo' || id === 'oo2' ? '끝낸 과목을 하나 이상 눌러 줘!' : '숫자를 골라 줘!'; return; }
     o.remove(); save(at);
   };
 }
@@ -884,7 +886,7 @@ function pWeek(s, comp, rw, T) {
   /* 한 줄로 묶어 보여 줄 것: 추비독 숙제 앞·뒤와 강의 → '추비독' 한 줄 */
   const rowOf = id => ({ w41: 'calc', chA: 'chubi', chB: 'chubi', ch2: 'chubi', ch3: 'chubi', dj3: 'dj', dj4: 'dj', dj3b: 'dj', dg42: 'math', dg51: 'math', jt: 'math', rd3: 'rd', w42: 'calc', c4: 'calc', w43: 'calc', w44: 'calc' })[id] || id;
   const RNAME = { rd: '빨강도형', chubi: '추비독', dj: '독해력자신감', math: '단꿈수학', calc: '원리셈·빨강연산' };
-  const order = ['sch', 'bag', 'anr', 'note', 'math', 'sci', 'hw', 'calc', 'rd', 'en', 'hk', 'gc', 'chubi', 'dj', 'mn', 'wr', 'el', 'bk', 'oo', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
+  const order = ['sch', 'bag', 'anr', 'note', 'math', 'sci', 'hw', 'calc', 'rd', 'en', 'hk', 'gc', 'chubi', 'dj', 'mn', 'wr', 'el', 'bk', 'oo', 'oo2', 'tc', 'dkr', 'ds2', 'dn2', 'urk', 'urw', 'ani', 'hj4b', 'hjd'];
   const rows = [], seen = {};
   days.forEach(k => { if (k < START) return; tasksFor(s, k, big).forEach(t => { const r = rowOf(t.id); if (!seen[r]) { seen[r] = 1; rows.push({ id: r, tag: t.tag }); } }); });
   rows.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));   /* 목록에 없는 줄은 맨 아래로 (맨 위로 튀지 않게) */
@@ -983,7 +985,7 @@ function pFlow(s, comp, rw, T, proj) {
   const sp = spans(proj), N = diffD(FL0, FL1) + 1, X = k => (Math.max(0, Math.min(N, diffD(FL0, k))) / N * 100).toFixed(2) + '%';
   const W = (a, b) => (Math.max(0.6, (diffD(a, b) + 1) / N * 100)).toFixed(2) + '%';
   /* 기출: 강의 끝난 다음 날부터 시험까지 (2월 첫 기출부터) */
-  const hkE = sp.hk ? sp.hk.e : null, gcS = hkE ? addD(hkE, 1) : null;
+  const hkE = sp.hk ? sp.hk.e : null, gcS = hkE ? (addD(hkE, 1) < GC_START ? GC_START : addD(hkE, 1)) : null;
   const info = {};
   let bg = `<div class="flbg vac" style="left:${X(VAC_START)};width:${W(VAC_START, VAC_END)}"></div>`;
   for (let m = 0; m < 13; m++) { const d = new Date(2026, 11 + m, 1), k = dkey(d); bg += `<div class="flbg ml" style="left:${X(k)}"></div>`; }

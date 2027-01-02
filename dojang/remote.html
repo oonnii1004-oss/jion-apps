@@ -52,7 +52,7 @@ textarea{min-height:120px}
 <div id="page"></div>
 <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
 <div id="toast"></div>
-<script src="core.js?v=2701021245"></script>
+<script src="core.js?v=2701021500"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PAGES = ['날짜별 확인', '글 확인', '소원 승인', '☆ 문제 목록', '진도·멘트', '요일 설정', '👛 용돈 지갑', '연결·백업'];
@@ -116,7 +116,7 @@ function timeCard(s, comp, T) {
 function enCardM(s, T) {
   if (T > VAC_END) return ''; const p = (s.cfg || {}).enpk, k = T < EN_START ? EN_START : T, w = enWm(s, k); let rd = 0; Object.entries(s.days).forEach(([q, d]) => { if (q >= EN_START && ((d || {}).c || {}).en != null) { const e = enInfo(s, q); if (e && e.mode === 'read') rd++; } });
   return `<div class="card"><div class="h2">🎧 영어 원서</div><div class="row"><div><b>소리 파일</b><div class="note">${p ? `${hm(p.at)}에 ${esc(p.d || '')}에서 넣었어요 (${p.n}편)` : "아직 안 넣었어요. 지오 태블릿 → 도장깨자 → 맨 아래 '공부 방법' → '영어 소리'"}</div></div><b>${p ? '있음' : '없음'}</b></div>
-    <div class="row"><div><b>읽은 이야기</b><div class="note">${rd ? `${enName(rd).no} ${esc(enName(rd).title)}까지` : '1월 6일에 A-01 1편부터 시작해요'}</div></div><b>${rd}편</b></div>
+    <div class="row"><div><b>읽은 이야기</b><div class="note">${rd ? `${enName(rd).no} ${esc(enName(rd).title)}까지` : '1월 7일에 A-01 1편부터 시작해요'}</div></div><b>${rd}편</b></div>
     <div style="padding-top:9px"><b>한 편 쓰는 단계</b><div class="note">고친 문장이 두 개 이하인 날이 세 번 이어지면 저절로 다음 단계로 가요. 바꾸고 싶을 때만 누르세요. 다음 쓰는 날부터 바뀌어요.</div><div class="opt">${EN_WM.map((x, j) => `<button class="b ${x === w ? 'ink' : ''}" data-enwm="${j}">${x} 쓰기</button>`).join('')}</div></div></div>`;
 }
 
@@ -176,7 +176,7 @@ function pDays(s, comp, T) {
 
 /* 글 확인: 월·수 글쓰기 사진 → ♥ 문장·파란 펜 미션 → 지오 화면에 열림 (2026-12-26)
    wrv/<날짜> = { heart, why, mission, none, star, text, chk, st: draft(Claude 검수)|ok(엄마 확인)|blur(다시 찍기)|re(다시 찍음), at, seen } */
-const wrList = (s, T) => { const a = []; for (let i = 0; i < 21; i++) { const k = addD(T, -i); if (k >= VAC_START && dow(k) !== 5 && (((s.days[k] || {}).c) || {}).wr != null) a.push(k); } return a; };
+const wrList = (s, T) => { const a = []; for (let i = 0; i < 21; i++) { const k = addD(T, -i); if (k >= VAC_START && !wrFix(k) && (((s.days[k] || {}).c) || {}).wr != null) a.push(k); } return a; };
 const wrWait = (s, k) => !['ok', 'blur'].includes(((s.wrv || {})[k] || {}).st);
 const WR_MI = ['"멋졌다" 앞에 어떤 점이 그랬는지 붙여 보자.', '마음 뒤에 "왜냐하면"을 넣어 이유를 써 보자.', '끝말을 모두 "~다"로 맞춰 보자.', '누가, 어디서 했는지 넣어 보자.'];
 const wrMi = k => (WR_TITLE[k] || [])[0] === '편지' ? WR_MI.map(x => x.replace('"멋졌다"', '"멋졌어"').replace('"~다"로', '"~어, ~야"로')) : WR_MI;
@@ -184,7 +184,7 @@ let wrDraft = {}, wrPic = {};
 function pWrite(s, comp, T) {
   const L = wrList(s, T);
   let h = `<div class="card"><div class="h2">글 확인</div><div class="note">공책 사진을 보고 제일 좋은 문장(♥)과 금요일 파란 펜 미션을 하나만 적어 주세요. '확인했어요'를 누르면 지오 화면에 열려요. 미션을 안 적어도 금요일엔 지오가 스스로 고칠 곳을 찾게 안내해요.</div></div>`;
-  if (!L.length) h += `<div class="card"><div class="note">아직 올라온 글이 없어요. 1월 6일부터 월·수 글이 여기에 모여요.</div></div>`;
+  if (!L.length) h += `<div class="card"><div class="note">아직 올라온 글이 없어요. 1월 8일 편지부터 여기에 모여요.</div></div>`;
   L.forEach(k => { const r = Object.assign({}, (s.wrv || {})[k], wrDraft[k]), d = s.days[k] || {}, g = ((d.gs || {}).wr || {}).v || {}, w = WR_TITLE[k] || ['독후감 첫단추', ''], st = r.st, n = Number((d.np || {}).wr) || 0;
     h += `<div class="card" ${wrWait(s, k) ? 'style="border-color:#E0A03F"' : ''}><b>${fmtMD(k)} (${WD[dow(k)]}) ${esc(w[0])}${w[1] ? ' · ' + esc(w[1]) : ''}</b>${st === 'ok' ? '<span class="tag g">확인함</span>' : st === 'blur' ? '<span class="tag r">다시 찍는 중</span>' : st === 're' ? '<span class="tag">다시 찍었어요</span>' : st === 'draft' ? '<span class="tag">검수됨</span>' : '<span class="tag r">확인 전</span>'}${r.seen ? '<span class="tag">지오가 봄</span>' : ''}
       ${g.scene ? `<div class="note">장면: ${esc(g.scene)}</div>` : ''}${n ? `<div data-pics="${k}">${wrPic[k] || `<button class="b" data-pic="${k}" style="margin-top:8px">📷 공책 사진 보기 (${n}장)</button>`}</div>` : '<div class="note">사진 없이 끝냈어요. 공책을 직접 봐 주세요.</div>'}
@@ -337,7 +337,7 @@ function wdRepWeek(mode, T, late) {   /* 보여 줄 대표 주: 다음 주 월�
   let w = addD(T, (7 - wdIdx(T)) % 7 || 7);
   if (w < START) w = addD(START, (7 - wdIdx(START)) % 7);
   const allIn = m => [0, 1, 2, 3, 4, 5, 6].every(i => modeOf(addD(w, i)) === m);
-  if (mode === 'vac' && late) return GC_START;   /* 2/8부터 하는 과목(온리원·한자·추비독)은 그 주를 보여 줌 */
+  if (mode === 'vac' && late) return GC_START;   /* 2월에 시작하는 과목(한자·추비독)은 그 주를 보여 줌 */
   if (mode === 'vac') return allIn('vac') && w >= '2027-01-18' ? w : '2027-01-18';
   return allIn('sem') ? w : '2027-03-08';
 }
@@ -345,7 +345,7 @@ const WD_NAME = { math: '단꿈e 수학 강의', calc: '연산 (원리셈·C4)',
 function wdRows(s) {
   const comp = compute(s, today()), rows = [];
   LINES.forEach(l => { if (l.id === 'sci') return;   /* 단꿈과학은 특강 없는 일요일에 저절로 맞춰짐 */ if (l.items.every(id => comp.done[id])) return; rows.push({ key: l.id, name: WD_NAME[l.id] || l.name, modes: l.only ? [l.only] : ['sem', 'vac'], line: l }); });
-  WD_FIXED.forEach(id => { const f = FIXED.find(x => x.id === id); rows.push({ key: id, name: f.name, modes: ['sem', 'vac'], fixed: f }); });
+  WD_FIXED.forEach(id => { const f = FIXED.find(x => x.id === id); rows.push({ key: id, name: f.name, modes: id === 'oo' ? ['sem'] : ['sem', 'vac'], fixed: f }); });
   return rows;
 }
 function wdCur(s, r, mode, T, done) {
@@ -390,7 +390,7 @@ function pWallet(s, comp, T) {
     const wkN = pzWeek(s, T, comp).length;
     h += `<div class="card"><div class="h2">▶ 여기까지만 쓴 날 · 이번 주 ${wkN}/${PZ_FREE}</div><div class="note">한 주에 2번까지는 −500 없이 넘어가고(황금 도장은 없음), 3번째 날부터 −500이에요. 숙제가 많았던 날처럼 사정이 있으면 '빼기'를 누르면 횟수에서 빠지고 −500도 없어요. 지오 화면엔 알림이 가지 않아요.</div>
       ${rows.length ? rows.map(k => { const d = s.days[k] || {}, z = Object.entries(d.pz || {}).filter(([id]) => (d.c || {})[id] == null);
-        return `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${ex[k] ? ' <span class="tag">빼 줌</span>' : walletDay(s, k, comp) === 'fine' ? ' <span style="color:#C0392B">−500 (3번째)</span>' : ''}<div class="note">${z.map(([id, x]) => `${esc((ITEMS[id] || {}).name || (id === 'oo' ? '온리원' : id))} ${x.st === 'stop' ? '▶' : '⏸(안 이어서 함)'} ${esc(x.at)}`).join(' · ')}</div></div>
+        return `<div class="row"><div><b>${fmtMD(k)} (${WD[dow(k)]})</b>${ex[k] ? ' <span class="tag">빼 줌</span>' : walletDay(s, k, comp) === 'fine' ? ' <span style="color:#C0392B">−500 (3번째)</span>' : ''}<div class="note">${z.map(([id, x]) => `${esc((ITEMS[id] || {}).name || (id === 'oo' || id === 'oo2' ? '온리원' : id))} ${x.st === 'stop' ? '▶' : '⏸(안 이어서 함)'} ${esc(x.at)}`).join(' · ')}</div></div>
         <div class="bs"><button class="b ${ex[k] ? 'ink' : ''}" data-pzx="${k}">${ex[k] ? '되돌리기' : '사정 있어 빼기'}</button></div></div>`; }).join('') : '<div class="note">지난주·이번 주에 ▶ 쓴 날이 없어요.</div>'}</div>`; }
   $('#page').innerHTML = h;
   $('#page').querySelectorAll('[data-pzx]').forEach(b => b.onclick = () => { const k = b.dataset.pzx, on = !!(((Sync.state.cfg || {}).pzEx || {})[k]); Sync.set(`cfg/pzEx/${k}`, on ? null : true); toast(on ? `${fmtMD(k)} 되돌렸어요` : `${fmtMD(k)} ▶ 횟수에서 뺐어요`); });
